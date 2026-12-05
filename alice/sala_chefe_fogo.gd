@@ -105,13 +105,24 @@ func finalizar_turno():
 	var tipo_evento = eventos_do_mapa.get(casa_atual, "vazio")
 	
 	if tipo_evento == "luta_chefe":
+		if DadosGlobais.chefe_derrotado:
+			print("O Chefe de Fogo já foi derrotado! A caveira está vazia.")
+			pode_girar_roleta = true
+			atualizar_ui()
+			return
 		print("Você pisou na Caveira! O CHEFE ACORDOU!")
-		DadosGlobais.casa_pausa = casa_atual # Salva que você está na Casa 10
+		DadosGlobais.casa_pausa = casa_atual # Salva que você está na Casa 8
 		DadosGlobais.cena_anterior = "res://SalaChefeFogo.tscn" # <--- GRAVA A MEMÓRIA!
+		DadosGlobais.inimigo_atual = "chefe_fogo"
+		DadosGlobais.mapa_atual = "vulcao"
 		get_tree().change_scene_to_file("res://Luta.tscn")
 		
 	elif tipo_evento == "saida_vulcao":
 		print("Saindo do Vulcão...")
+		# Volta o território para o vilarejo: sem isso, as lutas
+		# aleatórias do Mapa Mundi continuariam sorteando do
+		# pool do vulcão (o chefe) depois de sair de lá.
+		DadosGlobais.mapa_atual = "vilarejo"
 		# Coloque aqui o número da casa do portão lá do Mapa Mundi (ex: 10)
 		DadosGlobais.casa_pausa = 10 
 		get_tree().change_scene_to_file("res://MapaMundi.tscn")

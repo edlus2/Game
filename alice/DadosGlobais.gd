@@ -41,11 +41,12 @@ var genero_heroi = "masculino"
 # --- SISTEMA DE MAPAS E MONSTROS ---
 var mapa_atual = "vilarejo"  # Registra em qual território o jogador está andando
 var inimigo_atual = "goblin" # Salva qual monstro foi sorteado para a luta atual
+var chefe_derrotado = false # Vira true quando o Chefe de Fogo for derrotado
 
 # Tabelas de monstros por território (aqui você colocará os 8 de cada mapa no futuro)
 var pools_de_monstros = {
 	"vilarejo": ["goblin", "gosma"],
-	"vulcao": ["monstro_fogo1", "monstro_fogo2"] # Exemplo para o futuro
+	"vulcao": ["chefe_fogo"] # O chefe é o único monstro do vulcão
 }
 
 # Atributos e configurações de cada monstro
@@ -59,5 +60,12 @@ var banco_de_monstros = {
 		"hp": 20,
 		"ataque": 6,
 		"sprite_folder": "res://img/gosma_sprite.png"
+	},
+	# O chefe é bem mais forte que os monstros comuns. Ele reusa os
+	# frames do goblin, mas na luta aparece maior e tingido de laranja.
+	"chefe_fogo": {
+		"hp": 80,
+		"ataque": 15,
+		"sprite_folder": "res://img/goblin_side_view_sprite.png"
 	}
 }

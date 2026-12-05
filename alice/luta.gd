@@ -29,7 +29,16 @@ func _ready():
 	# --- 2. CARREGA STATUS E CONFIGURAÇÕES DO MONSTRO SORTEADO ---
 	var nome_do_monstro = DadosGlobais.inimigo_atual
 	var dados_do_monstro = DadosGlobais.banco_de_monstros[nome_do_monstro]
-	$Inimigo/AnimatedSprite2D.sprite_frames = load("res://animacoes_" + nome_do_monstro + ".tres")
+	if nome_do_monstro == "chefe_fogo":
+		# O chefe não tem SpriteFrames próprios: reusa os do goblin,
+		# mas maior e tingido de laranja, para parecer um chefe de fogo.
+		# A cor vai no nó Inimigo (pai), não no sprite, para o flash
+		# vermelho de dano não apagar a cor do chefe.
+		$Inimigo/AnimatedSprite2D.sprite_frames = load("res://animacoes_goblin.tres")
+		$Inimigo.scale = Vector2(1.5, 1.5)
+		$Inimigo.modulate = Color(1.0, 0.45, 0.15)
+	else:
+		$Inimigo/AnimatedSprite2D.sprite_frames = load("res://animacoes_" + nome_do_monstro + ".tres")
 	
 	$Inimigo/AnimatedSprite2D.play("parado")
 	# Aplica a vida máxima que configuramos para ele lá no DadosGlobais
@@ -154,6 +163,14 @@ func _on_btn_fisico_pressed():
 		turno_inimigo()
 
 func vitoria():
+	if DadosGlobais.inimigo_atual == "chefe_fogo":
+		# Derrotar o chefe é a vitória do jogo!
+		DadosGlobais.chefe_derrotado = true
+		DadosGlobais.pontos += 200
+		DadosGlobais.moedas += 50
+		print("VOCÊ DERROTOU O CHEFE DE FOGO! Fim de jogo! +200 pontos e +50 moedas.")
+		get_tree().change_scene_to_file(DadosGlobais.cena_anterior)
+		return
 	var pontos_ganhos = 50 
 	DadosGlobais.pontos += pontos_ganhos
 	print("Vitória! Você ganhou ", pontos_ganhos, " pontos.")
