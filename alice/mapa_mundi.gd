@@ -168,6 +168,36 @@ func finalizar_turno():
 		
 		# 5. Muda de cena
 		get_tree().change_scene_to_file("res://Luta.tscn")
+
+	elif tipo_evento == "bau":
+		# O baú dá 1 poção e o turno termina sem travar
+		abrir_bau()
+		liberar_roleta()
+
+	elif tipo_evento == "loja_pocao":
+		print("Você chegou na Loja de Poções!")
+		DadosGlobais.casa_pausa = casa_atual
+		get_tree().change_scene_to_file("res://Loja.tscn")
+
+	elif tipo_evento == "portao_fogo":
+		print("Você atravessou o Portão de Fogo! Entrando no Vulcão...")
+		DadosGlobais.casa_pausa = 1
+		get_tree().change_scene_to_file("res://SalaChefeFogo.tscn")
+
+	elif tipo_evento == "vila":
+		# A vila é segura: descansa e recupera 10 de HP
+		DadosGlobais.hp_atual = min(DadosGlobais.hp_atual + 10, DadosGlobais.hp_max)
+		print("Você descansou na vila e recuperou 10 de HP!")
+		liberar_roleta()
+
+	else:
+		liberar_roleta()
+
+# Libera a roleta para o próximo turno (usado pelos eventos que não mudam de cena)
+func liberar_roleta():
+	pode_girar_roleta = true
+	atualizar_ui()
+
 func iniciar_luta():
 	print("MONSTRO APARECEU!")
 	DadosGlobais.casa_pausa = casa_atual
