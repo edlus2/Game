@@ -65,8 +65,14 @@ func turno_inimigo():
 	
 	await tween_ida.finished
 	
-	$Inimigo/AnimatedSprite2D.play("Ataque")
-	await $Inimigo/AnimatedSprite2D.animation_finished
+	# O goblin e a gosma não têm animação "Ataque" (só "parado", "andar"
+	# e "recuar"). Esperar animation_finished de uma animação que não
+	# existe travava a luta aqui, então o golpe virou um avanço rápido.
+	$Inimigo/AnimatedSprite2D.play("andar")
+	var golpe = create_tween()
+	golpe.tween_property(goblin, "position", alvo_ataque + Vector2(-30, 0), 0.15)
+	golpe.tween_property(goblin, "position", alvo_ataque, 0.15)
+	await golpe.finished
 	
 	# Pega o dano real do monstro sorteado lá do DadosGlobais
 	var nome_do_monstro = DadosGlobais.inimigo_atual
