@@ -1,71 +1,147 @@
-[gd_scene format=3 uid="uid://c3yfaet0xsrml"]
+[gd_scene load_steps=3 format=3 uid="uid://c3yfaet0xsrml"]
 
 [ext_resource type="Script" uid="uid://bsr72bxda1qrk" path="res://menu_principal.gd" id="1_0oe1n"]
 [ext_resource type="Texture2D" uid="uid://bw0booc0yg6js" path="res://img/fundo_menu.jpg" id="2_ba235"]
 
-[node name="MenuPrincipal_tscn" type="Control" unique_id=1309603555]
+[node name="MenuPrincipal_tscn" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -2.0
-offset_bottom = -2.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_0oe1n")
 
-[node name="TextureRect" type="TextureRect" parent="." unique_id=226358715]
+[node name="Fundo" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -4.0
-offset_top = -2.0
-offset_right = -4.0
-offset_bottom = 41.0
 grow_horizontal = 2
 grow_vertical = 2
+expand_mode = 1
+stretch_mode = 5
 texture = ExtResource("2_ba235")
 
-[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=95368503]
-top_level = true
+[node name="Sombra" type="ColorRect" parent="."]
 layout_mode = 1
-anchors_preset = 4
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_left = 236.0
-offset_top = -27.0
-offset_right = 405.0
-offset_bottom = 129.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 15
+color = Color(0, 0, 0, 0.25)
 
-[node name="BtnIniciar" type="Button" parent="VBoxContainer" unique_id=149670367]
-self_modulate = Color(0, 4.307295, 12.837791, 1)
+[node name="Painel" type="PanelContainer" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -230.0
+offset_top = -440.0
+offset_right = 230.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="VBox" type="VBoxContainer" parent="Painel"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Titulo" type="Label" parent="Painel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 52
+text = "ALICE"
+horizontal_alignment = 1
+
+[node name="Subtitulo" type="Label" parent="Painel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_font_sizes/font_size = 22
+text = "— OS SETE MUNDOS —"
+horizontal_alignment = 1
+
+[node name="Separador" type="HSeparator" parent="Painel/VBox"]
+layout_mode = 2
+
+[node name="BtnIniciar" type="Button" parent="Painel/VBox"]
+custom_minimum_size = Vector2(360, 62)
+layout_mode = 2
 text = "INICIAR JOGO"
-metadata/_edit_use_anchors_ = true
 
-[node name="BtnCarregar" type="Button" parent="VBoxContainer" unique_id=835488321]
-self_modulate = Color(0, 4.307295, 12.837791, 1)
+[node name="BtnComoJogar" type="Button" parent="Painel/VBox"]
+custom_minimum_size = Vector2(360, 62)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "CARREGAR JOGO"
-metadata/_edit_use_anchors_ = true
+text = "COMO JOGAR"
 
-[node name="BtnOpções" type="Button" parent="VBoxContainer" unique_id=1836526221]
-self_modulate = Color(0, 4.307295, 12.837791, 1)
+[node name="BtnSair" type="Button" parent="Painel/VBox"]
+custom_minimum_size = Vector2(360, 62)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "OPÇÕES"
-metadata/_edit_use_anchors_ = true
-
-[node name="BtnSair" type="Button" parent="VBoxContainer" unique_id=811180042]
-self_modulate = Color(0, 4.307295, 12.837791, 1)
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
 text = "SAIR"
-metadata/_edit_use_anchors_ = true
 
-[connection signal="pressed" from="VBoxContainer/BtnIniciar" to="." method="_on_btn_iniciar_pressed"]
+[node name="Versao" type="Label" parent="Painel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "Alice v1.0  ·  Feito no Godot 4.6  ·  Edgar Peixoto"
+horizontal_alignment = 1
+
+[node name="AjudaFundo" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="Centro" type="CenterContainer" parent="AjudaFundo"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PainelAjuda" type="PanelContainer" parent="AjudaFundo/Centro"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+
+[node name="VBoxAjuda" type="VBoxContainer" parent="AjudaFundo/Centro/PainelAjuda"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="TituloAjuda" type="Label" parent="AjudaFundo/Centro/PainelAjuda/VBoxAjuda"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+text = "COMO JOGAR"
+horizontal_alignment = 1
+
+[node name="TextoAjuda" type="Label" parent="AjudaFundo/Centro/PainelAjuda/VBoxAjuda"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_font_sizes/font_size = 20
+text = "O Rei Sombrio raptou a bebê Alice! Atravesse os seis mundos, derrote cada chefe e junte as seis chaves para abrir o Portal Final.
+
+• Aperte ESPAÇO ou clique no dado para girar a roleta e andar pelo tabuleiro.
+• Pare nas casas e lute: vença para ganhar pontos e XP.
+• Suba de nível: +5 de HP e MP máximos por nível.
+• Caia na casa da loja para comprar poções e use o botão BOLSA no mapa para ver seus itens.
+• Derrote o chefe no fim de cada mundo para ganhar a chave e abrir o próximo mundo.
+• Com as 6 chaves, entre no Portal Final e derrote o Rei Sombrio!"
+autowrap_mode = 2
+
+[node name="BtnFecharAjuda" type="Button" parent="AjudaFundo/Centro/PainelAjuda/VBoxAjuda"]
+custom_minimum_size = Vector2(260, 56)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "FECHAR"
+
+[connection signal="pressed" from="Painel/VBox/BtnIniciar" to="." method="_on_btn_iniciar_pressed"]
+[connection signal="pressed" from="Painel/VBox/BtnComoJogar" to="." method="_on_btn_como_jogar_pressed"]
+[connection signal="pressed" from="Painel/VBox/BtnSair" to="." method="_on_btn_sair_pressed"]
+[connection signal="pressed" from="AjudaFundo/Centro/PainelAjuda/VBoxAjuda/BtnFecharAjuda" to="." method="_on_btn_fechar_ajuda_pressed"]

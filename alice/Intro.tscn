@@ -1,11 +1,18 @@
-[gd_scene format=3 uid="uid://ivy6tl20o0f2"]
+[gd_scene load_steps=2 format=3 uid="uid://ivy6tl20o0f2"]
 
 [ext_resource type="Script" uid="uid://diferjqwbexat" path="res://intro.gd" id="1_gjrx4"]
 
-[node name="Intro" type="Node2D" unique_id=76517681]
+[node name="Intro" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_gjrx4")
 
 [node name="Fundo" type="ColorRect" parent="."]
+layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -13,25 +20,58 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.05, 0.05, 0.12, 1)
 
-[node name="Historia" type="Label" parent="."]
+[node name="Centro" type="CenterContainer" parent="."]
+layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 60.0
-offset_top = 60.0
-offset_right = -60.0
-offset_bottom = -60.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_font_sizes/font_size = 26
-text = "Há muito tempo, no Reino de Alice, vivia uma bebê chamada Alice, amada por todos.\n\nNuma noite escura, o Rei Sombrio surgiu das trevas, raptou a bebê Alice e fugiu pelo Portal Final, para além dos sete mundos!\n\nAgora o cavaleiro (pai) ou a cavaleira (mãe) precisa atravessar os seis mundos — Terra, Mar, Gelo, Céu, Lava e Sombras —, derrotar cada chefe, ganhar as seis chaves e abrir o Portal Final para resgatar a Alice!"
+
+[node name="Painel" type="PanelContainer" parent="Centro"]
+custom_minimum_size = Vector2(880, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Centro/Painel"]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="Titulo" type="Label" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 40
+text = "A HISTÓRIA"
 horizontal_alignment = 1
-vertical_alignment = 1
+
+[node name="Historia" type="Label" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_font_sizes/font_size = 24
+text = "Há muito tempo, no Reino de Alice, vivia uma bebê chamada Alice, amada por todos.
+
+Numa noite escura, o Rei Sombrio surgiu das trevas, raptou a bebê Alice e fugiu pelo Portal Final, para além dos sete mundos!
+
+Agora o cavaleiro (pai) ou a cavaleira (mãe) precisa atravessar os seis mundos — Terra, Mar, Gelo, Céu, Lava e Sombras —, derrotar cada chefe, ganhar as seis chaves e abrir o Portal Final para resgatar a Alice!"
+horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="Timer" type="Timer" parent="." unique_id=944639892]
-wait_time = 5.0
+[node name="Dica" type="Label" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.75, 0.78, 1)
+theme_override_font_sizes/font_size = 16
+text = "Aperte ESPAÇO, clique na tela ou no botão para continuar"
+horizontal_alignment = 1
+
+[node name="BtnContinuar" type="Button" parent="Centro/Painel/VBox"]
+custom_minimum_size = Vector2(300, 60)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "CONTINUAR →"
+
+[node name="Timer" type="Timer" parent="."]
+wait_time = 15.0
 one_shot = true
 autostart = true
 
 [connection signal="timeout" from="Timer" to="." method="_on_timer_timeout"]
+[connection signal="pressed" from="Centro/Painel/VBox/BtnContinuar" to="." method="_on_btn_continuar_pressed"]

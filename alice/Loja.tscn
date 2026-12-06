@@ -1,51 +1,151 @@
-[gd_scene format=3 uid="uid://cqlv6dyftdyws"]
+[gd_scene load_steps=2 format=3 uid="uid://cqlv6dyftdyws"]
 
 [ext_resource type="Script" uid="uid://cb3yyj6gbmhqt" path="res://loja.gd" id="1_x37rt"]
 
-[node name="Loja_tscn" type="Control" unique_id=483823829]
+[node name="Loja_tscn" type="Control"]
 layout_mode = 3
-anchors_preset = 0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_x37rt")
 
-[node name="ColorRect" type="ColorRect" parent="." unique_id=1991951708]
-layout_mode = 0
-offset_right = 1158.0
-offset_bottom = 647.0
-color = Color(0.87212896, 0.7097696, 0.70372397, 1)
+[node name="Fundo" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.12, 0.05, 1)
 
-[node name="GridContainer" type="GridContainer" parent="ColorRect" unique_id=2012452025]
-layout_mode = 0
-offset_left = 604.0
-offset_top = 105.0
-offset_right = 1128.0
-offset_bottom = 541.0
-columns = 2
+[node name="Centro" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="BtnComprarHP" type="Button" parent="ColorRect/GridContainer" unique_id=691847421]
+[node name="Painel" type="PanelContainer" parent="Centro"]
+custom_minimum_size = Vector2(860, 0)
 layout_mode = 2
-text = "HP"
 
-[node name="BtnComprarMP" type="Button" parent="ColorRect/GridContainer" unique_id=656319437]
+[node name="VBox" type="VBoxContainer" parent="Centro/Painel"]
 layout_mode = 2
-text = "MP"
+theme_override_constants/separation = 16
+alignment = 1
 
-[node name="MoedasLabel" type="Label" parent="ColorRect" unique_id=154636284]
+[node name="Titulo" type="Label" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 44
+text = "LOJA"
+horizontal_alignment = 1
+
+[node name="MoedasLabel" type="Label" parent="Centro/Painel/VBox"]
 unique_name_in_owner = true
-layout_mode = 0
-offset_left = 941.0
-offset_top = 586.0
-offset_right = 1067.0
-offset_bottom = 631.0
-text = "moeda"
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.83, 0.54, 1)
+theme_override_font_sizes/font_size = 24
+text = "Suas Moedas: 0"
+horizontal_alignment = 1
 
-[node name="BtnSair" type="Button" parent="ColorRect" unique_id=1178180613]
-layout_mode = 0
-offset_left = 1039.0
-offset_top = 8.0
-offset_right = 1129.0
-offset_bottom = 61.0
-text = "Sair"
+[node name="LinhaHP" type="HBoxContainer" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
 
-[connection signal="pressed" from="ColorRect/GridContainer/BtnComprarHP" to="ColorRect/GridContainer" method="_on_btn_comprar_hp_pressed"]
-[connection signal="pressed" from="ColorRect/GridContainer/BtnComprarMP" to="ColorRect/GridContainer" method="_on_btn_comprar_mp_pressed"]
-[connection signal="pressed" from="ColorRect/BtnSair" to="." method="_on_btn_sair_pressed"]
+[node name="InfoHP" type="VBoxContainer" parent="Centro/Painel/VBox/LinhaHP"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="NomeHP" type="Label" parent="Centro/Painel/VBox/LinhaHP/InfoHP"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_font_sizes/font_size = 24
+text = "Poção de HP"
+
+[node name="DescHP" type="Label" parent="Centro/Painel/VBox/LinhaHP/InfoHP"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.75, 0.78, 1)
+theme_override_font_sizes/font_size = 18
+text = "Recupera 20 de HP"
+
+[node name="PrecoHP" type="Label" parent="Centro/Painel/VBox/LinhaHP"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(0.95, 0.83, 0.54, 1)
+theme_override_font_sizes/font_size = 22
+text = "10 moedas"
+
+[node name="QtdHP" type="Label" parent="Centro/Painel/VBox/LinhaHP"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_font_sizes/font_size = 20
+text = "x3"
+
+[node name="BtnComprarHP" type="Button" parent="Centro/Painel/VBox/LinhaHP"]
+custom_minimum_size = Vector2(170, 56)
+layout_mode = 2
+size_flags_vertical = 4
+text = "COMPRAR"
+
+[node name="LinhaMP" type="HBoxContainer" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="InfoMP" type="VBoxContainer" parent="Centro/Painel/VBox/LinhaMP"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="NomeMP" type="Label" parent="Centro/Painel/VBox/LinhaMP/InfoMP"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_font_sizes/font_size = 24
+text = "Poção de MP"
+
+[node name="DescMP" type="Label" parent="Centro/Painel/VBox/LinhaMP/InfoMP"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.75, 0.78, 1)
+theme_override_font_sizes/font_size = 18
+text = "Recupera 10 de MP"
+
+[node name="PrecoMP" type="Label" parent="Centro/Painel/VBox/LinhaMP"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(0.95, 0.83, 0.54, 1)
+theme_override_font_sizes/font_size = 22
+text = "15 moedas"
+
+[node name="QtdMP" type="Label" parent="Centro/Painel/VBox/LinhaMP"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_font_sizes/font_size = 20
+text = "x3"
+
+[node name="BtnComprarMP" type="Button" parent="Centro/Painel/VBox/LinhaMP"]
+custom_minimum_size = Vector2(170, 56)
+layout_mode = 2
+size_flags_vertical = 4
+text = "COMPRAR"
+
+[node name="Mensagem" type="Label" parent="Centro/Painel/VBox"]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = " "
+horizontal_alignment = 1
+
+[node name="BtnSair" type="Button" parent="Centro/Painel/VBox"]
+custom_minimum_size = Vector2(280, 60)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "SAIR DA LOJA"
+
+[connection signal="pressed" from="Centro/Painel/VBox/LinhaHP/BtnComprarHP" to="." method="_on_btn_comprar_hp_pressed"]
+[connection signal="pressed" from="Centro/Painel/VBox/LinhaMP/BtnComprarMP" to="." method="_on_btn_comprar_mp_pressed"]
+[connection signal="pressed" from="Centro/Painel/VBox/BtnSair" to="." method="_on_btn_sair_pressed"]

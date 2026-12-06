@@ -55,6 +55,9 @@ func _ready():
 	$Inimigo/AnimatedSprite2D.play("parado")
 	# Aplica a vida máxima que configuramos para ele lá no DadosGlobais
 	hp_inimigo = dados_do_monstro["hp"]
+	# Mostra HP/MP e nível logo ao abrir a luta (antes os rótulos
+	# começavam vazios e só apareciam depois do primeiro ataque).
+	atualizar_texto_hp()
 
 # Tema da arena: chefe final tem o portal, senão o mundo onde a
 # luta acontece (lava no vulcão antigo, vilarejo no mapa antigo).

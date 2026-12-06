@@ -23,12 +23,29 @@ anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -320.0
-offset_top = 90.0
+offset_top = 80.0
 offset_right = 320.0
-offset_bottom = 150.0
+offset_bottom = 140.0
 grow_horizontal = 2
-theme_override_font_sizes/font_size = 38
+theme_override_colors/font_color = Color(0.95, 0.83, 0.54, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 44
 text = "A ALICE FOI RESGATADA!"
+horizontal_alignment = 1
+
+[node name="Estrelas" type="Label" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -200.0
+offset_top = 150.0
+offset_right = 200.0
+offset_bottom = 195.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.85, 0.65, 0.2, 1)
+theme_override_font_sizes/font_size = 32
+text = "★ ★ ★"
 horizontal_alignment = 1
 
 [node name="Texto" type="Label" parent="."]
@@ -51,10 +68,10 @@ autowrap_mode = 2
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -120.0
+offset_left = -150.0
 offset_top = 520.0
-offset_right = 120.0
-offset_bottom = 570.0
+offset_right = 150.0
+offset_bottom = 580.0
 grow_horizontal = 2
 theme_override_font_sizes/font_size = 24
 text = "Voltar ao Menu"

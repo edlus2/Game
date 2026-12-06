@@ -1,25 +1,84 @@
-[gd_scene format=3 uid="uid://ra4ya6lrrxft"]
+[gd_scene load_steps=2 format=3 uid="uid://ra4ya6lrrxft"]
 
 [ext_resource type="Script" uid="uid://c2w10ah7eyxi1" path="res://selecao_personagem.gd" id="1_jubyp"]
 
-[node name="SelecaoPersonagem" type="Node2D" unique_id=242480446]
+[node name="SelecaoPersonagem" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_jubyp")
 
-[node name="BtnHomem" type="Button" parent="." unique_id=149193289]
-modulate = Color(3.7883093, 3.2674875, 18.892157, 1)
-offset_left = 460.0
-offset_top = 158.0
-offset_right = 638.0
-offset_bottom = 244.0
-text = "HOMEM"
+[node name="Fundo" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.12, 0.05, 1)
 
-[node name="BtnMulher" type="Button" parent="." unique_id=1682854917]
-modulate = Color(18.892157, 4.8767896, 18.892157, 1)
-offset_left = 462.0
-offset_top = 340.0
-offset_right = 640.0
-offset_bottom = 426.0
-text = "MULHER"
+[node name="Centro" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[connection signal="pressed" from="BtnHomem" to="." method="_on_btn_homem_pressed"]
-[connection signal="pressed" from="BtnMulher" to="." method="_on_btn_mulher_pressed"]
+[node name="Painel" type="PanelContainer" parent="Centro"]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Centro/Painel"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Titulo" type="Label" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+text = "QUEM VAI RESGATAR A ALICE?"
+horizontal_alignment = 1
+
+[node name="Subtitulo" type="Label" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_font_sizes/font_size = 20
+text = "O herói é o pai da Alice. A heroína é a mãe da Alice."
+horizontal_alignment = 1
+
+[node name="HBox" type="HBoxContainer" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="BtnHomem" type="Button" parent="Centro/Painel/VBox/HBox"]
+custom_minimum_size = Vector2(300, 140)
+layout_mode = 2
+text = "CAVALEIRO
+O pai da Alice"
+
+[node name="BtnMulher" type="Button" parent="Centro/Painel/VBox/HBox"]
+custom_minimum_size = Vector2(300, 140)
+layout_mode = 2
+text = "CAVALEIRA
+A mãe da Alice"
+
+[node name="Dica" type="Label" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.75, 0.78, 1)
+theme_override_font_sizes/font_size = 18
+text = "Os dois lutam do mesmo jeito — só muda quem aparece na história."
+horizontal_alignment = 1
+
+[node name="BtnVoltar" type="Button" parent="Centro/Painel/VBox"]
+custom_minimum_size = Vector2(260, 56)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "← VOLTAR"
+
+[connection signal="pressed" from="Centro/Painel/VBox/HBox/BtnHomem" to="." method="_on_btn_homem_pressed"]
+[connection signal="pressed" from="Centro/Painel/VBox/HBox/BtnMulher" to="." method="_on_btn_mulher_pressed"]
+[connection signal="pressed" from="Centro/Painel/VBox/BtnVoltar" to="." method="_on_btn_voltar_pressed"]

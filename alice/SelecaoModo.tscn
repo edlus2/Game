@@ -1,25 +1,85 @@
-[gd_scene format=3 uid="uid://csdn85rmvhe1g"]
+[gd_scene load_steps=2 format=3 uid="uid://csdn85rmvhe1g"]
 
 [ext_resource type="Script" uid="uid://wwm5auhy66n0" path="res://selecao_modo.gd" id="1_2ecsp"]
 
-[node name="SelecaoModo_tscn" type="Node2D" unique_id=584563278]
+[node name="SelecaoModo_tscn" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_2ecsp")
 
-[node name="Btn1Player" type="Button" parent="." unique_id=1337139292]
-self_modulate = Color(18.892157, 7.4122334, 18.892157, 1)
-offset_left = 455.0
-offset_top = 199.0
-offset_right = 650.0
-offset_bottom = 293.0
-text = "P1"
+[node name="Fundo" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.12, 0.05, 1)
 
-[node name="Btn2Player" type="Button" parent="." unique_id=573055460]
-self_modulate = Color(6.144511, 18.892157, 18.892157, 1)
-offset_left = 458.0
-offset_top = 353.0
-offset_right = 653.0
-offset_bottom = 447.0
-text = "P2"
+[node name="Centro" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[connection signal="pressed" from="Btn1Player" to="." method="_on_btn_1_player_pressed"]
-[connection signal="pressed" from="Btn2Player" to="." method="_on_btn_2_player_pressed"]
+[node name="Painel" type="PanelContainer" parent="Centro"]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Centro/Painel"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Titulo" type="Label" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 40
+text = "QUANTOS JOGADORES?"
+horizontal_alignment = 1
+
+[node name="Subtitulo" type="Label" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_font_sizes/font_size = 20
+text = "Escolha como vai jogar a aventura"
+horizontal_alignment = 1
+
+[node name="HBox" type="HBoxContainer" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="Btn1Player" type="Button" parent="Centro/Painel/VBox/HBox"]
+custom_minimum_size = Vector2(300, 140)
+layout_mode = 2
+text = "1 JOGADOR
+Jogue sozinho"
+
+[node name="Btn2Player" type="Button" parent="Centro/Painel/VBox/HBox"]
+custom_minimum_size = Vector2(300, 140)
+layout_mode = 2
+disabled = true
+text = "2 JOGADORES
+Em breve"
+
+[node name="Dica" type="Label" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.75, 0.78, 1)
+theme_override_font_sizes/font_size = 18
+text = "O modo 2 jogadores ainda está em desenvolvimento."
+horizontal_alignment = 1
+
+[node name="BtnVoltar" type="Button" parent="Centro/Painel/VBox"]
+custom_minimum_size = Vector2(260, 56)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "← VOLTAR"
+
+[connection signal="pressed" from="Centro/Painel/VBox/HBox/Btn1Player" to="." method="_on_btn_1_player_pressed"]
+[connection signal="pressed" from="Centro/Painel/VBox/HBox/Btn2Player" to="." method="_on_btn_2_player_pressed"]
+[connection signal="pressed" from="Centro/Painel/VBox/BtnVoltar" to="." method="_on_btn_voltar_pressed"]
