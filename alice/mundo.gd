@@ -29,15 +29,15 @@ const TABULEIRO_HUB = {
 	"cor": Color(0.15, 0.1, 0.35),
 	"num_casas": 9,
 	"posicoes": {
-		1: Vector2(576, 324), # Vila (centro)
-		2: Vector2(576, 144), # Terra
-		3: Vector2(703, 197), # Mar
-		4: Vector2(756, 324), # Gelo
-		5: Vector2(703, 451), # Céu
-		6: Vector2(576, 504), # Lava
-		7: Vector2(449, 451), # Sombras
-		8: Vector2(396, 324), # Loja
-		9: Vector2(449, 197) # Portal Final
+		1: Vector2(576, 300), # Vila (centro)
+		2: Vector2(576, 185), # Terra
+		3: Vector2(657, 219), # Mar
+		4: Vector2(691, 300), # Gelo
+		5: Vector2(657, 381), # Céu
+		6: Vector2(576, 415), # Lava
+		7: Vector2(495, 381), # Sombras
+		8: Vector2(461, 300), # Loja
+		9: Vector2(495, 219) # Portal Final
 	},
 	"conexoes": {
 		1: {"dir": 2},
@@ -71,18 +71,18 @@ func _fazer_config_mundo(id_mundo):
 		"cor": dados_mundo["cor"],
 		"num_casas": 12,
 		"posicoes": {
-			1: Vector2(336, 180),
-			2: Vector2(496, 180),
-			3: Vector2(656, 180),
-			4: Vector2(816, 180),
-			5: Vector2(816, 324),
-			6: Vector2(656, 324),
-			7: Vector2(496, 324),
-			8: Vector2(336, 324),
-			9: Vector2(336, 468),
-			10: Vector2(496, 468),
-			11: Vector2(656, 468),
-			12: Vector2(816, 468)
+			1: Vector2(411, 200),
+			2: Vector2(521, 200),
+			3: Vector2(631, 200),
+			4: Vector2(741, 200),
+			5: Vector2(741, 310),
+			6: Vector2(631, 310),
+			7: Vector2(521, 310),
+			8: Vector2(411, 310),
+			9: Vector2(411, 415),
+			10: Vector2(521, 415),
+			11: Vector2(631, 415),
+			12: Vector2(741, 415)
 		},
 		"conexoes": {
 			1: {"dir": 2},
@@ -114,6 +114,33 @@ func _fazer_config_mundo(id_mundo):
 		}
 	}
 
+# Cor e ícone de cada casa conforme o evento que ela tem.
+const TAMANHO_CASA := Vector2(44, 44)
+const CORES_CASAS := {
+	"luta": Color(0.85, 0.25, 0.25),
+	"bau": Color(0.95, 0.75, 0.20),
+	"cura": Color(0.30, 0.75, 0.35),
+	"pocao": Color(0.55, 0.40, 0.90),
+	"surpresa": Color(0.95, 0.55, 0.15),
+	"chefe": Color(0.60, 0.10, 0.15),
+	"saida": Color(0.50, 0.55, 0.65),
+	"vila": Color(0.35, 0.65, 0.30),
+	"loja": Color(0.15, 0.60, 0.60),
+	"portal_final": Color(0.90, 0.70, 0.15),
+}
+const ICONES_CASAS := {
+	"luta": "espada",
+	"bau": "bau",
+	"cura": "coracao",
+	"pocao": "pocao",
+	"surpresa": "estrela",
+	"chefe": "coroa",
+	"saida": "seta",
+	"vila": "casa",
+	"loja": "loja",
+	"portal_final": "portal_final",
+}
+
 func _ready():
 	# Escolhe o layout do tabuleiro atual.
 	if DadosGlobais.tabuleiro_atual == "hub":
@@ -124,19 +151,63 @@ func _ready():
 	eventos = config["eventos"]
 	num_casas = config["num_casas"]
 
-	# Reposiciona as casas da cena conforme o layout e esconde as que sobram.
+	# O nó Casas estava invisível na cena (as casas não apareciam!).
+	$Casas.visible = true
+	# O TileMap antigo, o castelo solto e a tinta de mundo foram
+	# substituídos pelo cenário desenhado por código.
+	$TileMap.visible = false
+	$Sprite2D.visible = false
+	$TomMundo.visible = false
+
+	# Cenário temático (chão, caminho e decorações) e cor do fundo
+	# fora do chão.
+	var tema_id: String = DadosGlobais.tabuleiro_atual
+	var posicoes_ordenadas: Array = []
+	for i in range(1, num_casas + 1):
+		posicoes_ordenadas.append(config["posicoes"][i])
+	var paleta: Dictionary = $Cenario.aplicar_tema(tema_id, posicoes_ordenadas)
+	$ColorRect.color = paleta["externa"]
+
+	# Casas maiores, com a cor e o ícone do evento de cada uma.
 	for i in range(1, 20):
 		var no_casa = get_node_or_null("Casas/Casa" + str(i))
 		if no_casa == null:
 			continue
 		if i <= num_casas:
-			no_casa.position = config["posicoes"][i]
+			var centro_casa: Vector2 = config["posicoes"][i]
+			no_casa.position = centro_casa - TAMANHO_CASA * 0.5
+			no_casa.size = TAMANHO_CASA
 			no_casa.visible = true
+			no_casa.color = _cor_da_casa(eventos[i])
+			var icone = no_casa.get_node_or_null("Icone")
+			if icone == null:
+				icone = preload("res://icone_casa.gd").new()
+				icone.name = "Icone"
+				icone.set_anchors_preset(Control.PRESET_FULL_RECT)
+				no_casa.add_child(icone)
+			icone.tipo = _icone_da_casa(eventos[i])
+			var rotulo = no_casa.get_node_or_null("Label")
+			if rotulo:
+				rotulo.offset_right = TAMANHO_CASA.x
+				rotulo.offset_bottom = 14.0
+				rotulo.add_theme_font_size_override("font_size", 12)
+				rotulo.add_theme_color_override("font_color", Color(1, 1, 1))
+				rotulo.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+				rotulo.add_theme_constant_override("outline_size", 4)
 		else:
 			no_casa.visible = false
 
-	# Cor do mundo e nome do tabuleiro na tela.
-	$TomMundo.color = Color(config["cor"].r, config["cor"].g, config["cor"].b, 0.35)
+	# Herói maior na tela (a câmera agora mostra o tabuleiro inteiro,
+	# então o sprite precisa crescer para continuar bem visível).
+	$Jogador/Sprite2D.scale = Vector2(2, 2)
+	$Jogador/Fumaca.scale = Vector2(0.18, 0.18)
+
+	# Rótulos com contorno escuro (legíveis sobre qualquer tema claro).
+	for rotulo in [$CanvasLayer/PontosLabel, $CanvasLayer/PassosLabel, $CanvasLayer/MundoLabel]:
+		rotulo.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		rotulo.add_theme_constant_override("outline_size", 5)
+
+	# Nome do tabuleiro na tela.
 	$CanvasLayer/MundoLabel.text = config["nome"]
 
 	# Visual do herói conforme o gênero escolhido (cavaleira fica rosada).
@@ -216,11 +287,14 @@ func verificar_movimento():
 func ir_para_casa(numero, animar):
 	casa_atual = numero
 	var no_casa = get_node("Casas/Casa" + str(numero))
+	# O herói vai para o CENTRO da casa (a casa agora é maior e a
+	# posição dela é o canto superior esquerdo).
+	var centro_casa: Vector2 = no_casa.position + no_casa.size * 0.5
 
 	if no_casa:
 		if animar:
 			var tween = create_tween()
-			tween.tween_property(jogador, "position", no_casa.position, 0.5)
+			tween.tween_property(jogador, "position", centro_casa, 0.5)
 
 			# O jogo espera o movimento acabar fisicamente
 			await tween.finished
@@ -230,7 +304,7 @@ func ir_para_casa(numero, animar):
 			animacao.play("parado")
 
 		else:
-			jogador.position = no_casa.position
+			jogador.position = centro_casa
 
 	atualizar_ui()
 
@@ -405,6 +479,23 @@ func ir_para_luta():
 
 	# 5. Muda de cena
 	get_tree().change_scene_to_file("res://Luta.tscn")
+
+# Cor da casa conforme o evento (portal usa a cor do mundo).
+func _cor_da_casa(tipo_evento: String) -> Color:
+	if tipo_evento.begins_with("portal_"):
+		var id_mundo = tipo_evento.replace("portal_", "")
+		if id_mundo == "final":
+			return CORES_CASAS["portal_final"]
+		return DadosGlobais.MUNDOS[id_mundo]["cor"]
+	return CORES_CASAS.get(tipo_evento, Color(0.8, 0.8, 0.8))
+
+
+# Ícone da casa conforme o evento (portal usa o anel de portal).
+func _icone_da_casa(tipo_evento: String) -> String:
+	if tipo_evento.begins_with("portal_"):
+		return "portal_final" if tipo_evento == "portal_final" else "portal"
+	return ICONES_CASAS.get(tipo_evento, "espada")
+
 
 # Libera a roleta para o próximo turno (usado pelos eventos que não mudam de cena)
 func liberar_roleta():

@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://fjx85517jfj2f" path="res://mundo.gd" id="1_d6icy"]
 [ext_resource type="PackedScene" uid="uid://c6uguavwkrxd3" path="res://Bolsa.tscn" id="2_l06ax"]
 [ext_resource type="Script" uid="uid://hpi7thhffatp" path="res://roleta_dado.gd" id="16_d4d01"]
+[ext_resource type="Script" path="res://cenario_tabuleiro.gd" id="17_cenario"]
 [ext_resource type="Texture2D" uid="uid://d3tblqy6iuije" path="res://teste/buildings/castle_256x256.png" id="3_o8qsy"]
 [ext_resource type="Texture2D" uid="uid://qud6mde2yb4j" path="res://img/esse/autotiles/tileset_floresta_16x16_real.png" id="4_4htqc"]
 [ext_resource type="Texture2D" uid="uid://ccwe58konno80" path="res://img/Como Criar Assets de RPG 16x16 para Jogo Estilo Dokapon_/baus_tematicos.png" id="5_0fbev"]
@@ -8094,6 +8095,9 @@ offset_right = 1160.0
 offset_bottom = 662.0
 color = Color(0.15, 0.1, 0.35, 0.35)
 
+[node name="Cenario" type="Node2D" parent="."]
+script = ExtResource("17_cenario")
+
 [node name="Casas" type="Node2D" parent="." unique_id=536867951]
 visible = false
 
@@ -8409,8 +8413,9 @@ offset_right = 9.000061
 offset_bottom = 10.0000305
 color = Color(1, 1, 1, 0)
 
-[node name="Camera2D" type="Camera2D" parent="Jogador" unique_id=23637154]
-zoom = Vector2(3, 3)
+[node name="Camera2D" type="Camera2D" parent="." unique_id=23637154]
+position = Vector2(576, 340)
+zoom = Vector2(1.5, 1.5)
 limit_enabled = false
 
 [node name="Sprite2D" type="Sprite2D" parent="Jogador" unique_id=964808350]
@@ -8450,6 +8455,7 @@ offset_left = 52.0
 offset_top = 602.0
 offset_right = 131.0
 offset_bottom = 649.0
+text = "BOLSA"
 
 [node name="Bolsa" parent="CanvasLayer" unique_id=1921935888 instance=ExtResource("2_l06ax")]
 visible = false

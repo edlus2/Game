@@ -14,7 +14,12 @@ var defendendo = false
 var hp_inimigo = 0
 var turno_jogador = true
 
-func _ready():		
+func _ready():
+	# Arena temática desenhada por código (o TileMap antigo era só
+	# um campo de grama igual para toda luta).
+	$TileMap.visible = false
+	$CenarioLuta.aplicar_tema(_tema_da_luta())
+
 	# --- 1. CARREGA O VISUAL DO HERÓI BASEADO NO GÊNERO ---
 	# Não existe sprite feminino no repo, então o gênero muda a cor do herói:
 	# cavaleira (mãe) fica rosada, cavaleiro (pai) fica como está.
@@ -42,10 +47,26 @@ func _ready():
 	var escala_monstro = dados_do_monstro.get("escala", 2.0)
 	$Inimigo.scale = Vector2(escala_monstro, escala_monstro)
 	$Inimigo.modulate = dados_do_monstro.get("cor", Color(1, 1, 1))
+	# O sprite do inimigo fica centrado no nó (antes a posição dele
+	# era multiplicada pela escala e os monstros grandes saíam da
+	# tela, para baixo e para a direita).
+	$Inimigo/AnimatedSprite2D.position = Vector2.ZERO
 
 	$Inimigo/AnimatedSprite2D.play("parado")
 	# Aplica a vida máxima que configuramos para ele lá no DadosGlobais
 	hp_inimigo = dados_do_monstro["hp"]
+
+# Tema da arena: chefe final tem o portal, senão o mundo onde a
+# luta acontece (lava no vulcão antigo, vilarejo no mapa antigo).
+func _tema_da_luta() -> String:
+	if DadosGlobais.inimigo_atual == "rei_sombrio":
+		return "portal"
+	if DadosGlobais.mundo_atual != "" and DadosGlobais.MUNDOS.has(DadosGlobais.mundo_atual):
+		return DadosGlobais.mundo_atual
+	if DadosGlobais.mapa_atual == "vulcao":
+		return "lava"
+	return "vilarejo"
+
 
 func atualizar_texto_hp():
 	$CanvasLayer/HPJogador.text = "HP: " + str(DadosGlobais.hp_atual) + " / MP: " + str(DadosGlobais.mp_atual)

@@ -65,7 +65,7 @@ var MUNDOS = {
 var pools_de_monstros = {
 	"vilarejo": ["goblin", "gosma"],
 	"vulcao": ["chefe_fogo"], # O chefe é o único monstro do vulcão
-	"terra": ["goblin", "gosma", "limo_verde", "sapo_mata", "esporo"],
+	"terra": ["goblin", "gosma", "limo_verde", "sapo_mata", "esporo", "besouro_casca", "cogumelo_vivo"],
 	"mar": ["peixe_azul", "sereia", "caranguejo", "polvo", "agua_viva"],
 	"gelo": ["lobo_branco", "golem_gelo", "fada_fria", "urso_polar", "neve_viva"],
 	"ceu": ["grifo", "harpia", "fenix", "nuvem", "aguia"],
@@ -112,6 +112,8 @@ var banco_de_monstros = {
 	"limo_verde": {"nome": "Limo Verde", "hp": 24, "ataque": 8, "frames": "limo", "cor": Color(1, 1, 1), "escala": 11.0},
 	"sapo_mata": {"nome": "Sapo da Mata", "hp": 26, "ataque": 9, "frames": "sapo", "cor": Color(1, 1, 1), "escala": 11.0},
 	"esporo": {"nome": "Esporo", "hp": 22, "ataque": 7, "frames": "gosma", "cor": Color(0.5, 0.9, 0.5), "escala": 2.0},
+	"besouro_casca": {"nome": "Besouro de Casca", "hp": 28, "ataque": 10, "frames": "goblin", "cor": Color(0.55, 0.4, 0.25), "escala": 2.0},
+	"cogumelo_vivo": {"nome": "Cogumelo Vivo", "hp": 24, "ataque": 8, "frames": "gosma", "cor": Color(1, 0.45, 0.35), "escala": 2.0},
 	# --- Mar ---
 	"peixe_azul": {"nome": "Peixe Azul", "hp": 24, "ataque": 8, "frames": "criatura_azul", "cor": Color(1, 1, 1), "escala": 11.0},
 	"sereia": {"nome": "Sereia", "hp": 26, "ataque": 9, "frames": "goblin", "cor": Color(0.5, 0.9, 1), "escala": 2.0},
