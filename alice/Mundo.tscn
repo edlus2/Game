@@ -4,6 +4,8 @@
 [ext_resource type="PackedScene" uid="uid://c6uguavwkrxd3" path="res://Bolsa.tscn" id="2_l06ax"]
 [ext_resource type="Script" uid="uid://hpi7thhffatp" path="res://roleta_dado.gd" id="16_d4d01"]
 [ext_resource type="Script" path="res://cenario_tabuleiro.gd" id="17_cenario"]
+[ext_resource type="Script" path="res://placa_titulo.gd" id="18_placa"]
+[ext_resource type="Script" path="res://faixa_roleta.gd" id="19_faixa"]
 [ext_resource type="Texture2D" uid="uid://d3tblqy6iuije" path="res://teste/buildings/castle_256x256.png" id="3_o8qsy"]
 [ext_resource type="Texture2D" uid="uid://qud6mde2yb4j" path="res://img/esse/autotiles/tileset_floresta_16x16_real.png" id="4_4htqc"]
 [ext_resource type="Texture2D" uid="uid://ccwe58konno80" path="res://img/Como Criar Assets de RPG 16x16 para Jogo Estilo Dokapon_/baus_tematicos.png" id="5_0fbev"]
@@ -8451,11 +8453,24 @@ offset_right = 91.0
 offset_bottom = 79.0
 
 [node name="Button" type="Button" parent="CanvasLayer" unique_id=615510887]
-offset_left = 36.0
-offset_top = 602.0
-offset_right = 150.0
-offset_bottom = 649.0
+offset_left = 20.0
+offset_top = 536.0
+offset_right = 116.0
+offset_bottom = 632.0
+alignment = 1
+
+[node name="BolsaLabel" type="Label" parent="CanvasLayer"]
+offset_left = 8.0
+offset_top = 624.0
+offset_right = 128.0
+offset_bottom = 648.0
+theme_override_colors/font_color = Color(0.28, 0.16, 0.05, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 14
 text = "BOLSA"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Bolsa" parent="CanvasLayer" unique_id=1921935888 instance=ExtResource("2_l06ax")]
 visible = false
@@ -8464,13 +8479,15 @@ visible = false
 offset_right = 40.0
 offset_bottom = 23.0
 
-[node name="MundoLabel" type="Label" parent="CanvasLayer" unique_id=1033491020]
-offset_left = 400.0
-offset_top = 3.0
-offset_right = 752.0
-offset_bottom = 23.0
-text = "Mapa dos Mundos"
-horizontal_alignment = 1
+[node name="PlacaTitulo" type="Control" parent="CanvasLayer"]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -190.0
+offset_top = 2.0
+offset_right = 190.0
+offset_bottom = 42.0
+grow_horizontal = 2
+script = ExtResource("18_placa")
 
 
 [node name="RoletaDado" type="Control" parent="CanvasLayer"]
@@ -8487,23 +8504,18 @@ grow_horizontal = 2
 grow_vertical = 0
 script = ExtResource("16_d4d01")
 
-[node name="RoletaLabel" type="Label" parent="CanvasLayer"]
+[node name="FaixaRoleta" type="Control" parent="CanvasLayer"]
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -100.0
-offset_top = -162.0
-offset_right = 100.0
-offset_bottom = -138.0
+offset_left = -110.0
+offset_top = -168.0
+offset_right = 110.0
+offset_bottom = -136.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 20
-text = "ROLETA"
-horizontal_alignment = 1
+script = ExtResource("19_faixa")
 
 [connection signal="pressed" from="CanvasLayer/Button" to="." method="_on_button_pressed"]

@@ -322,11 +322,22 @@ func _ready():
 		if rotulo:
 			rotulo.text = str(i)
 			rotulo.offset_right = TAMANHO_CASA.x
-			rotulo.offset_bottom = 14.0
+			rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			rotulo.add_theme_font_size_override("font_size", 12)
 			rotulo.add_theme_color_override("font_color", Color(1, 1, 1))
 			rotulo.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 			rotulo.add_theme_constant_override("outline_size", 4)
+			if eventos[i] == "luta":
+				# Casa de batalha: número no meio do medalhão de pedra.
+				rotulo.offset_top = 0.0
+				rotulo.offset_bottom = TAMANHO_CASA.y
+				rotulo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				rotulo.add_theme_font_size_override("font_size", 13)
+			else:
+				# Casa especial: número em cima, acima do sprite.
+				rotulo.offset_top = 0.0
+				rotulo.offset_bottom = 14.0
+				rotulo.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
 	# Câmera fixa mostrando o tabuleiro inteiro (zoom 1).
 	$Camera2D.position = Vector2(576, 324)
@@ -337,15 +348,16 @@ func _ready():
 	$Jogador/Fumaca.scale = Vector2(0.18, 0.18)
 
 	# Rótulos com contorno escuro (legíveis sobre qualquer tema claro).
-	for rotulo in [$CanvasLayer/PontosLabel, $CanvasLayer/PassosLabel, $CanvasLayer/MundoLabel]:
+	for rotulo in [$CanvasLayer/PontosLabel, $CanvasLayer/PassosLabel]:
 		rotulo.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 		rotulo.add_theme_constant_override("outline_size", 5)
 
-	# Ícone de mochila no botão BOLSA (desenhado por código).
-	$CanvasLayer/Button.icon = Icones.mochila(28)
+	# Botão BOLSA redondo e dourado, com a mochila dentro (como na
+	# referência) e a fitinha "BOLSA" embaixo dele.
+	_estilizar_botao_bolsa()
 
-	# Nome do tabuleiro na tela.
-	$CanvasLayer/MundoLabel.text = config["nome"]
+	# Nome do tabuleiro na placa dourada do topo.
+	$CanvasLayer/PlacaTitulo.texto = config["nome"]
 
 	# Visual do herói conforme o gênero escolhido (cavaleira fica rosada).
 	if DadosGlobais.genero_heroi == "feminino":
@@ -716,6 +728,39 @@ func _adicionar_etiqueta(no_casa: Control, tipo_evento: String) -> void:
 	pill.bg_color = cor_fundo
 	pill.set_corner_radius_all(8)
 	etiqueta.add_theme_stylebox_override("normal", pill)
+
+
+# Botão BOLSA redondo e dourado (como na referência): círculo de
+# ouro com a mochila dentro e a fitinha "BOLSA" embaixo.
+func _estilizar_botao_bolsa() -> void:
+	var botao: Button = $CanvasLayer/Button
+	botao.icon = Icones.mochila(56)
+	botao.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var ouro := StyleBoxFlat.new()
+	ouro.bg_color = Color(0.85, 0.65, 0.22)
+	ouro.border_color = Color(0.42, 0.28, 0.07)
+	ouro.set_border_width_all(4)
+	ouro.set_corner_radius_all(48)
+	ouro.shadow_color = Color(0, 0, 0, 0.5)
+	ouro.shadow_size = 6
+	ouro.shadow_offset = Vector2(0, 3)
+	botao.add_theme_stylebox_override("normal", ouro)
+	var ouro_claro := ouro.duplicate() as StyleBoxFlat
+	ouro_claro.bg_color = Color(0.95, 0.78, 0.35)
+	botao.add_theme_stylebox_override("hover", ouro_claro)
+	var ouro_escuro := ouro.duplicate() as StyleBoxFlat
+	ouro_escuro.bg_color = Color(0.70, 0.52, 0.16)
+	botao.add_theme_stylebox_override("pressed", ouro_escuro)
+	botao.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	# Fitinha dourada "BOLSA" embaixo do botão redondo.
+	var fita: Label = $CanvasLayer/BolsaLabel
+	var pill := StyleBoxFlat.new()
+	pill.bg_color = Color(0.85, 0.65, 0.22, 0.95)
+	pill.border_color = Color(0.42, 0.28, 0.07)
+	pill.set_border_width_all(2)
+	pill.set_corner_radius_all(9)
+	fita.add_theme_stylebox_override("normal", pill)
+	fita.add_theme_color_override("font_color", Color(0.28, 0.16, 0.05))
 
 
 # Libera a roleta para o próximo turno (usado pelos eventos que não mudam de cena)

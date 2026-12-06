@@ -22,10 +22,11 @@ var _fundo: StyleBoxFlat
 
 func _ready() -> void:
 	_fundo = StyleBoxFlat.new()
-	_fundo.bg_color = Color(1, 1, 1, 0.97)
-	_fundo.border_color = Color(0.12, 0.1, 0.25)
+	# Dado creme (como o da referência), com borda dourada e sombra.
+	_fundo.bg_color = Color(0.96, 0.91, 0.78)
+	_fundo.border_color = Color(0.55, 0.42, 0.20)
 	_fundo.set_border_width_all(5)
-	_fundo.set_corner_radius_all(20)
+	_fundo.set_corner_radius_all(16)
 	_fundo.shadow_color = Color(0, 0, 0, 0.4)
 	_fundo.shadow_size = 8
 	_fundo.shadow_offset = Vector2(0, 4)
@@ -67,7 +68,12 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	draw_style_box(_fundo, Rect2(Vector2.ZERO, size))
-	var cor_pip := Color(0.12, 0.1, 0.25)
+	# Sombra 3D leve: faixa mais escura embaixo e à direita, e um
+	# brilho em cima — o dado parece ter volume, como na referência.
+	draw_rect(Rect2(12, size.y - 13, size.x - 24, 6), Color(0.70, 0.62, 0.45, 0.45))
+	draw_rect(Rect2(size.x - 13, 12, 6, size.y - 24), Color(0.70, 0.62, 0.45, 0.45))
+	draw_rect(Rect2(12, 7, size.x - 24, 5), Color(1, 1, 1, 0.35))
+	var cor_pip := Color(0.16, 0.12, 0.10)
 	var raio := size.x * 0.085
 	var cx := size.x / 2.0
 	var cy := size.y / 2.0
