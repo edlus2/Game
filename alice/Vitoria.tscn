@@ -1,6 +1,7 @@
-[gd_scene format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://vitoria.gd" id="1_vitoria"]
+[ext_resource type="Script" path="res://fundo_telas.gd" id="2_fundo"]
 
 [node name="Vitoria" type="Control"]
 anchors_preset = 15
@@ -10,23 +11,36 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_vitoria")
 
-[node name="Fundo" type="ColorRect" parent="."]
+[node name="Fundo" type="Control" parent="."]
+layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.05, 0.12, 0.05, 1)
+mouse_filter = 2
+script = ExtResource("2_fundo")
+tema = "dourado"
 
-[node name="Titulo" type="Label" parent="."]
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -320.0
-offset_top = 80.0
-offset_right = 320.0
-offset_bottom = 140.0
+[node name="Centro" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Painel" type="PanelContainer" parent="Centro"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Centro/Painel"]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="Titulo" type="Label" parent="Centro/Painel/VBox"]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.83, 0.54, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 8
@@ -34,46 +48,26 @@ theme_override_font_sizes/font_size = 44
 text = "A ALICE FOI RESGATADA!"
 horizontal_alignment = 1
 
-[node name="Estrelas" type="Label" parent="."]
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -200.0
-offset_top = 150.0
-offset_right = 200.0
-offset_bottom = 195.0
-grow_horizontal = 2
+[node name="Estrelas" type="Label" parent="Centro/Painel/VBox"]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.65, 0.2, 1)
 theme_override_font_sizes/font_size = 32
 text = "★ ★ ★"
 horizontal_alignment = 1
 
-[node name="Texto" type="Label" parent="."]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 80.0
-offset_top = 190.0
-offset_right = -80.0
-offset_bottom = -120.0
-grow_horizontal = 2
-grow_vertical = 2
+[node name="Texto" type="Label" parent="Centro/Painel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
 theme_override_font_sizes/font_size = 24
 text = "O Rei Sombrio foi derrotado!"
 horizontal_alignment = 1
-vertical_alignment = 1
 autowrap_mode = 2
 
-[node name="BtnMenu" type="Button" parent="."]
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -150.0
-offset_top = 520.0
-offset_right = 150.0
-offset_bottom = 580.0
-grow_horizontal = 2
+[node name="BtnMenu" type="Button" parent="Centro/Painel/VBox"]
+custom_minimum_size = Vector2(300, 60)
+layout_mode = 2
+size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 24
 text = "Voltar ao Menu"
 
-[connection signal="pressed" from="BtnMenu" to="." method="_on_btn_menu_pressed"]
+[connection signal="pressed" from="Centro/Painel/VBox/BtnMenu" to="." method="_on_btn_menu_pressed"]

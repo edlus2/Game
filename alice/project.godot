@@ -15,6 +15,13 @@ run/main_scene="uid://c3yfaet0xsrml"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
 
+[display]
+
+window/size/viewport_width=1152
+window/size/viewport_height=648
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
 [autoload]
 
 DadosGlobais="*uid://vglogx4hkxl7"

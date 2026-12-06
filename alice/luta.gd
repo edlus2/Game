@@ -14,6 +14,23 @@ var defendendo = false
 var hp_inimigo = 0
 var turno_jogador = true
 
+# Monstros cujos PNGs têm fundo branco sólido (sem transparência):
+# morcego (npc_enemy_03), sapo (npc_enemy_04), criatura_azul
+# (npc_enemy_02) e limo (npc_enemy_01). O shader de chroma key tira
+# o branco para o inimigo não aparecer dentro de um quadrado.
+# goblin/gosma usam folhas com transparência e o rei_sombrio /
+# cavaleiro_sombrio já são PNGs transparentes — não precisam.
+const FRAMES_FUNDO_BRANCO := ["morcego", "sapo", "criatura_azul", "limo"]
+const CHROMA_KEY := preload("res://chroma_key.gdshader")
+const Icones := preload("res://icones.gd")
+
+# Balanço de idle (herói e inimigo flutuam o tempo todo).
+var _tempo_idle := 0.0
+var _base_y_heroi := 0.0
+var _base_y_inimigo := 0.0
+var _amp_heroi := 5.0
+var _amp_inimigo := 6.0
+
 func _ready():
 	# Arena temática desenhada por código (o TileMap antigo era só
 	# um campo de grama igual para toda luta).
@@ -44,6 +61,12 @@ func _ready():
 	# vermelho de dano não apagar a cor do monstro.
 	var frames_nome = dados_do_monstro.get("frames", nome_do_monstro)
 	$Inimigo/AnimatedSprite2D.sprite_frames = load("res://animacoes_" + frames_nome + ".tres")
+	# PNG com fundo branco: aplica o chroma key no sprite do inimigo
+	# para o branco sumir (sem isso ele aparece dentro de um quadrado).
+	if frames_nome in FRAMES_FUNDO_BRANCO:
+		var mat := ShaderMaterial.new()
+		mat.shader = CHROMA_KEY
+		$Inimigo/AnimatedSprite2D.material = mat
 	var escala_monstro = dados_do_monstro.get("escala", 2.0)
 	$Inimigo.scale = Vector2(escala_monstro, escala_monstro)
 	$Inimigo.modulate = dados_do_monstro.get("cor", Color(1, 1, 1))
@@ -51,6 +74,12 @@ func _ready():
 	# era multiplicada pela escala e os monstros grandes saíam da
 	# tela, para baixo e para a direita).
 	$Inimigo/AnimatedSprite2D.position = Vector2.ZERO
+	# Base do balanço de idle: a posição do sprite é no espaço do nó
+	# pai, então a amplitude do inimigo é dividida pela escala dele
+	# (senão um monstro com escala 11 balançaria 66 px na tela).
+	_base_y_heroi = $JogadorLuta/AnimatedSprite2D.position.y
+	_base_y_inimigo = $Inimigo/AnimatedSprite2D.position.y
+	_amp_inimigo = 6.0 / escala_monstro
 
 	$Inimigo/AnimatedSprite2D.play("parado")
 	# Aplica a vida máxima que configuramos para ele lá no DadosGlobais
@@ -58,6 +87,35 @@ func _ready():
 	# Mostra HP/MP e nível logo ao abrir a luta (antes os rótulos
 	# começavam vazios e só apareciam depois do primeiro ataque).
 	atualizar_texto_hp()
+
+	# Ícones dos botões, desenhados por código (sem emoji): espada no
+	# atacar, escudo no defender, bota correndo no fugir; e nos
+	# submenus espada/magia/poção/fogo/voltar. O texto continua ao lado.
+	$CanvasLayer/MenuPrincipal/BtnAtacar.icon = Icones.espada(64)
+	$CanvasLayer/MenuPrincipal/BtnDefender.icon = Icones.escudo(64)
+	$CanvasLayer/MenuPrincipal/BtnFugir.icon = Icones.bota(64)
+	for b in [$CanvasLayer/MenuPrincipal/BtnAtacar, $CanvasLayer/MenuPrincipal/BtnDefender, $CanvasLayer/MenuPrincipal/BtnFugir]:
+		b.add_theme_font_size_override("font_size", 28)
+	$CanvasLayer/MenuAtaque/BtnFisico.icon = Icones.espada(48)
+	$CanvasLayer/MenuAtaque/BtnMagia.icon = Icones.magia(48)
+	$CanvasLayer/MenuAtaque/BtnPocoes.icon = Icones.pocao(48, Color(0.85, 0.15, 0.2))
+	$CanvasLayer/MenuMagia/BtnFogo.icon = Icones.fogo(48)
+	$CanvasLayer/MenuMagia/BtnVoltarMagia.icon = Icones.voltar(48)
+	$CanvasLayer/MenuPocoes/BtnUsarHP.icon = Icones.pocao(48, Color(0.85, 0.15, 0.2))
+	$CanvasLayer/MenuPocoes/BtnUsarMP.icon = Icones.pocao(48, Color(0.2, 0.45, 0.95))
+	$CanvasLayer/MenuPocoes/BtnVoltarPocao.icon = Icones.voltar(48)
+	for b in [$CanvasLayer/MenuAtaque/BtnFisico, $CanvasLayer/MenuAtaque/BtnMagia, $CanvasLayer/MenuAtaque/BtnPocoes, $CanvasLayer/MenuMagia/BtnFogo, $CanvasLayer/MenuMagia/BtnVoltarMagia, $CanvasLayer/MenuPocoes/BtnUsarHP, $CanvasLayer/MenuPocoes/BtnUsarMP, $CanvasLayer/MenuPocoes/BtnVoltarPocao]:
+		b.add_theme_font_size_override("font_size", 20)
+
+# Balanço suave de idle: herói e inimigo flutuam para cima e para
+# baixo o tempo todo, em fases opostas. O balanço mexe só no sprite
+# (filho); os avanços e recuos do ataque mexem no nó pai, então os
+# dois não se atrapalham.
+func _process(delta: float) -> void:
+	_tempo_idle += delta
+	$JogadorLuta/AnimatedSprite2D.position.y = _base_y_heroi + sin(_tempo_idle * 2.0) * _amp_heroi
+	$Inimigo/AnimatedSprite2D.position.y = _base_y_inimigo + sin(_tempo_idle * 2.0 + PI) * _amp_inimigo
+
 
 # Tema da arena: chefe final tem o portal, senão o mundo onde a
 # luta acontece (lava no vulcão antigo, vilarejo no mapa antigo).

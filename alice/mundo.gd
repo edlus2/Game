@@ -11,6 +11,7 @@ extends Node2D
 # loja, luta, chaves e tela de vitória.
 
 const GeradorTabuleiro = preload("res://gerador_tabuleiro.gd")
+const Icones := preload("res://icones.gd")
 
 @onready var jogador = $Jogador
 @onready var passos_label = $CanvasLayer/PassosLabel
@@ -339,6 +340,9 @@ func _ready():
 	for rotulo in [$CanvasLayer/PontosLabel, $CanvasLayer/PassosLabel, $CanvasLayer/MundoLabel]:
 		rotulo.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 		rotulo.add_theme_constant_override("outline_size", 5)
+
+	# Ícone de mochila no botão BOLSA (desenhado por código).
+	$CanvasLayer/Button.icon = Icones.mochila(28)
 
 	# Nome do tabuleiro na tela.
 	$CanvasLayer/MundoLabel.text = config["nome"]

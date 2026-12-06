@@ -1,9 +1,13 @@
 extends Control
 
 const Estilo := preload("res://estilo_telas.gd")
+const Fundo := preload("res://fundo_telas.gd")
 
 
 func _ready():
+	# Mesma imagem do menu cobrindo a tela toda, alinhada no topo.
+	Fundo.ajustar_fundo_coberto($FundoImagem)
+	get_viewport().size_changed.connect(func() -> void: Fundo.ajustar_fundo_coberto($FundoImagem))
 	$Centro/Painel.add_theme_stylebox_override("panel", Estilo.caixa_painel())
 	Estilo.titulo($Centro/Painel/VBox/Titulo, 36)
 	Estilo.estilizar_botao_azul($Centro/Painel/VBox/HBox/BtnHomem, 28)

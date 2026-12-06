@@ -8451,9 +8451,9 @@ offset_right = 91.0
 offset_bottom = 79.0
 
 [node name="Button" type="Button" parent="CanvasLayer" unique_id=615510887]
-offset_left = 52.0
+offset_left = 36.0
 offset_top = 602.0
-offset_right = 131.0
+offset_right = 150.0
 offset_bottom = 649.0
 text = "BOLSA"
 

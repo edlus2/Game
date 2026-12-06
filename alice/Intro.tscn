@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3 uid="uid://ivy6tl20o0f2"]
+[gd_scene load_steps=3 format=3 uid="uid://ivy6tl20o0f2"]
 
 [ext_resource type="Script" uid="uid://diferjqwbexat" path="res://intro.gd" id="1_gjrx4"]
+[ext_resource type="Script" path="res://fundo_telas.gd" id="2_fundo"]
 
 [node name="Intro" type="Control"]
 layout_mode = 3
@@ -11,14 +12,16 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_gjrx4")
 
-[node name="Fundo" type="ColorRect" parent="."]
+[node name="Fundo" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.05, 0.05, 0.12, 1)
+mouse_filter = 2
+script = ExtResource("2_fundo")
+tema = "noite"
 
 [node name="Centro" type="CenterContainer" parent="."]
 layout_mode = 1
