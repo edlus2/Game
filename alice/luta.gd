@@ -201,6 +201,7 @@ func vitoria():
 		DadosGlobais.pontos += 100
 		DadosGlobais.moedas += 30
 		print("Você derrotou o chefe do ", DadosGlobais.MUNDOS[mundo_do_chefe]["nome"], "! Ganhou a chave! +100 pontos e +30 moedas.")
+		print("Agora volte andando até a saída (casa 1) para voltar ao Mapa dos Mundos!")
 		get_tree().change_scene_to_file(DadosGlobais.cena_anterior)
 		return
 	var pontos_ganhos = 50
