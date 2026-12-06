@@ -240,20 +240,8 @@ func _embaralhar(lista: Array, rng: RandomNumberGenerator) -> void:
 		lista[j] = tmp
 
 
-# Cor e ícone de cada casa conforme o evento que ela tem.
+# Ícone de cada casa conforme o evento que ela tem.
 const TAMANHO_CASA := Vector2(44, 44)
-const CORES_CASAS := {
-	"luta": Color(0.85, 0.25, 0.25),
-	"bau": Color(0.95, 0.75, 0.20),
-	"cura": Color(0.30, 0.75, 0.35),
-	"pocao": Color(0.55, 0.40, 0.90),
-	"surpresa": Color(0.95, 0.55, 0.15),
-	"chefe": Color(0.60, 0.10, 0.15),
-	"saida": Color(0.50, 0.55, 0.65),
-	"vila": Color(0.35, 0.65, 0.30),
-	"loja": Color(0.15, 0.60, 0.60),
-	"portal_final": Color(0.90, 0.70, 0.15),
-}
 const ICONES_CASAS := {
 	"luta": "espada",
 	"bau": "bau",
@@ -306,7 +294,11 @@ func _ready():
 		no_casa.position = centro_casa - TAMANHO_CASA * 0.5
 		no_casa.size = TAMANHO_CASA
 		no_casa.visible = true
-		no_casa.color = _cor_da_casa(eventos[i])
+		# Sem quadrado colorido: a casa de batalha fica vazia (só o
+		# caminho de terra passa por ela — cair ali já é batalha) e
+		# a casa especial mostra só o sprite. O número continua no
+		# Label da casa, acima do sprite.
+		no_casa.color = Color(0, 0, 0, 0)
 		var icone = no_casa.get_node_or_null("Icone")
 		if icone == null:
 			icone = preload("res://icone_casa.gd").new()
@@ -314,6 +306,17 @@ func _ready():
 			icone.set_anchors_preset(Control.PRESET_FULL_RECT)
 			no_casa.add_child(icone)
 		icone.tipo = _icone_da_casa(eventos[i])
+		# Batalha não tem ícone nenhum; especial mostra o sprite.
+		icone.visible = eventos[i] != "luta"
+		# PNG do sprite quando o Edlu colocou o arquivo em
+		# img/sprites/; senão fica o desenho por código.
+		var png := _png_do_evento(eventos[i])
+		if png != "":
+			icone.textura_png = _textura_sprite(png)
+		else:
+			icone.textura_png = null
+		# Etiquetas embaixo das casas especiais.
+		_adicionar_etiqueta(no_casa, eventos[i])
 		var rotulo = no_casa.get_node_or_null("Label")
 		if rotulo:
 			rotulo.text = str(i)
@@ -523,10 +526,9 @@ func finalizar_turno():
 			return
 		print("Chegou ao chefe do ", DadosGlobais.MUNDOS[DadosGlobais.mundo_atual]["nome"], "!")
 		DadosGlobais.inimigo_atual = chefe_id
-		# Depois da luta o jogador volta para o hub (casa do INÍCIO).
-		DadosGlobais.tabuleiro_atual = "hub"
-		DadosGlobais.mapa_atual = "hub"
-		DadosGlobais.casa_pausa = 1
+		# Ao vencer, o jogador volta para ESTE tabuleiro, na casa do chefe,
+		# e anda de volta até a saída (casa 1), que leva ao hub.
+		DadosGlobais.casa_pausa = casa_atual
 		DadosGlobais.cena_anterior = "res://Mundo.tscn"
 		ir_para_luta()
 
@@ -616,19 +618,8 @@ func ir_para_luta():
 	# 5. Muda de cena
 	get_tree().change_scene_to_file("res://Luta.tscn")
 
-# Cor da casa conforme o evento (porta usa a cor do mundo; trancada é cinza).
-func _cor_da_casa(tipo_evento: String) -> Color:
-	if tipo_evento.begins_with("porta_"):
-		var id_mundo = tipo_evento.replace("porta_", "")
-		if id_mundo == "final":
-			return CORES_CASAS["portal_final"]
-		if DadosGlobais.porta_aberta(id_mundo):
-			return DadosGlobais.MUNDOS[id_mundo]["cor"]
-		return Color(0.25, 0.25, 0.30)
-	return CORES_CASAS.get(tipo_evento, Color(0.8, 0.8, 0.8))
-
-
-# Ícone da casa conforme o evento (porta trancada mostra cadeado).
+# Ícone da casa conforme o evento (porta trancada mostra o portal
+# apagado com cadeado; porta aberta, o portal azul brilhante).
 func _icone_da_casa(tipo_evento: String) -> String:
 	if tipo_evento.begins_with("porta_"):
 		var id_mundo = tipo_evento.replace("porta_", "")
@@ -636,8 +627,91 @@ func _icone_da_casa(tipo_evento: String) -> String:
 			return "portal_final"
 		if DadosGlobais.porta_aberta(id_mundo):
 			return "portal"
-		return "cadeado"
+		return "portal_trancado"
 	return ICONES_CASAS.get(tipo_evento, "espada")
+
+
+# Nome do PNG do sprite desta casa (em img/sprites/), ou "" quando
+# o desenho é só por código (cura, poção, surpresa, chefe e saída).
+func _png_do_evento(tipo_evento: String) -> String:
+	if tipo_evento == "vila":
+		return "casa.png"
+	if tipo_evento == "bau":
+		return "bau.png"
+	if tipo_evento == "loja":
+		return "loja.png"
+	if tipo_evento.begins_with("porta_"):
+		var id_mundo = tipo_evento.replace("porta_", "")
+		if id_mundo == "final":
+			return "portal_final.png"
+		if DadosGlobais.porta_aberta(id_mundo):
+			return "portal_aberto.png"
+		return "portal_trancado.png"
+	return ""
+
+
+# Carrega o PNG do sprite direto do arquivo (sem depender da
+# importação do editor). Devolve null se o arquivo não existir.
+func _textura_sprite(nome: String) -> Texture2D:
+	var caminho := "res://img/sprites/" + nome
+	if not FileAccess.file_exists(caminho):
+		return null
+	var img := Image.load_from_file(caminho)
+	if img == null:
+		return null
+	return ImageTexture.create_from_image(img)
+
+
+# Etiqueta embaixo da casa (só para as especiais): "Liberado" ou
+# "Bloqueado" nas portas, "Início" na casinha central.
+func _adicionar_etiqueta(no_casa: Control, tipo_evento: String) -> void:
+	var texto := ""
+	var cor_fundo := Color(0, 0, 0, 0.55)
+	var cor_texto := Color(1, 1, 1)
+	if tipo_evento.begins_with("porta_"):
+		var id_mundo = tipo_evento.replace("porta_", "")
+		var aberta := false
+		if id_mundo == "final":
+			var total_chaves := 0
+			for id in DadosGlobais.chaves:
+				if DadosGlobais.chaves[id]:
+					total_chaves += 1
+			aberta = total_chaves >= 6
+		else:
+			aberta = DadosGlobais.porta_aberta(id_mundo)
+		texto = "Liberado" if aberta else "Bloqueado"
+		if aberta:
+			cor_fundo = Color(0.10, 0.45, 0.15, 0.85)
+			cor_texto = Color(0.75, 1.0, 0.75)
+	elif tipo_evento == "vila":
+		texto = "Início"
+		cor_fundo = Color(0.10, 0.30, 0.65, 0.85)
+		cor_texto = Color(0.75, 0.85, 1.0)
+	var etiqueta = no_casa.get_node_or_null("Etiqueta")
+	if texto == "":
+		if etiqueta != null:
+			etiqueta.visible = false
+		return
+	if etiqueta == null:
+		etiqueta = Label.new()
+		etiqueta.name = "Etiqueta"
+		etiqueta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		etiqueta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		etiqueta.offset_left = -16
+		etiqueta.offset_right = 60
+		etiqueta.offset_top = 46
+		etiqueta.offset_bottom = 62
+		etiqueta.add_theme_font_size_override("font_size", 11)
+		etiqueta.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		etiqueta.add_theme_constant_override("outline_size", 4)
+		no_casa.add_child(etiqueta)
+	etiqueta.visible = true
+	etiqueta.text = texto
+	etiqueta.add_theme_color_override("font_color", cor_texto)
+	var pill := StyleBoxFlat.new()
+	pill.bg_color = cor_fundo
+	pill.set_corner_radius_all(8)
+	etiqueta.add_theme_stylebox_override("normal", pill)
 
 
 # Libera a roleta para o próximo turno (usado pelos eventos que não mudam de cena)

@@ -13,25 +13,25 @@ const PALETAS := {
 		"chao": Color(0.35, 0.62, 0.30), "mancha": Color(0.42, 0.70, 0.36),
 		"caminho": Color(0.88, 0.72, 0.38), "borda": Color(0.55, 0.42, 0.20),
 		"externa": Color(0.16, 0.35, 0.18),
-		"deco": [["flor", Color(0.95, 0.6, 0.75)], ["flor", Color(1, 1, 1)], ["mato", Color(0.22, 0.45, 0.20)], ["arvore", Color(0.20, 0.45, 0.22)], ["pedra", Color(0.55, 0.55, 0.58)]],
+		"deco": [["flor", Color(0.95, 0.6, 0.75)], ["flor", Color(1, 1, 1)], ["mato", Color(0.22, 0.45, 0.20)], ["arvore", Color(0.20, 0.45, 0.22)], ["pedra", Color(0.55, 0.55, 0.58)], ["cerca", Color(0.55, 0.38, 0.20)], ["lago", Color(0.25, 0.55, 0.90)]],
 	},
 	"terra": {
 		"chao": Color(0.30, 0.55, 0.25), "mancha": Color(0.36, 0.62, 0.30),
 		"caminho": Color(0.78, 0.62, 0.35), "borda": Color(0.50, 0.38, 0.18),
 		"externa": Color(0.12, 0.30, 0.14),
-		"deco": [["flor", Color(0.95, 0.8, 0.3)], ["mato", Color(0.20, 0.42, 0.18)], ["arvore", Color(0.18, 0.42, 0.20)], ["cogumelo", Color(0.85, 0.3, 0.25)], ["pedra", Color(0.55, 0.55, 0.58)]],
+		"deco": [["flor", Color(0.95, 0.8, 0.3)], ["mato", Color(0.20, 0.42, 0.18)], ["arvore", Color(0.18, 0.42, 0.20)], ["cogumelo", Color(0.85, 0.3, 0.25)], ["pedra", Color(0.55, 0.55, 0.58)], ["cerca", Color(0.55, 0.38, 0.20)], ["lago", Color(0.25, 0.55, 0.90)]],
 	},
 	"mar": {
 		"chao": Color(0.15, 0.45, 0.65), "mancha": Color(0.20, 0.55, 0.75),
 		"caminho": Color(0.92, 0.82, 0.55), "borda": Color(0.60, 0.50, 0.30),
 		"externa": Color(0.08, 0.25, 0.45),
-		"deco": [["onda", Color(0.85, 0.95, 1.0)], ["concha", Color(0.95, 0.75, 0.80)], ["pedra", Color(0.55, 0.55, 0.58)], ["estrela", Color(0.95, 0.75, 0.45)]],
+		"deco": [["onda", Color(0.85, 0.95, 1.0)], ["concha", Color(0.95, 0.75, 0.80)], ["pedra", Color(0.55, 0.55, 0.58)], ["estrela", Color(0.95, 0.75, 0.45)], ["lago", Color(0.30, 0.60, 0.95)]],
 	},
 	"gelo": {
 		"chao": Color(0.75, 0.85, 0.92), "mancha": Color(0.85, 0.92, 0.97),
 		"caminho": Color(0.62, 0.72, 0.86), "borda": Color(0.42, 0.52, 0.68),
 		"externa": Color(0.55, 0.68, 0.80),
-		"deco": [["floco", Color(0.60, 0.75, 0.98)], ["cristal", Color(0.70, 0.85, 1.0)], ["pedra", Color(0.60, 0.65, 0.75)]],
+		"deco": [["floco", Color(0.60, 0.75, 0.98)], ["cristal", Color(0.70, 0.85, 1.0)], ["pedra", Color(0.60, 0.65, 0.75)], ["lago", Color(0.55, 0.75, 0.95)]],
 	},
 	"ceu": {
 		"chao": Color(0.55, 0.75, 0.95), "mancha": Color(0.65, 0.82, 0.98),
@@ -215,6 +215,22 @@ func _desenhar_decoracao(d: Dictionary) -> void:
 			draw_colored_polygon(PackedVector2Array([
 				pos + Vector2(-9, 0) * esc, pos + Vector2(0, -11) * esc, pos + Vector2(9, 0) * esc,
 			]), cor)
+		"cerca":
+			# Cerca de madeira: 2 traves e 3 mourões.
+			var madeira := Color(0.55, 0.38, 0.20)
+			var madeira_escura := Color(0.42, 0.28, 0.14)
+			draw_rect(Rect2(pos + Vector2(-14, -6) * esc, Vector2(28, 2.5) * esc), madeira)
+			draw_rect(Rect2(pos + Vector2(-14, 1) * esc, Vector2(28, 2.5) * esc), madeira)
+			for k in range(3):
+				var x := (-11.0 + k * 11.0) * esc
+				draw_rect(Rect2(pos + Vector2(x - 1.5, -10) * esc, Vector2(3, 15) * esc), madeira_escura)
+		"lago":
+			# Lagoa: mancha azul com brilho.
+			draw_circle(pos + Vector2(-8, 2) * esc, 12.0 * esc, cor)
+			draw_circle(pos + Vector2(8, 0) * esc, 13.0 * esc, cor)
+			draw_circle(pos + Vector2(0, -4) * esc, 10.0 * esc, cor)
+			draw_circle(pos + Vector2(0, 0) * esc, 8.0 * esc, Color(cor.r + 0.15, cor.g + 0.15, cor.b, 0.9))
+			draw_arc(pos + Vector2(-3, -3) * esc, 7.0 * esc, PI * 1.1, PI * 1.7, 8, Color(1, 1, 1, 0.8), 1.5)
 
 
 func _estrela(c: Vector2, r_externo: float, r_interno: float) -> PackedVector2Array:
