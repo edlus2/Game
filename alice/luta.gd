@@ -16,39 +16,36 @@ var turno_jogador = true
 
 func _ready():		
 	# --- 1. CARREGA O VISUAL DO HERÓI BASEADO NO GÊNERO ---
-	if DadosGlobais.genero_heroi == "masculino":
-		# Se você usar SpriteFrames diferentes, você carrega eles aqui:
-		# $JogadorLuta/AnimatedSprite2D.sprite_frames = load("res://heroi_masculino.tres")
-		print("Carregado visual Masculino")
-	elif DadosGlobais.genero_heroi == "feminino":
-		# $JogadorLuta/AnimatedSprite2D.sprite_frames = load("res://heroi_feminino.tres")
+	# Não existe sprite feminino no repo, então o gênero muda a cor do herói:
+	# cavaleira (mãe) fica rosada, cavaleiro (pai) fica como está.
+	# A cor vai no nó JogadorLuta (pai), não no sprite, para o flash
+	# vermelho de dano não apagar a cor do gênero.
+	if DadosGlobais.genero_heroi == "feminino":
+		$JogadorLuta.modulate = Color(1, 0.75, 0.85)
 		print("Carregado visual Feminino")
+	else:
+		$JogadorLuta.modulate = Color(1, 1, 1)
+		print("Carregado visual Masculino")
 		
 	$JogadorLuta/AnimatedSprite2D.play("parado")
 	
 	# --- 2. CARREGA STATUS E CONFIGURAÇÕES DO MONSTRO SORTEADO ---
 	var nome_do_monstro = DadosGlobais.inimigo_atual
 	var dados_do_monstro = DadosGlobais.banco_de_monstros[nome_do_monstro]
-	if nome_do_monstro == "chefe_fogo":
-		# O chefe não tem SpriteFrames próprios: reusa os do goblin,
-		# mas maior e tingido de laranja, para parecer um chefe de fogo.
-		# A cor vai no nó Inimigo (pai), não no sprite, para o flash
-		# vermelho de dano não apagar a cor do chefe.
-		$Inimigo/AnimatedSprite2D.sprite_frames = load("res://animacoes_goblin.tres")
-		$Inimigo.scale = Vector2(1.5, 1.5)
-		$Inimigo.modulate = Color(1.0, 0.45, 0.15)
-	else:
-		$Inimigo/AnimatedSprite2D.sprite_frames = load("res://animacoes_" + nome_do_monstro + ".tres")
-	
+	# Visual do monstro vem do banco (frames, cor e escala). Monstros sem
+	# SpriteFrames próprios reusam os do goblin/gosma com cor e escala
+	# diferentes (como o chefe de fogo: goblin maior e laranja).
+	# A cor vai no nó Inimigo (pai), não no sprite, para o flash
+	# vermelho de dano não apagar a cor do monstro.
+	var frames_nome = dados_do_monstro.get("frames", nome_do_monstro)
+	$Inimigo/AnimatedSprite2D.sprite_frames = load("res://animacoes_" + frames_nome + ".tres")
+	var escala_monstro = dados_do_monstro.get("escala", 2.0)
+	$Inimigo.scale = Vector2(escala_monstro, escala_monstro)
+	$Inimigo.modulate = dados_do_monstro.get("cor", Color(1, 1, 1))
+
 	$Inimigo/AnimatedSprite2D.play("parado")
 	# Aplica a vida máxima que configuramos para ele lá no DadosGlobais
-	hp_inimigo = dados_do_monstro["hp"] 
-	
-	# Se você tiver SpriteFrames prontos para cada monstro, pode carregar dinamicamente:
-	# $Inimigo/AnimatedSprite2D.sprite_frames = load("res://animacoes_" + nome_do_monstro + ".tres")
-	
-	$Inimigo/AnimatedSprite2D.play("parado") 
-	atualizar_texto_hp()
+	hp_inimigo = dados_do_monstro["hp"]
 
 func atualizar_texto_hp():
 	$CanvasLayer/HPJogador.text = "HP: " + str(DadosGlobais.hp_atual) + " / MP: " + str(DadosGlobais.mp_atual)
@@ -74,9 +71,9 @@ func turno_inimigo():
 	
 	await tween_ida.finished
 	
-	# O goblin e a gosma não têm animação "Ataque" (só "parado", "andar"
-	# e "recuar"). Esperar animation_finished de uma animação que não
-	# existe travava a luta aqui, então o golpe virou um avanço rápido.
+	# O golpe do inimigo é um avanço rápido com a animação "andar"
+	# (os .tres do goblin e da gosma até têm "Ataque", mas o avanço
+	# já foi testado e funciona para todos os monstros).
 	$Inimigo/AnimatedSprite2D.play("andar")
 	var golpe = create_tween()
 	golpe.tween_property(goblin, "position", alvo_ataque + Vector2(-30, 0), 0.15)
@@ -163,15 +160,29 @@ func _on_btn_fisico_pressed():
 		turno_inimigo()
 
 func vitoria():
-	if DadosGlobais.inimigo_atual == "chefe_fogo":
-		# Derrotar o chefe é a vitória do jogo!
-		DadosGlobais.chefe_derrotado = true
+	# Chefe final: resgata a Alice e termina o jogo.
+	if DadosGlobais.inimigo_atual == "rei_sombrio":
+		DadosGlobais.chefe_final_derrotado = true
 		DadosGlobais.pontos += 200
 		DadosGlobais.moedas += 50
-		print("VOCÊ DERROTOU O CHEFE DE FOGO! Fim de jogo! +200 pontos e +50 moedas.")
+		print("VOCÊ DERROTOU O REI SOMBRIO! A Alice foi resgatada! Fim de jogo! +200 pontos e +50 moedas.")
+		get_tree().change_scene_to_file("res://Vitoria.tscn")
+		return
+	# Chefe de um mundo: ganha a chave daquele mundo.
+	var mundo_do_chefe = ""
+	for id_mundo in DadosGlobais.MUNDOS:
+		if DadosGlobais.MUNDOS[id_mundo]["chefe"] == DadosGlobais.inimigo_atual:
+			mundo_do_chefe = id_mundo
+	if mundo_do_chefe != "":
+		DadosGlobais.chaves[mundo_do_chefe] = true
+		if mundo_do_chefe == "lava":
+			DadosGlobais.chefe_derrotado = true
+		DadosGlobais.pontos += 100
+		DadosGlobais.moedas += 30
+		print("Você derrotou o chefe do ", DadosGlobais.MUNDOS[mundo_do_chefe]["nome"], "! Ganhou a chave! +100 pontos e +30 moedas.")
 		get_tree().change_scene_to_file(DadosGlobais.cena_anterior)
 		return
-	var pontos_ganhos = 50 
+	var pontos_ganhos = 50
 	DadosGlobais.pontos += pontos_ganhos
 	print("Vitória! Você ganhou ", pontos_ganhos, " pontos.")
 	print("Venceu!")
@@ -189,7 +200,8 @@ func _on_btn_fugir_pressed():
 		if DadosGlobais.inventario["porcoes"] > 0:
 			DadosGlobais.inventario["porcoes"] -= 1
 			print("Você deixou cair 1 poção enquanto fugia!")
-		get_tree().change_scene_to_file("res://MapaMundi.tscn")
+		# Volta para o tabuleiro de onde a luta começou (hub ou mundo).
+		get_tree().change_scene_to_file(DadosGlobais.cena_anterior if DadosGlobais.cena_anterior != "" else "res://MapaMundi.tscn")
 
 func usar_item_passar_turno():
 	atualizar_texto_hp() 
@@ -244,7 +256,8 @@ func game_over():
 		DadosGlobais.inventario["porcoes"] -= 1
 		print("Os monstros roubararam 1 poção sua enquanto você estava desmaiado!")
 	DadosGlobais.hp_atual = DadosGlobais.hp_max
-	get_tree().change_scene_to_file("res://MapaMundi.tscn")
+	# Volta para o tabuleiro de onde a luta começou (hub ou mundo).
+	get_tree().change_scene_to_file(DadosGlobais.cena_anterior if DadosGlobais.cena_anterior != "" else "res://MapaMundi.tscn")
 
 func _on_btn_fogo_pressed():
 	var custo_mp = 5

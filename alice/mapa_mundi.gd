@@ -41,6 +41,11 @@ var conexoes = {
 }
 
 func _ready():
+	# Visual do herói conforme o gênero escolhido (cavaleira fica rosada).
+	if DadosGlobais.genero_heroi == "feminino":
+		jogador.modulate = Color(1, 0.75, 0.85)
+	else:
+		jogador.modulate = Color(1, 1, 1)
 	casa_atual = DadosGlobais.casa_pausa
 	ir_para_casa(casa_atual, false)
 	atualizar_ui()
@@ -177,6 +182,7 @@ func finalizar_turno():
 	elif tipo_evento == "loja_pocao":
 		print("Você chegou na Loja de Poções!")
 		DadosGlobais.casa_pausa = casa_atual
+		DadosGlobais.cena_anterior = "res://MapaMundi.tscn"
 		get_tree().change_scene_to_file("res://Loja.tscn")
 
 	elif tipo_evento == "portao_fogo":

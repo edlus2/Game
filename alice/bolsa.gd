@@ -32,6 +32,9 @@ func _verificar_item_lista(botao, quantidade, nome_texto):
 		botao.visible = false # Se for 0, o botão some e o GridContainer reorganiza!
 
 func verificar_contexto():
+	# Sem cena atual (ex.: cena instanciada fora do fluxo normal), mostra tudo.
+	if get_tree().current_scene == null:
+		return
 	var cena_atual = get_tree().current_scene.name
 	
 	if cena_atual == "Luta":

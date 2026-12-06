@@ -34,5 +34,6 @@ func _on_btn_comprar_mp_pressed():
 
 func _on_btn_sair_pressed():
 	# Desbloqueia o movimento do mapa caso estivesse travado
-	DadosGlobais.menu_aberto = false 
-	get_tree().change_scene_to_file("res://MapaMundi.tscn")
+	DadosGlobais.menu_aberto = false
+	# Volta para o tabuleiro de onde a loja foi aberta (mapa antigo ou hub).
+	get_tree().change_scene_to_file(DadosGlobais.cena_anterior if DadosGlobais.cena_anterior != "" else "res://MapaMundi.tscn")

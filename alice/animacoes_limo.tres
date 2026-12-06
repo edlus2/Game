@@ -1,0 +1,38 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://ixlsg0v75u0mb"]
+
+[ext_resource type="Texture2D" uid="uid://dgm8ms2ct8g0s" path="res://teste/characters/npc_enemy_01.png" id="1_lim01"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_lim01")
+}],
+"loop": false,
+"name": &"Ataque",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_lim01")
+}],
+"loop": false,
+"name": &"andar",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_lim01")
+}],
+"loop": true,
+"name": &"parado",
+"speed": 3.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_lim01")
+}],
+"loop": false,
+"name": &"recuar",
+"speed": 5.0
+}]

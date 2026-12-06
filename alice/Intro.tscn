@@ -5,6 +5,30 @@
 [node name="Intro" type="Node2D" unique_id=76517681]
 script = ExtResource("1_gjrx4")
 
+[node name="Fundo" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.05, 0.12, 1)
+
+[node name="Historia" type="Label" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 60.0
+offset_top = 60.0
+offset_right = -60.0
+offset_bottom = -60.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 26
+text = "Há muito tempo, no Reino de Alice, vivia uma bebê chamada Alice, amada por todos.\n\nNuma noite escura, o Rei Sombrio surgiu das trevas, raptou a bebê Alice e fugiu pelo Portal Final, para além dos sete mundos!\n\nAgora o cavaleiro (pai) ou a cavaleira (mãe) precisa atravessar os seis mundos — Terra, Mar, Gelo, Céu, Lava e Sombras —, derrotar cada chefe, ganhar as seis chaves e abrir o Portal Final para resgatar a Alice!"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
 [node name="Timer" type="Timer" parent="." unique_id=944639892]
 wait_time = 5.0
 one_shot = true
