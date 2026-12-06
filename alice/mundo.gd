@@ -8,10 +8,12 @@ extends Node2D
 @onready var jogador = $Jogador
 @onready var passos_label = $CanvasLayer/PassosLabel
 @onready var animacao = $Jogador/Sprite2D/AnimatedSprite2D
+@onready var roleta_dado = $CanvasLayer/RoletaDado
 
 var passos_restantes = 0
 var esta_andando = false
 var pode_girar_roleta = true
+var girando_roleta = false
 var casa_atual = 1
 var historico_caminho = []
 
@@ -145,6 +147,10 @@ func _ready():
 
 	casa_atual = clampi(DadosGlobais.casa_pausa, 1, num_casas)
 	ir_para_casa(casa_atual, false)
+	# O dado visível gira e para no número sorteado; clicar nele
+	# também gira a roleta, como no Dokapon.
+	roleta_dado.giro_terminou.connect(_ao_terminar_giro)
+	roleta_dado.clicado.connect(_ao_clicar_dado)
 	atualizar_ui()
 
 func _process(_delta):
@@ -155,17 +161,34 @@ func _process(_delta):
 	if pode_girar_roleta and Input.is_action_just_pressed("ui_accept"):
 		girar_roleta()
 
-	# SÓ PERMITE ANDAR SE TIVER PASSOS E NÃO ESTIVER NO MEIO DE UM MOVIMENTO
-	if passos_restantes > 0 and not esta_andando:
+	# SÓ PERMITE ANDAR SE TIVER PASSOS, NÃO ESTIVER NO MEIO DE UM
+	# MOVIMENTO E O DADO NÃO ESTIVER GIRANDO
+	if passos_restantes > 0 and not esta_andando and not girando_roleta:
 		verificar_movimento()
 
 func girar_roleta():
 	if DadosGlobais.menu_aberto:
 		return
+	if girando_roleta or not pode_girar_roleta:
+		return
+	girando_roleta = true
 	pode_girar_roleta = false
-	passos_restantes = randi_range(1, 6)
-	historico_caminho = [casa_atual]
+	# O dado gira na tela e para no número sorteado; só então os
+	# passos são liberados (o número continua sendo de 1 a 6).
+	roleta_dado.girar(randi_range(1, 6))
 	atualizar_ui()
+
+# O dado parou: o número sorteado vira os passos do turno.
+func _ao_terminar_giro(resultado: int):
+	passos_restantes = resultado
+	historico_caminho = [casa_atual]
+	girando_roleta = false
+	atualizar_ui()
+
+# Clicar no dado gira a roleta, igual apertar ESPAÇO.
+func _ao_clicar_dado():
+	if pode_girar_roleta and not girando_roleta:
+		girar_roleta()
 
 func verificar_movimento():
 	var direcao = ""
@@ -224,8 +247,10 @@ func atualizar_ui():
 			total_chaves += 1
 	$CanvasLayer/PontosLabel.text = "Pontos: " + str(DadosGlobais.pontos) + "  |  Chaves: " + str(total_chaves) + "/6"
 	if passos_label:
-		if pode_girar_roleta:
-			passos_label.text = "Aperte ESPAÇO para Girar"
+		if girando_roleta:
+			passos_label.text = "Girando a roleta..."
+		elif pode_girar_roleta:
+			passos_label.text = "Aperte ESPAÇO ou clique no dado"
 		else:
 			passos_label.text = "Passos Restantes: " + str(passos_restantes)
 

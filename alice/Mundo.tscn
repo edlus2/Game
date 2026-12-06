@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://fjx85517jfj2f" path="res://mundo.gd" id="1_d6icy"]
 [ext_resource type="PackedScene" uid="uid://c6uguavwkrxd3" path="res://Bolsa.tscn" id="2_l06ax"]
+[ext_resource type="Script" uid="uid://hpi7thhffatp" path="res://roleta_dado.gd" id="16_d4d01"]
 [ext_resource type="Texture2D" uid="uid://d3tblqy6iuije" path="res://teste/buildings/castle_256x256.png" id="3_o8qsy"]
 [ext_resource type="Texture2D" uid="uid://qud6mde2yb4j" path="res://img/esse/autotiles/tileset_floresta_16x16_real.png" id="4_4htqc"]
 [ext_resource type="Texture2D" uid="uid://ccwe58konno80" path="res://img/Como Criar Assets de RPG 16x16 para Jogo Estilo Dokapon_/baus_tematicos.png" id="5_0fbev"]
@@ -8440,8 +8441,9 @@ color = Color(0, 0, 0, 0)
 
 [node name="PassosLabel" type="Label" parent="CanvasLayer" unique_id=1501780032]
 offset_left = 3.0
+offset_top = 24.0
 offset_right = 91.0
-offset_bottom = 55.0
+offset_bottom = 79.0
 
 [node name="Button" type="Button" parent="CanvasLayer" unique_id=615510887]
 offset_left = 52.0
@@ -8462,6 +8464,40 @@ offset_top = 3.0
 offset_right = 752.0
 offset_bottom = 23.0
 text = "Mapa dos Mundos"
+horizontal_alignment = 1
+
+
+[node name="RoletaDado" type="Control" parent="CanvasLayer"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -55.0
+offset_top = -140.0
+offset_right = 55.0
+offset_bottom = -30.0
+grow_horizontal = 2
+grow_vertical = 0
+script = ExtResource("16_d4d01")
+
+[node name="RoletaLabel" type="Label" parent="CanvasLayer"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -100.0
+offset_top = -172.0
+offset_right = 100.0
+offset_bottom = -144.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
+text = "ROLETA"
 horizontal_alignment = 1
 
 [connection signal="pressed" from="CanvasLayer/Button" to="." method="_on_button_pressed"]
