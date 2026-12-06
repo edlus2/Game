@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://svvrkd2llkx80"]
+[gd_scene format=3 uid="uid://dgaa65elcrg7x"]
 
 [ext_resource type="Script" uid="uid://fjx85517jfj2f" path="res://mundo.gd" id="1_d6icy"]
 [ext_resource type="PackedScene" uid="uid://c6uguavwkrxd3" path="res://Bolsa.tscn" id="2_l06ax"]
