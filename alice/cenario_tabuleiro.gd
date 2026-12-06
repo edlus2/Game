@@ -5,8 +5,8 @@ extends Node2D
 ## ordem e decorações do tema ao redor do tabuleiro. O tabuleiro
 ## (casas, herói, roleta) é desenhado por cima deste nó.
 
-# Área de chão desenhada (cobre a área visível da câmera com folga).
-const CHAO_RECT := Rect2(150, 80, 850, 510)
+# Área de chão desenhada (calculada pelo tamanho do tabuleiro).
+var CHAO_RECT := Rect2(0, 0, 1152, 648)
 
 const PALETAS := {
 	"hub": {
@@ -55,6 +55,7 @@ const PALETAS := {
 
 var _tema: String = "hub"
 var _posicoes: Array = []
+var _arestas: Array = []
 var _paleta: Dictionary = {}
 var _manchas: Array = []
 var _decoracoes: Array = []
@@ -62,10 +63,20 @@ var _decoracoes: Array = []
 
 # Aplica o tema do tabuleiro e redesenha. Devolve a paleta usada
 # (o mundo.gd usa a cor "externa" para o fundo fora do chão).
-func aplicar_tema(tema: String, posicoes: Array) -> Dictionary:
+# posicoes: {id: Vector2} com o centro das casas; arestas: [[a, b]]
+# com os pares de casas ligadas (o caminho segue as ligações do grafo).
+func aplicar_tema(tema: String, posicoes: Array, arestas: Array = []) -> Dictionary:
 	_tema = tema
 	_posicoes = posicoes
+	_arestas = arestas
 	_paleta = PALETAS.get(tema, PALETAS["hub"])
+	# O chão cobre o tabuleiro com folga ao redor das casas.
+	var minimo := Vector2(1e9, 1e9)
+	var maximo := Vector2(-1e9, -1e9)
+	for pos in posicoes:
+		minimo = Vector2(minf(minimo.x, pos.x), minf(minimo.y, pos.y))
+		maximo = Vector2(maxf(maximo.x, pos.x), maxf(maximo.y, pos.y))
+	CHAO_RECT = Rect2(minimo - Vector2(55, 55), (maximo - minimo) + Vector2(110, 110))
 	_gerar_detalhes()
 	queue_redraw()
 	return _paleta
@@ -82,21 +93,23 @@ func _gerar_detalhes() -> void:
 			"pos": Vector2(rng.randf_range(CHAO_RECT.position.x + 10, CHAO_RECT.end.x - 10), rng.randf_range(CHAO_RECT.position.y + 10, CHAO_RECT.end.y - 10)),
 			"r": rng.randf_range(2.0, 5.0),
 		})
-	# Decorações nas faixas ao redor do tabuleiro (longe do caminho).
-	var faixas: Array = []
-	for i in range(8):
-		faixas.append(Vector2(rng.randf_range(185, 350), rng.randf_range(110, 545)))
-	for i in range(8):
-		faixas.append(Vector2(rng.randf_range(800, 955), rng.randf_range(110, 545)))
-	for i in range(5):
-		faixas.append(Vector2(rng.randf_range(200, 950), rng.randf_range(100, 132)))
-	for i in range(5):
-		var x := rng.randf_range(200, 950)
-		if absf(x - 576.0) < 100.0:
-			x = 300.0 if x < 576.0 else 850.0
-		faixas.append(Vector2(x, rng.randf_range(490, 550)))
+	# Decorações espalhadas pela tela, longe das casas e da área do
+	# dado (embaixo, no centro), para não tapar o tabuleiro.
+	var area_dado := Rect2(470, 500, 220, 148)
 	var tipos: Array = _paleta["deco"]
-	for pos in faixas:
+	var tentativas := 0
+	while _decoracoes.size() < 40 and tentativas < 400:
+		tentativas += 1
+		var pos := Vector2(rng.randf_range(15, 1137), rng.randf_range(35, 630))
+		if area_dado.has_point(pos):
+			continue
+		var perto := false
+		for casa in _posicoes:
+			if pos.distance_to(casa) < 55.0:
+				perto = true
+				break
+		if perto:
+			continue
 		var escolha: Array = tipos[rng.randi_range(0, tipos.size() - 1)]
 		_decoracoes.append({"pos": pos, "tipo": escolha[0], "cor": escolha[1], "esc": rng.randf_range(0.8, 1.3)})
 
@@ -108,15 +121,27 @@ func _draw() -> void:
 	draw_rect(CHAO_RECT, _paleta["chao"])
 	for m in _manchas:
 		draw_circle(m["pos"], m["r"], _paleta["mancha"])
-	# Caminho com borda ligando as casas em ordem.
-	for i in range(_posicoes.size() - 1):
-		var a: Vector2 = _posicoes[i]
-		var b: Vector2 = _posicoes[i + 1]
-		draw_line(a, b, _paleta["borda"], 46.0)
-		draw_line(a, b, _paleta["caminho"], 34.0)
-	for pos in _posicoes:
-		draw_circle(pos, 23.0, _paleta["borda"])
-		draw_circle(pos, 17.0, _paleta["caminho"])
+	# Caminho com borda ligando as casas conforme as ligações do grafo.
+	# Sem arestas (tabuleiro antigo), liga as casas em ordem.
+	var ligacoes: Array = _arestas
+	if ligacoes.is_empty():
+		for i in range(_posicoes.size() - 1):
+			ligacoes.append([_posicoes[i], _posicoes[i + 1]])
+		for pos in _posicoes:
+			draw_circle(pos, 23.0, _paleta["borda"])
+			draw_circle(pos, 17.0, _paleta["caminho"])
+	else:
+		var por_id: Dictionary = {}
+		for i in range(_posicoes.size()):
+			por_id[i + 1] = _posicoes[i]
+		for lig in ligacoes:
+			var a: Vector2 = por_id[lig[0]]
+			var b: Vector2 = por_id[lig[1]]
+			draw_line(a, b, _paleta["borda"], 46.0)
+			draw_line(a, b, _paleta["caminho"], 34.0)
+		for pos in _posicoes:
+			draw_circle(pos, 23.0, _paleta["borda"])
+			draw_circle(pos, 17.0, _paleta["caminho"])
 	# Moldura do chão.
 	draw_rect(CHAO_RECT, _paleta["borda"], false, 6.0)
 	# Decorações.

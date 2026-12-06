@@ -1,9 +1,16 @@
 extends Node2D
 
-# Tabuleiro genérico dos sete mundos. A mesma cena (Mundo.tscn) vira o
-# Mapa dos Mundos (hub, centro = vila) ou o tabuleiro de um dos seis mundos,
-# conforme DadosGlobais.tabuleiro_atual. O layout (posições das casas,
-# conexões e eventos) vem dos dados abaixo, não de cenas copiadas.
+# Tabuleiro dos sete mundos, redesenhado: ~50 casas por tabuleiro em
+# grafo com ramificações (não mais uma corrente fixa). O Mapa dos
+# Mundos (hub) tem a casinha do INÍCIO no centro, a loja e 7 portas
+# (uma por mundo + Portal Final). Cada mundo tem entrada, ~50 casas e
+# o chefe no ponto mais distante da entrada. As portas abrem na ordem
+# Lava → Terra → Mar → Gelo → Céu → Sombras (ver DadosGlobais);
+# com as 6 chaves abre a porta do chefe final, o Rei Sombrio.
+# A mecânica não mudou: roleta de 1 a 6, andar com as setas, eventos,
+# loja, luta, chaves e tela de vitória.
+
+const GeradorTabuleiro = preload("res://gerador_tabuleiro.gd")
 
 @onready var jogador = $Jogador
 @onready var passos_label = $CanvasLayer/PassosLabel
@@ -21,98 +28,217 @@ var historico_caminho = []
 var config = {}
 var conexoes = {}
 var eventos = {}
-var num_casas = 9
+var num_casas = 50
 
-# --- Layout do Mapa dos Mundos (hub): vila no centro e os 7 portais ao redor ---
-const TABULEIRO_HUB = {
-	"nome": "Mapa dos Mundos",
-	"cor": Color(0.15, 0.1, 0.35),
-	"num_casas": 9,
-	"posicoes": {
-		1: Vector2(576, 300), # Vila (centro)
-		2: Vector2(576, 185), # Terra
-		3: Vector2(657, 219), # Mar
-		4: Vector2(691, 300), # Gelo
-		5: Vector2(657, 381), # Céu
-		6: Vector2(576, 415), # Lava
-		7: Vector2(495, 381), # Sombras
-		8: Vector2(461, 300), # Loja
-		9: Vector2(495, 219) # Portal Final
-	},
-	"conexoes": {
-		1: {"dir": 2},
-		2: {"esq": 1, "dir": 3},
-		3: {"esq": 2, "dir": 4},
-		4: {"esq": 3, "dir": 5},
-		5: {"esq": 4, "dir": 6},
-		6: {"esq": 5, "dir": 7},
-		7: {"esq": 6, "dir": 8},
-		8: {"esq": 7, "dir": 9},
-		9: {"esq": 8}
-	},
-	"eventos": {
-		1: "vila",
-		2: "portal_terra",
-		3: "portal_mar",
-		4: "portal_gelo",
-		5: "portal_ceu",
-		6: "portal_lava",
-		7: "portal_sombras",
-		8: "loja",
-		9: "portal_final"
-	}
-}
+# Grade do tabuleiro: 10 colunas x 5 linhas = ~50 casas.
+const COLS := 10
+const LINHAS := 5
+const CELULA := Vector2(102, 96)
+const ORIGEM := Vector2(66, 92)
+# Sementes fixas: o mesmo tabuleiro sai igual toda vez que o jogador
+# entra nele (importante para voltar da luta/loja e encontrar tudo
+# no mesmo lugar).
+const SEMENTE_HUB := 1000
 
-# --- Layout de um mundo: 12 casas em serpentina (3 fileiras de 4) ---
-func _fazer_config_mundo(id_mundo):
-	var dados_mundo = DadosGlobais.MUNDOS[id_mundo]
+# --- Montagem do Mapa dos Mundos (hub) ---
+func _montar_hub() -> Dictionary:
+	var grafo = GeradorTabuleiro.gerar(COLS, LINHAS, CELULA, ORIGEM, SEMENTE_HUB)
+	var centro := Vector2(576, 284)
+	# Casa do INÍCIO: a mais perto do centro; renumerada para ser a
+	# casa 1, que é onde o herói começa (casa_pausa = 1).
+	var inicio0 := _no_mais_proximo(grafo["posicoes"], centro)
+	grafo = _renumerar(grafo, inicio0)
+	var posicoes: Dictionary = grafo["posicoes"]
+	var num: int = grafo["num_casas"]
+	var inicio := 1
+	# Portas: 7 nós distantes do centro e longe uns dos outros.
+	var distancias := {}
+	for id in posicoes:
+		distancias[id] = posicoes[id].distance_to(centro)
+	var por_distancia: Array = posicoes.keys()
+	por_distancia.sort_custom(func(a, b): return distancias[a] > distancias[b])
+	var portas: Array = _escolher_portas(posicoes, por_distancia)
+	# A porta mais distante é a do Portal Final; as outras 6, da mais
+	# perto para a mais longe, seguem a ordem de abertura dos mundos
+	# (a da Lava é a mais perto, a das Sombras a mais longe).
+	var porta_final: int = portas[0]
+	var portas_mundos: Array = portas.slice(1)
+	portas_mundos.sort_custom(func(a, b): return distancias[a] < distancias[b])
+	# Loja: uma casa a distância média do centro (nem porta, nem início).
+	var dist_ordenadas: Array = distancias.values()
+	dist_ordenadas.sort()
+	var mediana: float = dist_ordenadas[dist_ordenadas.size() / 2]
+	var loja := inicio
+	var melhor := 1e9
+	for id in posicoes:
+		if id == inicio or portas.has(id):
+			continue
+		var diff: float = absf(distancias[id] - mediana)
+		if diff < melhor:
+			melhor = diff
+			loja = id
+	# Eventos: o resto das casas, embaralhado com semente fixa.
+	var eventos_hub := {}
+	eventos_hub[inicio] = "vila"
+	eventos_hub[loja] = "loja"
+	eventos_hub[porta_final] = "porta_final"
+	for i in range(DadosGlobais.ORDEM_PORTAS.size()):
+		eventos_hub[portas_mundos[i]] = "porta_" + DadosGlobais.ORDEM_PORTAS[i]
+	var restantes: Array = []
+	for id in posicoes:
+		if not eventos_hub.has(id):
+			restantes.append(id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SEMENTE_HUB + 1
+	_embaralhar(restantes, rng)
+	# A maioria é batalha; algumas são baú, cura, poção e surpresa.
+	var tipos: Array = []
+	for i in range(29):
+		tipos.append("luta")
+	for i in range(3):
+		tipos.append("bau")
+	for i in range(3):
+		tipos.append("cura")
+	for i in range(3):
+		tipos.append("pocao")
+	for i in range(3):
+		tipos.append("surpresa")
+	for i in range(restantes.size()):
+		eventos_hub[restantes[i]] = tipos[i]
 	return {
-		"nome": dados_mundo["nome"],
-		"cor": dados_mundo["cor"],
-		"num_casas": 12,
-		"posicoes": {
-			1: Vector2(411, 200),
-			2: Vector2(521, 200),
-			3: Vector2(631, 200),
-			4: Vector2(741, 200),
-			5: Vector2(741, 310),
-			6: Vector2(631, 310),
-			7: Vector2(521, 310),
-			8: Vector2(411, 310),
-			9: Vector2(411, 415),
-			10: Vector2(521, 415),
-			11: Vector2(631, 415),
-			12: Vector2(741, 415)
-		},
-		"conexoes": {
-			1: {"dir": 2},
-			2: {"esq": 1, "dir": 3},
-			3: {"esq": 2, "dir": 4},
-			4: {"esq": 3, "baixo": 5},
-			5: {"dir": 6, "cima": 4},
-			6: {"esq": 5, "dir": 7},
-			7: {"esq": 6, "dir": 8},
-			8: {"esq": 7, "baixo": 9},
-			9: {"dir": 10, "cima": 8},
-			10: {"esq": 9, "dir": 11},
-			11: {"esq": 10, "dir": 12},
-			12: {"esq": 11}
-		},
-		"eventos": {
-			1: "saida",
-			2: "luta",
-			3: "bau",
-			4: "luta",
-			5: "cura",
-			6: "luta",
-			7: "pocao",
-			8: "luta",
-			9: "surpresa",
-			10: "luta",
-			11: "luta",
-			12: "chefe"
-		}
+		"nome": "Mapa dos Mundos",
+		"num_casas": num,
+		"posicoes": posicoes,
+		"conexoes": grafo["conexoes"],
+		"eventos": eventos_hub,
+		"arestas": grafo["arestas"],
 	}
+
+
+# --- Montagem de um mundo: entrada, ~50 casas e chefe no fim ---
+func _montar_mundo(id_mundo: String) -> Dictionary:
+	var indice := DadosGlobais.ORDEM_PORTAS.find(id_mundo)
+	var grafo = GeradorTabuleiro.gerar(COLS, LINHAS, CELULA, ORIGEM, 2000 + indice)
+	# Entrada: casa do meio da borda esquerda; chefe: casa mais
+	# distante da entrada, andando pelo grafo. A entrada é renumerada
+	# para ser a casa 1, que é onde o herói começa no mundo.
+	var entrada0 := 2 * COLS + 1
+	var dists := GeradorTabuleiro.distancias(grafo["conexoes"], entrada0)
+	var chefe0 := entrada0
+	for id in dists:
+		if dists[id] > dists[chefe0]:
+			chefe0 = id
+	grafo = _renumerar(grafo, entrada0)
+	var posicoes: Dictionary = grafo["posicoes"]
+	var conexoes_g: Dictionary = grafo["conexoes"]
+	var entrada := 1
+	var chefe: int = grafo["mapa"][chefe0]
+	var eventos_w := {}
+	eventos_w[entrada] = "saida"
+	eventos_w[chefe] = "chefe"
+	var restantes: Array = []
+	for id in posicoes:
+		if id != entrada and id != chefe:
+			restantes.append(id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3000 + indice
+	_embaralhar(restantes, rng)
+	var tipos: Array = []
+	for i in range(36):
+		tipos.append("luta")
+	for i in range(3):
+		tipos.append("bau")
+	for i in range(3):
+		tipos.append("cura")
+	for i in range(3):
+		tipos.append("pocao")
+	for i in range(3):
+		tipos.append("surpresa")
+	for i in range(restantes.size()):
+		eventos_w[restantes[i]] = tipos[i]
+	return {
+		"nome": DadosGlobais.MUNDOS[id_mundo]["nome"],
+		"num_casas": grafo["num_casas"],
+		"posicoes": posicoes,
+		"conexoes": conexoes_g,
+		"eventos": eventos_w,
+		"arestas": grafo["arestas"],
+	}
+
+
+# Escolhe 7 nós para as portas, longe uns dos outros (afrouxa a
+# distância mínima se não couberem 7 com a folga maior).
+func _escolher_portas(posicoes: Dictionary, por_distancia: Array) -> Array:
+	for folga in [150.0, 120.0, 90.0, 0.0]:
+		var escolhidas: Array = []
+		for id in por_distancia:
+			if escolhidas.size() >= 7:
+				break
+			var longe := true
+			for p in escolhidas:
+				if posicoes[id].distance_to(posicoes[p]) < folga:
+					longe = false
+					break
+			if longe:
+				escolhidas.append(id)
+		if escolhidas.size() >= 7:
+			return escolhidas
+	return por_distancia.slice(0, 7)
+
+
+# Renumera o grafo para a casa "primeiro" virar a casa 1 (é nela
+# que o herói começa: casa_pausa = 1 quando entra no tabuleiro).
+# Devolve o grafo renumerado + "mapa" {id_antigo: id_novo}.
+func _renumerar(grafo: Dictionary, primeiro: int) -> Dictionary:
+	var ordem: Array = [primeiro]
+	for id in grafo["posicoes"]:
+		if id != primeiro:
+			ordem.append(id)
+	var mapa := {}
+	for novo in range(1, ordem.size() + 1):
+		mapa[ordem[novo - 1]] = novo
+	var posicoes := {}
+	var conexoes := {}
+	var arestas: Array = []
+	for velho in grafo["posicoes"]:
+		posicoes[mapa[velho]] = grafo["posicoes"][velho]
+	for velho in grafo["conexoes"]:
+		var c := {}
+		for dir in grafo["conexoes"][velho]:
+			c[dir] = mapa[grafo["conexoes"][velho][dir]]
+		conexoes[mapa[velho]] = c
+	for a in grafo["arestas"]:
+		arestas.append([mapa[a[0]], mapa[a[1]]])
+	return {
+		"num_casas": grafo["num_casas"],
+		"posicoes": posicoes,
+		"conexoes": conexoes,
+		"arestas": arestas,
+		"mapa": mapa,
+	}
+
+
+# Nó mais perto de um ponto.
+func _no_mais_proximo(posicoes: Dictionary, ponto: Vector2) -> int:
+	var melhor_id := 1
+	var melhor_dist := 1e9
+	for id in posicoes:
+		var d: float = posicoes[id].distance_to(ponto)
+		if d < melhor_dist:
+			melhor_dist = d
+			melhor_id = id
+	return melhor_id
+
+
+# Embaralha com o gerador passado (Array.shuffle usa o gerador
+# global e não seria determinístico).
+func _embaralhar(lista: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(lista.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = lista[i]
+		lista[i] = lista[j]
+		lista[j] = tmp
+
 
 # Cor e ícone de cada casa conforme o evento que ela tem.
 const TAMANHO_CASA := Vector2(44, 44)
@@ -144,9 +270,9 @@ const ICONES_CASAS := {
 func _ready():
 	# Escolhe o layout do tabuleiro atual.
 	if DadosGlobais.tabuleiro_atual == "hub":
-		config = TABULEIRO_HUB.duplicate(true)
+		config = _montar_hub()
 	else:
-		config = _fazer_config_mundo(DadosGlobais.tabuleiro_atual)
+		config = _montar_mundo(DadosGlobais.tabuleiro_atual)
 	conexoes = config["conexoes"]
 	eventos = config["eventos"]
 	num_casas = config["num_casas"]
@@ -165,40 +291,44 @@ func _ready():
 	var posicoes_ordenadas: Array = []
 	for i in range(1, num_casas + 1):
 		posicoes_ordenadas.append(config["posicoes"][i])
-	var paleta: Dictionary = $Cenario.aplicar_tema(tema_id, posicoes_ordenadas)
+	var paleta: Dictionary = $Cenario.aplicar_tema(tema_id, posicoes_ordenadas, config["arestas"])
 	$ColorRect.color = paleta["externa"]
 
-	# Casas maiores, com a cor e o ícone do evento de cada uma.
-	for i in range(1, 20):
+	# Cria as ~50 casas: a cena só tem 19, então reaproveita as da
+	# cena e duplica a Casa1 para as que faltam.
+	for i in range(1, num_casas + 1):
 		var no_casa = get_node_or_null("Casas/Casa" + str(i))
 		if no_casa == null:
-			continue
-		if i <= num_casas:
-			var centro_casa: Vector2 = config["posicoes"][i]
-			no_casa.position = centro_casa - TAMANHO_CASA * 0.5
-			no_casa.size = TAMANHO_CASA
-			no_casa.visible = true
-			no_casa.color = _cor_da_casa(eventos[i])
-			var icone = no_casa.get_node_or_null("Icone")
-			if icone == null:
-				icone = preload("res://icone_casa.gd").new()
-				icone.name = "Icone"
-				icone.set_anchors_preset(Control.PRESET_FULL_RECT)
-				no_casa.add_child(icone)
-			icone.tipo = _icone_da_casa(eventos[i])
-			var rotulo = no_casa.get_node_or_null("Label")
-			if rotulo:
-				rotulo.offset_right = TAMANHO_CASA.x
-				rotulo.offset_bottom = 14.0
-				rotulo.add_theme_font_size_override("font_size", 12)
-				rotulo.add_theme_color_override("font_color", Color(1, 1, 1))
-				rotulo.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-				rotulo.add_theme_constant_override("outline_size", 4)
-		else:
-			no_casa.visible = false
+			no_casa = $Casas/Casa1.duplicate()
+			no_casa.name = "Casa" + str(i)
+			$Casas.add_child(no_casa)
+		var centro_casa: Vector2 = config["posicoes"][i]
+		no_casa.position = centro_casa - TAMANHO_CASA * 0.5
+		no_casa.size = TAMANHO_CASA
+		no_casa.visible = true
+		no_casa.color = _cor_da_casa(eventos[i])
+		var icone = no_casa.get_node_or_null("Icone")
+		if icone == null:
+			icone = preload("res://icone_casa.gd").new()
+			icone.name = "Icone"
+			icone.set_anchors_preset(Control.PRESET_FULL_RECT)
+			no_casa.add_child(icone)
+		icone.tipo = _icone_da_casa(eventos[i])
+		var rotulo = no_casa.get_node_or_null("Label")
+		if rotulo:
+			rotulo.text = str(i)
+			rotulo.offset_right = TAMANHO_CASA.x
+			rotulo.offset_bottom = 14.0
+			rotulo.add_theme_font_size_override("font_size", 12)
+			rotulo.add_theme_color_override("font_color", Color(1, 1, 1))
+			rotulo.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+			rotulo.add_theme_constant_override("outline_size", 4)
 
-	# Herói maior na tela (a câmera agora mostra o tabuleiro inteiro,
-	# então o sprite precisa crescer para continuar bem visível).
+	# Câmera fixa mostrando o tabuleiro inteiro (zoom 1).
+	$Camera2D.position = Vector2(576, 324)
+	$Camera2D.zoom = Vector2(1, 1)
+
+	# Herói maior na tela para continuar bem visível.
 	$Jogador/Sprite2D.scale = Vector2(2, 2)
 	$Jogador/Fumaca.scale = Vector2(0.18, 0.18)
 
@@ -344,8 +474,9 @@ func finalizar_turno():
 
 	if tipo_evento == "luta":
 		print("Iniciando transição de Batalha!")
-		# Sorteia um monstro do mundo atual
-		var lista_monstros = DadosGlobais.pools_de_monstros[DadosGlobais.mundo_atual]
+		# Sorteia um monstro do território atual (no hub, vilarejo).
+		var territorio = DadosGlobais.mundo_atual if DadosGlobais.mundo_atual != "" else "vilarejo"
+		var lista_monstros = DadosGlobais.pools_de_monstros[territorio]
 		var indice_sorteado = randi() % lista_monstros.size()
 		DadosGlobais.inimigo_atual = lista_monstros[indice_sorteado]
 		print("Monstro sorteado para a luta: ", DadosGlobais.inimigo_atual)
@@ -392,7 +523,7 @@ func finalizar_turno():
 			return
 		print("Chegou ao chefe do ", DadosGlobais.MUNDOS[DadosGlobais.mundo_atual]["nome"], "!")
 		DadosGlobais.inimigo_atual = chefe_id
-		# Depois da luta o jogador volta para o hub (vila).
+		# Depois da luta o jogador volta para o hub (casa do INÍCIO).
 		DadosGlobais.tabuleiro_atual = "hub"
 		DadosGlobais.mapa_atual = "hub"
 		DadosGlobais.casa_pausa = 1
@@ -400,7 +531,7 @@ func finalizar_turno():
 		ir_para_luta()
 
 	elif tipo_evento == "saida":
-		# Casa 1 do mundo: volta para o hub (vila).
+		# Entrada do mundo: volta para o hub (casa do INÍCIO).
 		print("Você voltou para o Mapa dos Mundos!")
 		DadosGlobais.tabuleiro_atual = "hub"
 		DadosGlobais.mundo_atual = ""
@@ -409,9 +540,9 @@ func finalizar_turno():
 		get_tree().change_scene_to_file("res://Mundo.tscn")
 
 	elif tipo_evento == "vila":
-		# A vila é segura: descansa e recupera 10 de HP
+		# A casinha do INÍCIO é segura: descansa e recupera 10 de HP
 		DadosGlobais.hp_atual = min(DadosGlobais.hp_atual + 10, DadosGlobais.hp_max)
-		print("Você descansou na vila e recuperou 10 de HP!")
+		print("Você descansou no INÍCIO e recuperou 10 de HP!")
 		liberar_roleta()
 
 	elif tipo_evento == "loja":
@@ -420,14 +551,19 @@ func finalizar_turno():
 		DadosGlobais.cena_anterior = "res://Mundo.tscn"
 		get_tree().change_scene_to_file("res://Loja.tscn")
 
-	elif tipo_evento.begins_with("portal_"):
-		# Portal de um mundo no hub.
-		var id_mundo = tipo_evento.replace("portal_", "")
+	elif tipo_evento.begins_with("porta_"):
+		# Porta de um mundo no mapa inicial.
+		var id_mundo = tipo_evento.replace("porta_", "")
 		if id_mundo == "final":
 			abrir_portal_final()
 			return
 		if DadosGlobais.chaves[id_mundo]:
 			print("Você já conquistou o ", DadosGlobais.MUNDOS[id_mundo]["nome"], "!")
+			liberar_roleta()
+			return
+		if not DadosGlobais.porta_aberta(id_mundo):
+			var anterior = DadosGlobais.ORDEM_PORTAS[DadosGlobais.ORDEM_PORTAS.find(id_mundo) - 1]
+			print("A porta do ", DadosGlobais.MUNDOS[id_mundo]["nome"], " está trancada! Derrote o chefe do ", DadosGlobais.MUNDOS[anterior]["nome"], " primeiro.")
 			liberar_roleta()
 			return
 		print("Entrando no ", DadosGlobais.MUNDOS[id_mundo]["nome"], "...")
@@ -480,20 +616,27 @@ func ir_para_luta():
 	# 5. Muda de cena
 	get_tree().change_scene_to_file("res://Luta.tscn")
 
-# Cor da casa conforme o evento (portal usa a cor do mundo).
+# Cor da casa conforme o evento (porta usa a cor do mundo; trancada é cinza).
 func _cor_da_casa(tipo_evento: String) -> Color:
-	if tipo_evento.begins_with("portal_"):
-		var id_mundo = tipo_evento.replace("portal_", "")
+	if tipo_evento.begins_with("porta_"):
+		var id_mundo = tipo_evento.replace("porta_", "")
 		if id_mundo == "final":
 			return CORES_CASAS["portal_final"]
-		return DadosGlobais.MUNDOS[id_mundo]["cor"]
+		if DadosGlobais.porta_aberta(id_mundo):
+			return DadosGlobais.MUNDOS[id_mundo]["cor"]
+		return Color(0.25, 0.25, 0.30)
 	return CORES_CASAS.get(tipo_evento, Color(0.8, 0.8, 0.8))
 
 
-# Ícone da casa conforme o evento (portal usa o anel de portal).
+# Ícone da casa conforme o evento (porta trancada mostra cadeado).
 func _icone_da_casa(tipo_evento: String) -> String:
-	if tipo_evento.begins_with("portal_"):
-		return "portal_final" if tipo_evento == "portal_final" else "portal"
+	if tipo_evento.begins_with("porta_"):
+		var id_mundo = tipo_evento.replace("porta_", "")
+		if id_mundo == "final":
+			return "portal_final"
+		if DadosGlobais.porta_aberta(id_mundo):
+			return "portal"
+		return "cadeado"
 	return ICONES_CASAS.get(tipo_evento, "espada")
 
 

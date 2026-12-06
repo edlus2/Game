@@ -72,6 +72,11 @@ func _draw() -> void:
 		"portal":
 			draw_arc(c, 11.0, 0, TAU, 24, branco, 4.0)
 			draw_arc(c, 6.0, 0, TAU, 16, branco, 2.5)
+		"cadeado":
+			# Cadeado da porta trancada: arco em cima e corpo embaixo.
+			draw_arc(c + Vector2(0, -2), 7.0, PI, TAU, 16, branco, 3.0)
+			draw_rect(Rect2(c + Vector2(-9, -2), Vector2(18, 13)), branco)
+			draw_circle(c + Vector2(0, 4), 2.2, Color(0.2, 0.2, 0.3))
 		"portal_final":
 			draw_arc(c, 12.0, 0, TAU, 24, branco, 4.0)
 			draw_colored_polygon(_estrela(c, 6.5, 2.5), branco)

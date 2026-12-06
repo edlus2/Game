@@ -8414,8 +8414,8 @@ offset_bottom = 10.0000305
 color = Color(1, 1, 1, 0)
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=23637154]
-position = Vector2(576, 340)
-zoom = Vector2(1.5, 1.5)
+position = Vector2(576, 324)
+zoom = Vector2(1, 1)
 limit_enabled = false
 
 [node name="Sprite2D" type="Sprite2D" parent="Jogador" unique_id=964808350]

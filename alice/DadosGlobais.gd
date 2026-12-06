@@ -47,6 +47,21 @@ var chefe_derrotado = false # Vira true quando o Chefe de Fogo for derrotado
 # tabuleiro_atual: "hub" (Mapa dos Mundos, centro = vila) ou o id de um mundo.
 var tabuleiro_atual = "hub"
 var mundo_atual = ""
+# Ordem em que as portas dos mundos se abrem no mapa inicial:
+# a porta da Lava já nasce aberta; cada chefe derrotado abre a
+# próxima porta da lista. A porta final abre com as 6 chaves.
+const ORDEM_PORTAS = ["lava", "terra", "mar", "gelo", "ceu", "sombras"]
+
+
+# A porta de um mundo está aberta? A primeira (Lava) sempre; as
+# outras abrem quando a chave do mundo anterior foi ganha.
+func porta_aberta(id_mundo: String) -> bool:
+	var indice := ORDEM_PORTAS.find(id_mundo)
+	if indice <= 0:
+		return true
+	return chaves[ORDEM_PORTAS[indice - 1]]
+
+
 # Uma chave por mundo conquistado (derrotando o chefe da última casa).
 var chaves = {"terra": false, "mar": false, "gelo": false, "ceu": false, "lava": false, "sombras": false}
 var chefe_final_derrotado = false # Vira true quando o Rei Sombrio for derrotado
