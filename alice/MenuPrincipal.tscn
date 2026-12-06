@@ -1,9 +1,8 @@
-[gd_scene load_steps=3 format=3 uid="uid://c3yfaet0xsrml"]
+[gd_scene format=3 uid="uid://c3yfaet0xsrml"]
 
 [ext_resource type="Script" uid="uid://bsr72bxda1qrk" path="res://menu_principal.gd" id="1_0oe1n"]
-[ext_resource type="Texture2D" uid="uid://bw0booc0yg6js" path="res://img/fundo_menu.jpg" id="2_ba235"]
 
-[node name="MenuPrincipal_tscn" type="Control"]
+[node name="MenuPrincipal_tscn" type="Control" unique_id=157485287]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -12,18 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_0oe1n")
 
-[node name="Fundo" type="TextureRect" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-expand_mode = 1
-stretch_mode = 5
-texture = ExtResource("2_ba235")
-
-[node name="Sombra" type="ColorRect" parent="."]
+[node name="Sombra" type="ColorRect" parent="." unique_id=679388009]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -32,8 +20,8 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.25)
 
-[node name="Painel" type="PanelContainer" parent="."]
-anchors_preset = 5
+[node name="Painel" type="PanelContainer" parent="." unique_id=1332580573]
+layout_mode = 0
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
@@ -45,50 +33,50 @@ offset_bottom = -16.0
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="VBox" type="VBoxContainer" parent="Painel"]
+[node name="VBox" type="VBoxContainer" parent="Painel" unique_id=1576646935]
 layout_mode = 2
 theme_override_constants/separation = 12
 alignment = 1
 
-[node name="Titulo" type="Label" parent="Painel/VBox"]
+[node name="Titulo" type="Label" parent="Painel/VBox" unique_id=820097638]
 layout_mode = 2
 theme_override_font_sizes/font_size = 52
 text = "ALICE"
 horizontal_alignment = 1
 
-[node name="Subtitulo" type="Label" parent="Painel/VBox"]
+[node name="Subtitulo" type="Label" parent="Painel/VBox" unique_id=720660904]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
 theme_override_font_sizes/font_size = 22
 text = "— OS SETE MUNDOS —"
 horizontal_alignment = 1
 
-[node name="Separador" type="HSeparator" parent="Painel/VBox"]
+[node name="Separador" type="HSeparator" parent="Painel/VBox" unique_id=1421846181]
 layout_mode = 2
 
-[node name="BtnIniciar" type="Button" parent="Painel/VBox"]
+[node name="BtnIniciar" type="Button" parent="Painel/VBox" unique_id=979091472]
 custom_minimum_size = Vector2(360, 62)
 layout_mode = 2
 text = "INICIAR JOGO"
 
-[node name="BtnComoJogar" type="Button" parent="Painel/VBox"]
+[node name="BtnComoJogar" type="Button" parent="Painel/VBox" unique_id=2117460571]
 custom_minimum_size = Vector2(360, 62)
 layout_mode = 2
 text = "COMO JOGAR"
 
-[node name="BtnSair" type="Button" parent="Painel/VBox"]
+[node name="BtnSair" type="Button" parent="Painel/VBox" unique_id=2040569303]
 custom_minimum_size = Vector2(360, 62)
 layout_mode = 2
 text = "SAIR"
 
-[node name="Versao" type="Label" parent="Painel/VBox"]
+[node name="Versao" type="Label" parent="Painel/VBox" unique_id=424900165]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
 theme_override_font_sizes/font_size = 14
 text = "Alice v1.0  ·  Feito no Godot 4.6  ·  Edgar Peixoto"
 horizontal_alignment = 1
 
-[node name="AjudaFundo" type="ColorRect" parent="."]
+[node name="AjudaFundo" type="ColorRect" parent="." unique_id=2085724807]
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -98,7 +86,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.6)
 
-[node name="Centro" type="CenterContainer" parent="AjudaFundo"]
+[node name="Centro" type="CenterContainer" parent="AjudaFundo" unique_id=948520790]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -106,22 +94,22 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="PainelAjuda" type="PanelContainer" parent="AjudaFundo/Centro"]
+[node name="PainelAjuda" type="PanelContainer" parent="AjudaFundo/Centro" unique_id=1472803320]
 custom_minimum_size = Vector2(760, 0)
 layout_mode = 2
 
-[node name="VBoxAjuda" type="VBoxContainer" parent="AjudaFundo/Centro/PainelAjuda"]
+[node name="VBoxAjuda" type="VBoxContainer" parent="AjudaFundo/Centro/PainelAjuda" unique_id=695667260]
 layout_mode = 2
 theme_override_constants/separation = 14
 alignment = 1
 
-[node name="TituloAjuda" type="Label" parent="AjudaFundo/Centro/PainelAjuda/VBoxAjuda"]
+[node name="TituloAjuda" type="Label" parent="AjudaFundo/Centro/PainelAjuda/VBoxAjuda" unique_id=87766923]
 layout_mode = 2
 theme_override_font_sizes/font_size = 36
 text = "COMO JOGAR"
 horizontal_alignment = 1
 
-[node name="TextoAjuda" type="Label" parent="AjudaFundo/Centro/PainelAjuda/VBoxAjuda"]
+[node name="TextoAjuda" type="Label" parent="AjudaFundo/Centro/PainelAjuda/VBoxAjuda" unique_id=2134301612]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
 theme_override_font_sizes/font_size = 20
@@ -135,7 +123,7 @@ text = "O Rei Sombrio raptou a bebê Alice! Atravesse os seis mundos, derrote ca
 • Com as 6 chaves, entre no Portal Final e derrote o Rei Sombrio!"
 autowrap_mode = 2
 
-[node name="BtnFecharAjuda" type="Button" parent="AjudaFundo/Centro/PainelAjuda/VBoxAjuda"]
+[node name="BtnFecharAjuda" type="Button" parent="AjudaFundo/Centro/PainelAjuda/VBoxAjuda" unique_id=1014529802]
 custom_minimum_size = Vector2(260, 56)
 layout_mode = 2
 size_flags_horizontal = 4
