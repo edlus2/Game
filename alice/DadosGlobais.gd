@@ -8,6 +8,34 @@ var hp_max = 50
 var hp_atual = 50
 var ataque = 10
 var defesa = 5
+
+# --- SISTEMA DE NÍVEL ---
+# O herói ganha XP nas vitórias (o mesmo valor dos pontos: 50 luta
+# comum, 100 chefe de mundo, 200 Rei Sombrio). Ao juntar o XP
+# necessário, sobe de nível: HP máximo +5, MP máximo +5 e ataque +1.
+var nivel = 1
+var xp = 0
+
+# XP necessário para o próximo nível: 100 × nível atual.
+func xp_para_proximo_nivel() -> int:
+	return 100 * nivel
+
+# Ganha XP e sobe de nível quantas vezes for preciso (se o XP passar
+# de um nível, sobe em sequência). Ao subir, soma +5 no HP e no MP
+# atual (limitado ao novo máximo). Retorna quantos níveis subiu.
+func ganhar_xp(quantidade: int) -> int:
+	xp += quantidade
+	var subiu := 0
+	while xp >= xp_para_proximo_nivel():
+		xp -= xp_para_proximo_nivel()
+		nivel += 1
+		hp_max += 5
+		mp_max += 5
+		ataque += 1
+		hp_atual = min(hp_atual + 5, hp_max)
+		mp_atual = min(mp_atual + 5, mp_max)
+		subiu += 1
+	return subiu
 var escudo = 0
 var moedas = 0
 var mp_max = 20
@@ -171,6 +199,14 @@ var banco_de_monstros = {
 
 # Zera o progresso de uma partida (chamado ao apertar INICIAR no menu).
 func reiniciar_jogo():
+	# O nível também zera: volta aos valores iniciais antes de
+	# encher a vida e a mana (senão o HP máximo crescido ficaria).
+	nivel = 1
+	xp = 0
+	hp_max = 50
+	mp_max = 20
+	ataque = 10
+	defesa = 5
 	hp_atual = hp_max
 	mp_atual = mp_max
 	escudo = 0

@@ -69,7 +69,7 @@ func _tema_da_luta() -> String:
 
 
 func atualizar_texto_hp():
-	$CanvasLayer/HPJogador.text = "HP: " + str(DadosGlobais.hp_atual) + " / MP: " + str(DadosGlobais.mp_atual)
+	$CanvasLayer/HPJogador.text = "Nv " + str(DadosGlobais.nivel) + " (XP " + str(DadosGlobais.xp) + "/" + str(DadosGlobais.xp_para_proximo_nivel()) + ")  HP: " + str(DadosGlobais.hp_atual) + " / MP: " + str(DadosGlobais.mp_atual)
 	$CanvasLayer/HPInimigo.text = "HP Inimigo: " + str(hp_inimigo)
 
 # --- NOVA FUNÇÃO PARA O EFEITO DE DANO ---
@@ -181,10 +181,28 @@ func _on_btn_fisico_pressed():
 		turno_inimigo()
 
 func vitoria():
+	# A vitória dá XP junto com os pontos (mesmo valor: 50 luta
+	# comum, 100 chefe de mundo, 200 Rei Sombrio). Se subir de
+	# nível, mostra o aviso na tela antes de trocar de cena.
+	var xp_ganho := 50
+	if DadosGlobais.inimigo_atual == "rei_sombrio":
+		xp_ganho = 200
+	else:
+		for id_mundo in DadosGlobais.MUNDOS:
+			if DadosGlobais.MUNDOS[id_mundo]["chefe"] == DadosGlobais.inimigo_atual:
+				xp_ganho = 100
+				break
+	DadosGlobais.pontos += xp_ganho
+	var subiu := DadosGlobais.ganhar_xp(xp_ganho)
+	if subiu > 0:
+		$CanvasLayer/AvisoNivel.text = "SUBIU DE NÍVEL! Nv " + str(DadosGlobais.nivel)
+		$CanvasLayer/AvisoNivel.visible = true
+		atualizar_texto_hp()
+		print("SUBIU DE NÍVEL! Nv ", DadosGlobais.nivel, " (HP máx ", DadosGlobais.hp_max, ", MP máx ", DadosGlobais.mp_max, ", Ataque ", DadosGlobais.ataque, ")")
+		await get_tree().create_timer(2.0).timeout
 	# Chefe final: resgata a Alice e termina o jogo.
 	if DadosGlobais.inimigo_atual == "rei_sombrio":
 		DadosGlobais.chefe_final_derrotado = true
-		DadosGlobais.pontos += 200
 		DadosGlobais.moedas += 50
 		print("VOCÊ DERROTOU O REI SOMBRIO! A Alice foi resgatada! Fim de jogo! +200 pontos e +50 moedas.")
 		get_tree().change_scene_to_file("res://Vitoria.tscn")
@@ -198,15 +216,12 @@ func vitoria():
 		DadosGlobais.chaves[mundo_do_chefe] = true
 		if mundo_do_chefe == "lava":
 			DadosGlobais.chefe_derrotado = true
-		DadosGlobais.pontos += 100
 		DadosGlobais.moedas += 30
 		print("Você derrotou o chefe do ", DadosGlobais.MUNDOS[mundo_do_chefe]["nome"], "! Ganhou a chave! +100 pontos e +30 moedas.")
 		print("Agora volte andando até a saída (casa 1) para voltar ao Mapa dos Mundos!")
 		get_tree().change_scene_to_file(DadosGlobais.cena_anterior)
 		return
-	var pontos_ganhos = 50
-	DadosGlobais.pontos += pontos_ganhos
-	print("Vitória! Você ganhou ", pontos_ganhos, " pontos.")
+	print("Vitória! Você ganhou ", xp_ganho, " pontos.")
 	print("Venceu!")
 	DadosGlobais.moedas += 10
 	get_tree().change_scene_to_file(DadosGlobais.cena_anterior)

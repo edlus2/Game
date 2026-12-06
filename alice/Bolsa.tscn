@@ -1,7 +1,72 @@
 [gd_scene format=3 uid="uid://c6uguavwkrxd3"]
 
 [ext_resource type="Script" uid="uid://nx81rtw2huds" path="res://bolsa.gd" id="1_jda6f"]
-[ext_resource type="Texture2D" uid="uid://dxl2ti3lcyv0i" path="res://icon.svg" id="2_sab74"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_painel"]
+bg_color = Color(0.09, 0.07, 0.16, 0.97)
+border_color = Color(0.85, 0.65, 0.2, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_usar"]
+bg_color = Color(0.15, 0.45, 0.2, 1)
+border_color = Color(0.5, 0.85, 0.4, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 14.0
+content_margin_right = 14.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ver"]
+bg_color = Color(0.2, 0.22, 0.35, 1)
+border_color = Color(0.85, 0.65, 0.2, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 14.0
+content_margin_right = 14.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fechar"]
+bg_color = Color(0.45, 0.15, 0.15, 1)
+border_color = Color(0.9, 0.4, 0.35, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 14.0
+content_margin_right = 14.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_off"]
+bg_color = Color(0.12, 0.12, 0.16, 1)
+border_color = Color(0.4, 0.4, 0.45, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
 
 [node name="Bolsa" type="Control" unique_id=351812713]
 layout_mode = 3
@@ -19,95 +84,208 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.023529412, 0, 0.007843138, 0.5882353)
+color = Color(0, 0, 0, 0.6)
 
-[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1012357257]
+[node name="Painel" type="PanelContainer" parent="." unique_id=900100001]
 layout_mode = 1
-anchors_preset = 4
+anchors_preset = 8
+anchor_left = 0.5
 anchor_top = 0.5
+anchor_right = 0.5
 anchor_bottom = 0.5
-offset_top = -126.5
-offset_right = 300.0
-offset_bottom = 126.5
+offset_left = -360.0
+offset_top = -240.0
+offset_right = 360.0
+offset_bottom = 240.0
+grow_horizontal = 2
 grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_painel")
 
-[node name="TextureRect" type="TextureRect" parent="VBoxContainer" unique_id=1447560319]
+[node name="Margem" type="MarginContainer" parent="Painel" unique_id=900100002]
 layout_mode = 2
-texture = ExtResource("2_sab74")
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
 
-[node name="HPLabel" type="Label" parent="VBoxContainer" unique_id=165106553]
+[node name="VBox" type="VBoxContainer" parent="Painel/Margem" unique_id=900100003]
 layout_mode = 2
+theme_override_constants/separation = 12
 
-[node name="Ataque" type="Label" parent="VBoxContainer" unique_id=833025442]
+[node name="Topo" type="HBoxContainer" parent="Painel/Margem/VBox" unique_id=900100004]
 layout_mode = 2
+theme_override_constants/separation = 12
 
-[node name="Defesa" type="Label" parent="VBoxContainer" unique_id=1054572384]
+[node name="Titulo" type="Label" parent="Painel/Margem/VBox/Topo" unique_id=900100005]
 layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+theme_override_font_sizes/font_size = 34
+text = "BOLSA"
 
-[node name="escudo" type="Label" parent="VBoxContainer" unique_id=548303701]
+[node name="BtnFechar" type="Button" parent="Painel/Margem/VBox/Topo" unique_id=900100006]
+custom_minimum_size = Vector2(110, 44)
 layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_fechar")
+theme_override_styles/hover = SubResource("StyleBoxFlat_fechar")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_fechar")
+text = "FECHAR"
 
-[node name="MPlabel" type="Label" parent="VBoxContainer" unique_id=453086639]
+[node name="StatusLabel" type="Label" parent="Painel/Margem/VBox" unique_id=900100007]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.92, 0.95, 1)
+theme_override_font_sizes/font_size = 18
+text = "Nv 1  •  XP: 0/100  •  HP: 50/50  •  MP: 20/20  •  Ataque: 10  •  Defesa: 5  •  Moedas: 0"
 
-[node name="TabContainer" type="TabContainer" parent="." unique_id=1160398968]
-layout_mode = 1
-offset_left = 457.0
-offset_top = 78.0
-offset_right = 1057.0
-offset_bottom = 528.0
-current_tab = 1
-
-[node name="Equipamento" type="GridContainer" parent="TabContainer" unique_id=1424589288]
-visible = false
+[node name="TabContainer" type="TabContainer" parent="Painel/Margem/VBox" unique_id=900100008]
 layout_mode = 2
-columns = 3
+size_flags_vertical = 3
+
+[node name="Pocoes" type="VBoxContainer" parent="Painel/Margem/VBox/TabContainer" unique_id=900100009]
+layout_mode = 2
+theme_override_constants/separation = 10
 metadata/_tab_index = 0
 
-[node name="BtnEspada" type="Button" parent="TabContainer/Equipamento" unique_id=556027747]
+[node name="LinhaHP" type="HBoxContainer" parent="Painel/Margem/VBox/TabContainer/Pocoes" unique_id=900100010]
 layout_mode = 2
+theme_override_constants/separation = 12
 
-[node name="Magia" type="GridContainer" parent="TabContainer" unique_id=873008532]
+[node name="NomeHP" type="Label" parent="Painel/Margem/VBox/TabContainer/Pocoes/LinhaHP" unique_id=900100011]
 layout_mode = 2
-columns = 3
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "Poção de HP — cura 20 de HP"
+
+[node name="QtdHP" type="Label" parent="Painel/Margem/VBox/TabContainer/Pocoes/LinhaHP" unique_id=900100012]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+theme_override_font_sizes/font_size = 20
+text = "x3"
+horizontal_alignment = 2
+
+[node name="BtnUsarHPBolsa" type="Button" parent="Painel/Margem/VBox/TabContainer/Pocoes/LinhaHP" unique_id=900100013]
+custom_minimum_size = Vector2(100, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_disabled_color = Color(0.6, 0.6, 0.6, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_usar")
+theme_override_styles/hover = SubResource("StyleBoxFlat_usar")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_usar")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_off")
+text = "Usar"
+
+[node name="LinhaMP" type="HBoxContainer" parent="Painel/Margem/VBox/TabContainer/Pocoes" unique_id=900100014]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NomeMP" type="Label" parent="Painel/Margem/VBox/TabContainer/Pocoes/LinhaMP" unique_id=900100015]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "Poção de MP — recupera 10 de MP"
+
+[node name="QtdMP" type="Label" parent="Painel/Margem/VBox/TabContainer/Pocoes/LinhaMP" unique_id=900100016]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+theme_override_font_sizes/font_size = 20
+text = "x3"
+horizontal_alignment = 2
+
+[node name="BtnUsarMPBolsa" type="Button" parent="Painel/Margem/VBox/TabContainer/Pocoes/LinhaMP" unique_id=900100017]
+custom_minimum_size = Vector2(100, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_disabled_color = Color(0.6, 0.6, 0.6, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_usar")
+theme_override_styles/hover = SubResource("StyleBoxFlat_usar")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_usar")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_off")
+text = "Usar"
+
+[node name="Magia" type="VBoxContainer" parent="Painel/Margem/VBox/TabContainer" unique_id=900100018]
+layout_mode = 2
+theme_override_constants/separation = 10
 metadata/_tab_index = 1
 
-[node name="BtnFogo" type="Button" parent="TabContainer/Magia" unique_id=716432650]
+[node name="LinhaFogo" type="HBoxContainer" parent="Painel/Margem/VBox/TabContainer/Magia" unique_id=900100019]
 layout_mode = 2
-text = "Fogo (5 MP)"
+theme_override_constants/separation = 12
 
-[node name="BtnAgua" type="Button" parent="TabContainer/Magia" unique_id=1168453713]
+[node name="NomeFogo" type="Label" parent="Painel/Margem/VBox/TabContainer/Magia/LinhaFogo" unique_id=900100020]
 layout_mode = 2
-text = "Água (4 MP)"
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "Magia de Fogo — custa 5 MP"
 
-[node name="Pocoes" type="GridContainer" parent="TabContainer" unique_id=1751923502]
-visible = false
+[node name="BtnFogo" type="Button" parent="Painel/Margem/VBox/TabContainer/Magia/LinhaFogo" unique_id=900100021]
+custom_minimum_size = Vector2(100, 42)
 layout_mode = 2
-columns = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_ver")
+theme_override_styles/hover = SubResource("StyleBoxFlat_ver")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_ver")
+text = "Ver"
+
+[node name="LinhaAgua" type="HBoxContainer" parent="Painel/Margem/VBox/TabContainer/Magia" unique_id=900100022]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NomeAgua" type="Label" parent="Painel/Margem/VBox/TabContainer/Magia/LinhaAgua" unique_id=900100023]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "Magia de Água — custa 4 MP"
+
+[node name="BtnAgua" type="Button" parent="Painel/Margem/VBox/TabContainer/Magia/LinhaAgua" unique_id=900100024]
+custom_minimum_size = Vector2(100, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_ver")
+theme_override_styles/hover = SubResource("StyleBoxFlat_ver")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_ver")
+text = "Ver"
+
+[node name="Equipamento" type="VBoxContainer" parent="Painel/Margem/VBox/TabContainer" unique_id=900100025]
+layout_mode = 2
+theme_override_constants/separation = 10
 metadata/_tab_index = 2
 
-[node name="BtnUsarHPBolsa" type="Button" parent="TabContainer/Pocoes" unique_id=566580112]
-modulate = Color(13.342665, 2.585688, 13.342665, 1)
+[node name="LinhaEspada" type="HBoxContainer" parent="Painel/Margem/VBox/TabContainer/Equipamento" unique_id=900100026]
 layout_mode = 2
-text = "Poção HP (0)"
+theme_override_constants/separation = 12
 
-[node name="BtnUsarMPBolsa" type="Button" parent="TabContainer/Pocoes" unique_id=1873260512]
+[node name="NomeEspada" type="Label" parent="Painel/Margem/VBox/TabContainer/Equipamento/LinhaEspada" unique_id=900100027]
 layout_mode = 2
-text = "Poção MP (0)"
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "Espada de Ferro — já equipada"
 
-[node name="Button" type="Button" parent="." unique_id=2017501277]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -94.0
-offset_bottom = 59.0
-grow_horizontal = 0
-text = "X"
+[node name="BtnEspada" type="Button" parent="Painel/Margem/VBox/TabContainer/Equipamento/LinhaEspada" unique_id=900100028]
+custom_minimum_size = Vector2(100, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_ver")
+theme_override_styles/hover = SubResource("StyleBoxFlat_ver")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_ver")
+text = "Ver"
 
-[connection signal="pressed" from="TabContainer/Equipamento/BtnEspada" to="." method="_on_btn_espada_pressed"]
-[connection signal="pressed" from="TabContainer/Magia/BtnFogo" to="." method="_on_btn_fogo_pressed"]
-[connection signal="pressed" from="TabContainer/Magia/BtnAgua" to="." method="_on_btn_agua_pressed"]
-[connection signal="pressed" from="TabContainer/Pocoes/BtnUsarHPBolsa" to="." method="_on_btn_usar_porcao_pressed"]
-[connection signal="pressed" from="TabContainer/Pocoes/BtnUsarMPBolsa" to="." method="_on_btn_usar_mp_bolsa_pressed"]
-[connection signal="pressed" from="Button" to="." method="_on_button_pressed"]
+[connection signal="pressed" from="Painel/Margem/VBox/Topo/BtnFechar" to="." method="_on_button_pressed"]
+[connection signal="pressed" from="Painel/Margem/VBox/TabContainer/Pocoes/LinhaHP/BtnUsarHPBolsa" to="." method="_on_btn_usar_porcao_pressed"]
+[connection signal="pressed" from="Painel/Margem/VBox/TabContainer/Pocoes/LinhaMP/BtnUsarMPBolsa" to="." method="_on_btn_usar_mp_bolsa_pressed"]
+[connection signal="pressed" from="Painel/Margem/VBox/TabContainer/Magia/LinhaFogo/BtnFogo" to="." method="_on_btn_fogo_pressed"]
+[connection signal="pressed" from="Painel/Margem/VBox/TabContainer/Magia/LinhaAgua/BtnAgua" to="." method="_on_btn_agua_pressed"]
+[connection signal="pressed" from="Painel/Margem/VBox/TabContainer/Equipamento/LinhaEspada/BtnEspada" to="." method="_on_btn_espada_pressed"]

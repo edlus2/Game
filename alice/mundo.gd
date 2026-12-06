@@ -452,7 +452,7 @@ func atualizar_ui():
 	for id_mundo in DadosGlobais.chaves:
 		if DadosGlobais.chaves[id_mundo]:
 			total_chaves += 1
-	$CanvasLayer/PontosLabel.text = "Pontos: " + str(DadosGlobais.pontos) + "  |  Chaves: " + str(total_chaves) + "/6"
+	$CanvasLayer/PontosLabel.text = "Nv " + str(DadosGlobais.nivel) + "  •  XP: " + str(DadosGlobais.xp) + "/" + str(DadosGlobais.xp_para_proximo_nivel()) + "  •  Pontos: " + str(DadosGlobais.pontos) + "  •  Chaves: " + str(total_chaves) + "/6"
 	if passos_label:
 		if girando_roleta:
 			passos_label.text = "Girando a roleta..."
