@@ -12,11 +12,14 @@ extends Node2D
 
 const GeradorTabuleiro = preload("res://gerador_tabuleiro.gd")
 const Icones := preload("res://icones.gd")
+const Heroina := preload("res://heroina.gd")
 
 @onready var jogador = $Jogador
 @onready var passos_label = $CanvasLayer/PassosLabel
-@onready var animacao = $Jogador/Sprite2D/AnimatedSprite2D
 @onready var roleta_dado = $CanvasLayer/RoletaDado
+
+# Segundo herói (só no modo 2P): duplicado do Jogador em _ready.
+var jogador2: Node = null
 
 var passos_restantes = 0
 var esta_andando = false
@@ -359,14 +362,33 @@ func _ready():
 	# Nome do tabuleiro na placa dourada do topo.
 	$CanvasLayer/PlacaTitulo.texto = config["nome"]
 
-	# Visual do herói conforme o gênero escolhido (cavaleira fica rosada).
-	if DadosGlobais.genero_heroi == "feminino":
-		jogador.modulate = Color(1, 0.75, 0.85)
-	else:
-		jogador.modulate = Color(1, 1, 1)
+	# Visual dos heróis: o Jogador 1 usa o gênero atual; no modo 2P,
+	# o Jogador 2 é a cavaleira (sprite próprio quando o PNG existe,
+	# senão o cavaleiro com tinta rosa, como no 1P).
+	_configurar_heroi(jogador, DadosGlobais.genero_heroi)
+	if DadosGlobais.modo_dois_jogadores:
+		jogador2 = jogador.duplicate()
+		jogador2.name = "Jogador2"
+		add_child(jogador2)
+		_configurar_heroi(jogador2, "feminino")
+		_criar_marcador(jogador)
+		_criar_marcador(jogador2)
+		# O HUD do 2P ("Vez do Jogador 1...") e mais comprido e passa
+		# por baixo da placa do titulo: desce o HUD e o contador de
+		# passos para baixo da placa (so no 2P; o 1P fica como esta).
+		$CanvasLayer/PontosLabel.position = Vector2(3, 44)
+		$CanvasLayer/PassosLabel.position = Vector2(3, 68)
 
-	casa_atual = clampi(DadosGlobais.casa_pausa, 1, num_casas)
+	casa_atual = clampi(DadosGlobais.ler_casa(), 1, num_casas)
 	ir_para_casa(casa_atual, false)
+	if DadosGlobais.modo_dois_jogadores:
+		_posicionar_outro_heroi()
+		if DadosGlobais.trocar_vez_ao_voltar:
+			# Voltou de uma luta/fuga: a vez passa para o outro herói.
+			DadosGlobais.trocar_vez_ao_voltar = false
+			_trocar_vez()
+		else:
+			_atualizar_marcador_vez()
 	# O dado visível gira e para no número sorteado; clicar nele
 	# também gira a roleta, como no Dokapon.
 	roleta_dado.giro_terminou.connect(_ao_terminar_giro)
@@ -422,7 +444,7 @@ func verificar_movimento():
 		esta_andando = true
 
 		var proxima_casa = conexoes[casa_atual][direcao]
-		animacao.play("andar_" + direcao)
+		_animacao_atual().play("andar_" + direcao)
 
 		if historico_caminho.size() > 1 and proxima_casa == historico_caminho[-2]:
 			historico_caminho.pop_back()
@@ -437,8 +459,12 @@ func ir_para_casa(numero, animar):
 	casa_atual = numero
 	var no_casa = get_node("Casas/Casa" + str(numero))
 	# O herói vai para o CENTRO da casa (a casa agora é maior e a
-	# posição dela é o canto superior esquerdo).
+	# posição dela é o canto superior esquerdo). No 2P, cada herói
+	# fica de um lado do centro para não se sobreporem.
 	var centro_casa: Vector2 = no_casa.position + no_casa.size * 0.5
+	var destino := centro_casa + _deslocamento_heroi()
+	var heroi := _heroi_atual()
+	var anim := _animacao_atual()
 
 	if no_casa:
 		if animar:
@@ -446,17 +472,17 @@ func ir_para_casa(numero, animar):
 			# baixo de propósito, para não virar ruído).
 			Sons.tocar("passo")
 			var tween = create_tween()
-			tween.tween_property(jogador, "position", centro_casa, 0.5)
+			tween.tween_property(heroi, "position", destino, 0.5)
 
 			# O jogo espera o movimento acabar fisicamente
 			await tween.finished
 
 			# Para a perninha e fica respirando
-			animacao.stop()
-			animacao.play("parado")
+			anim.stop()
+			anim.play("parado")
 
 		else:
-			jogador.position = centro_casa
+			heroi.position = destino
 
 	atualizar_ui()
 
@@ -471,7 +497,11 @@ func atualizar_ui():
 	for id_mundo in DadosGlobais.chaves:
 		if DadosGlobais.chaves[id_mundo]:
 			total_chaves += 1
-	$CanvasLayer/PontosLabel.text = "Nv " + str(DadosGlobais.nivel) + "  •  XP: " + str(DadosGlobais.xp) + "/" + str(DadosGlobais.xp_para_proximo_nivel()) + "  •  Pontos: " + str(DadosGlobais.pontos) + "  •  Chaves: " + str(total_chaves) + "/6"
+	# No modo 2P, o HUD mostra de quem é a vez e os dados do herói da vez.
+	var prefixo := ""
+	if DadosGlobais.modo_dois_jogadores:
+		prefixo = "Vez do " + DadosGlobais.nome_jogador_da_vez() + "  •  "
+	$CanvasLayer/PontosLabel.text = prefixo + "Nv " + str(DadosGlobais.nivel) + "  •  XP: " + str(DadosGlobais.xp) + "/" + str(DadosGlobais.xp_para_proximo_nivel()) + "  •  Pontos: " + str(DadosGlobais.pontos) + "  •  Chaves: " + str(total_chaves) + "/6"
 	if passos_label:
 		if girando_roleta:
 			passos_label.text = "Girando a roleta..."
@@ -479,6 +509,100 @@ func atualizar_ui():
 			passos_label.text = "Aperte ESPAÇO ou clique no dado"
 		else:
 			passos_label.text = "Passos Restantes: " + str(passos_restantes)
+
+# --- Heróis do modo 2 jogadores ---
+
+# O nó do herói da vez (Jogador 1 ou Jogador 2; no 1P é sempre o Jogador).
+func _heroi_atual() -> Node:
+	if jogador2 != null and DadosGlobais.jogador_da_vez == 2:
+		return jogador2
+	return jogador
+
+
+func _animacao_atual() -> AnimatedSprite2D:
+	return _heroi_atual().get_node("Sprite2D/AnimatedSprite2D") as AnimatedSprite2D
+
+
+# Deslocamento do centro da casa: no 2P, o Jogador 1 fica à esquerda
+# e o Jogador 2 à direita, para os dois aparecerem sem se sobrepor.
+func _deslocamento_jogador(n: int) -> Vector2:
+	if not DadosGlobais.modo_dois_jogadores:
+		return Vector2.ZERO
+	return Vector2(-14, 0) if n == 1 else Vector2(14, 0)
+
+
+func _deslocamento_heroi() -> Vector2:
+	return _deslocamento_jogador(DadosGlobais.jogador_da_vez)
+
+
+# Visual de um herói: cavaleira usa o sprite próprio quando o PNG
+# existe; sem ele, usa o cavaleiro com tinta rosa (como no 1P).
+func _configurar_heroi(no: Node, genero: String) -> void:
+	var anim: AnimatedSprite2D = no.get_node("Sprite2D/AnimatedSprite2D")
+	if genero == "feminino":
+		var frames := Heroina.frames_mapa()
+		if frames != null:
+			anim.sprite_frames = frames
+			no.modulate = Color(1, 1, 1)
+		else:
+			no.modulate = Color(1, 0.75, 0.85)
+	else:
+		no.modulate = Color(1, 1, 1)
+	anim.play("parado")
+
+
+# Setinha dourada acima da cabeça do herói da vez (só no 2P).
+func _criar_marcador(no: Node) -> void:
+	var m := Label.new()
+	m.name = "MarcadorVez"
+	m.text = "▼"
+	m.position = Vector2(-11, -54)
+	m.size = Vector2(22, 26)
+	m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	m.add_theme_font_size_override("font_size", 22)
+	m.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	m.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	m.add_theme_constant_override("outline_size", 5)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	no.add_child(m)
+
+
+func _atualizar_marcador_vez() -> void:
+	if jogador2 == null:
+		return
+	var m1 := jogador.get_node_or_null("MarcadorVez")
+	var m2 := jogador2.get_node_or_null("MarcadorVez")
+	if m1 != null:
+		m1.visible = DadosGlobais.jogador_da_vez == 1
+	if m2 != null:
+		m2.visible = DadosGlobais.jogador_da_vez == 2
+
+
+# Coloca o herói que NÃO está jogando na casa dele (só na abertura).
+func _posicionar_outro_heroi() -> void:
+	if jogador2 == null:
+		return
+	var outro := 2 if DadosGlobais.jogador_da_vez == 1 else 1
+	var dict_outro: Dictionary = DadosGlobais.heroi1 if outro == 1 else DadosGlobais.heroi2
+	var casa_outro := clampi(int(dict_outro.get("casa", 1)), 1, num_casas)
+	var no_casa = get_node("Casas/Casa" + str(casa_outro))
+	var centro: Vector2 = no_casa.position + no_casa.size * 0.5
+	var no: Node = jogador if outro == 1 else jogador2
+	no.position = centro + _deslocamento_jogador(outro)
+
+
+# Passa a vez para o outro herói: salva a casa do herói atual, troca
+# os dados (Nv, XP, HP/MP, moedas, poções) e atualiza o HUD.
+func _trocar_vez() -> void:
+	if not DadosGlobais.modo_dois_jogadores:
+		return
+	DadosGlobais.salvar_casa(casa_atual)
+	DadosGlobais.trocar_para_jogador(3 - DadosGlobais.jogador_da_vez)
+	casa_atual = clampi(DadosGlobais.ler_casa(), 1, num_casas)
+	historico_caminho = [casa_atual]
+	_atualizar_marcador_vez()
+	atualizar_ui()
+
 
 func abrir_bau():
 	print("Você encontrou um Baú!")
@@ -503,7 +627,7 @@ func finalizar_turno():
 		var indice_sorteado = randi() % lista_monstros.size()
 		DadosGlobais.inimigo_atual = lista_monstros[indice_sorteado]
 		print("Monstro sorteado para a luta: ", DadosGlobais.inimigo_atual)
-		DadosGlobais.casa_pausa = casa_atual
+		DadosGlobais.salvar_casa(casa_atual)
 		DadosGlobais.cena_anterior = "res://Mundo.tscn"
 		ir_para_luta()
 
@@ -552,7 +676,7 @@ func finalizar_turno():
 		DadosGlobais.inimigo_atual = chefe_id
 		# Ao vencer, o jogador volta para ESTE tabuleiro, na casa do chefe,
 		# e anda de volta até a saída (casa 1), que leva ao hub.
-		DadosGlobais.casa_pausa = casa_atual
+		DadosGlobais.salvar_casa(casa_atual)
 		DadosGlobais.cena_anterior = "res://Mundo.tscn"
 		ir_para_luta()
 
@@ -562,7 +686,9 @@ func finalizar_turno():
 		DadosGlobais.tabuleiro_atual = "hub"
 		DadosGlobais.mundo_atual = ""
 		DadosGlobais.mapa_atual = "hub"
-		DadosGlobais.casa_pausa = 1
+		# No 2P, os dois heróis voltam juntos para o INÍCIO e a vez passa.
+		DadosGlobais.definir_casas_todas(1)
+		DadosGlobais.trocar_para_jogador(3 - DadosGlobais.jogador_da_vez)
 		get_tree().change_scene_to_file("res://Mundo.tscn")
 
 	elif tipo_evento == "vila":
@@ -575,7 +701,7 @@ func finalizar_turno():
 	elif tipo_evento == "loja":
 		print("Você chegou na Loja de Poções!")
 		Sons.tocar("clique")
-		DadosGlobais.casa_pausa = casa_atual
+		DadosGlobais.salvar_casa(casa_atual)
 		DadosGlobais.cena_anterior = "res://Mundo.tscn"
 		get_tree().change_scene_to_file("res://Loja.tscn")
 
@@ -599,7 +725,10 @@ func finalizar_turno():
 		DadosGlobais.tabuleiro_atual = id_mundo
 		DadosGlobais.mundo_atual = id_mundo
 		DadosGlobais.mapa_atual = id_mundo
-		DadosGlobais.casa_pausa = 1
+		# No 2P, os dois heróis entram juntos no mundo (começam na
+		# entrada) e a vez passa para o outro herói.
+		DadosGlobais.definir_casas_todas(1)
+		DadosGlobais.trocar_para_jogador(3 - DadosGlobais.jogador_da_vez)
 		get_tree().change_scene_to_file("res://Mundo.tscn")
 
 	else:
@@ -620,14 +749,17 @@ func abrir_portal_final():
 	Sons.tocar("porta")
 	DadosGlobais.inimigo_atual = "rei_sombrio"
 	DadosGlobais.tabuleiro_atual = "hub"
-	DadosGlobais.casa_pausa = 1
+	DadosGlobais.salvar_casa(1)
 	DadosGlobais.cena_anterior = "res://Mundo.tscn"
 	ir_para_luta()
 
 # Transição de fumaça + tela preta para a luta (mesmo padrão do mapa antigo).
 func ir_para_luta():
+	# No modo 2P, a vez passa para o outro herói quando o mapa recarregar.
+	if DadosGlobais.modo_dois_jogadores:
+		DadosGlobais.trocar_vez_ao_voltar = true
 	# 1. Faz a fumaça aparecer e tocar!
-	var fumaca = $Jogador/Fumaca
+	var fumaca = _heroi_atual().get_node("Fumaca")
 	fumaca.visible = true
 	fumaca.play("explosao")
 
@@ -746,7 +878,9 @@ func _adicionar_etiqueta(no_casa: Control, tipo_evento: String) -> void:
 # ouro com a mochila dentro e a fitinha "BOLSA" embaixo.
 func _estilizar_botao_bolsa() -> void:
 	var botao: Button = $CanvasLayer/Button
-	botao.icon = Icones.mochila(56)
+	# Mochila maior (80 px, quase o tamanho do círculo de 96 px);
+	# o botão e a fitinha "BOLSA" continuam do mesmo tamanho.
+	botao.icon = Icones.mochila(80)
 	botao.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var ouro := StyleBoxFlat.new()
 	ouro.bg_color = Color(0.85, 0.65, 0.22)
@@ -775,10 +909,14 @@ func _estilizar_botao_bolsa() -> void:
 	fita.add_theme_color_override("font_color", Color(0.28, 0.16, 0.05))
 
 
-# Libera a roleta para o próximo turno (usado pelos eventos que não mudam de cena)
+# Libera a roleta para o próximo turno (usado pelos eventos que não mudam de cena).
+# No modo 2P, o turno resolvido passa para o outro herói.
 func liberar_roleta():
 	pode_girar_roleta = true
-	atualizar_ui()
+	if DadosGlobais.modo_dois_jogadores:
+		_trocar_vez()
+	else:
+		atualizar_ui()
 
 func _on_button_pressed() -> void:
 	Sons.tocar("clique")

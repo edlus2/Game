@@ -1,8 +1,7 @@
-[gd_scene load_steps=4 format=3 uid="uid://csdn85rmvhe1g"]
+[gd_scene load_steps=3 format=3 uid="uid://csdn85rmvhe1g"]
 
 [ext_resource type="Script" uid="uid://wwm5auhy66n0" path="res://selecao_modo.gd" id="1_2ecsp"]
 [ext_resource type="Script" path="res://fundo_telas.gd" id="2_fundo"]
-[ext_resource type="Texture2D" uid="uid://bw0booc0yg6js" path="res://img/fundo_menu.jpg" id="3_fundo_jpg"]
 
 [node name="SelecaoModo_tscn" type="Control"]
 layout_mode = 3
@@ -22,18 +21,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2_fundo")
-tema = "verde"
-
-[node name="FundoImagem" type="TextureRect" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-expand_mode = 1
-stretch_mode = 4
-texture = ExtResource("3_fundo_jpg")
+tema = "menu"
 
 [node name="Sombra" type="ColorRect" parent="."]
 layout_mode = 1
@@ -87,15 +75,14 @@ Jogue sozinho"
 [node name="Btn2Player" type="Button" parent="Centro/Painel/VBox/HBox"]
 custom_minimum_size = Vector2(300, 140)
 layout_mode = 2
-disabled = true
 text = "2 JOGADORES
-Em breve"
+Joguem juntos"
 
 [node name="Dica" type="Label" parent="Centro/Painel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.75, 0.78, 1)
 theme_override_font_sizes/font_size = 18
-text = "O modo 2 jogadores ainda está em desenvolvimento."
+text = "Dois heróis no mesmo tabuleiro, em turnos alternados."
 horizontal_alignment = 1
 
 [node name="BtnVoltar" type="Button" parent="Centro/Painel/VBox"]

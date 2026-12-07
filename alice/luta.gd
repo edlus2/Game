@@ -23,6 +23,7 @@ var turno_jogador = true
 const FRAMES_FUNDO_BRANCO := ["morcego", "sapo", "criatura_azul", "limo"]
 const CHROMA_KEY := preload("res://chroma_key.gdshader")
 const Icones := preload("res://icones.gd")
+const Heroina := preload("res://heroina.gd")
 
 # Balanço de idle (herói e inimigo flutuam o tempo todo).
 var _tempo_idle := 0.0
@@ -38,13 +39,19 @@ func _ready():
 	$CenarioLuta.aplicar_tema(_tema_da_luta())
 
 	# --- 1. CARREGA O VISUAL DO HERÓI BASEADO NO GÊNERO ---
-	# Não existe sprite feminino no repo, então o gênero muda a cor do herói:
-	# cavaleira (mãe) fica rosada, cavaleiro (pai) fica como está.
+	# A cavaleira usa o sprite próprio quando o PNG existe (heroina_luta.png
+	# em img/sprites/); sem ele, fica o cavaleiro com tinta rosa (como antes).
 	# A cor vai no nó JogadorLuta (pai), não no sprite, para o flash
 	# vermelho de dano não apagar a cor do gênero.
 	if DadosGlobais.genero_heroi == "feminino":
-		$JogadorLuta.modulate = Color(1, 0.75, 0.85)
-		print("Carregado visual Feminino")
+		var frames_heroina := Heroina.frames_luta()
+		if frames_heroina != null:
+			$JogadorLuta/AnimatedSprite2D.sprite_frames = frames_heroina
+			$JogadorLuta.modulate = Color(1, 1, 1)
+			print("Carregado visual Feminino (sprite próprio)")
+		else:
+			$JogadorLuta.modulate = Color(1, 0.75, 0.85)
+			print("Carregado visual Feminino (tinta rosa, sem PNG)")
 	else:
 		$JogadorLuta.modulate = Color(1, 1, 1)
 		print("Carregado visual Masculino")
@@ -282,6 +289,10 @@ func vitoria():
 		DadosGlobais.moedas += 50
 		print("VOCÊ DERROTOU O REI SOMBRIO! A Alice foi resgatada! Fim de jogo! +200 pontos e +50 moedas.")
 		Sons.tocar("vitoria")
+		if DadosGlobais.modo_dois_jogadores:
+			# Guarda quem venceu e os dados dos dois heróis para a vitória.
+			DadosGlobais.vencedor = DadosGlobais.jogador_da_vez
+			DadosGlobais.salvar_heroi_atual()
 		get_tree().change_scene_to_file("res://Vitoria.tscn")
 		return
 	# Chefe de um mundo: ganha a chave daquele mundo.
@@ -297,27 +308,46 @@ func vitoria():
 		print("Você derrotou o chefe do ", DadosGlobais.MUNDOS[mundo_do_chefe]["nome"], "! Ganhou a chave! +100 pontos e +30 moedas.")
 		print("Agora volte andando até a saída (casa 1) para voltar ao Mapa dos Mundos!")
 		Sons.tocar("vitoria")
+		_voltar_para_mapa_2p()
 		get_tree().change_scene_to_file(DadosGlobais.cena_anterior)
 		return
 	print("Vitória! Você ganhou ", xp_ganho, " pontos.")
 	print("Venceu!")
 	DadosGlobais.moedas += 10
 	Sons.tocar("vitoria")
+	_voltar_para_mapa_2p()
 	get_tree().change_scene_to_file(DadosGlobais.cena_anterior)
+
+# No modo 2P, voltar ao mapa depois de uma luta passa a vez para o
+# outro herói (o mapa recarrega e troca a vez sozinho). No 1P não faz nada.
+func _voltar_para_mapa_2p() -> void:
+	if DadosGlobais.modo_dois_jogadores:
+		DadosGlobais.salvar_heroi_atual()
+		DadosGlobais.trocar_vez_ao_voltar = true
+
 
 func derrota():
 	DadosGlobais.hp_atual = DadosGlobais.hp_max
 	Sons.tocar("derrota")
+	if DadosGlobais.modo_dois_jogadores:
+		# No 2P, a derrota não acaba o jogo: o herói volta para o
+		# INÍCIO com a vida cheia e a vez passa para o outro herói.
+		DadosGlobais.salvar_casa(1)
+		_voltar_para_mapa_2p()
+		get_tree().change_scene_to_file(DadosGlobais.cena_anterior if DadosGlobais.cena_anterior != "" else "res://MapaMundi.tscn")
+		return
 	get_tree().change_scene_to_file("res://MenuPrincipal.tscn")
 
 func _on_btn_fugir_pressed():
 	if turno_jogador:
 		Sons.tocar("fuga")
 		print("Você fugiu correndo para a vila!")
-		DadosGlobais.casa_pausa = 1
+		DadosGlobais.salvar_casa(1)
 		if DadosGlobais.inventario["porcoes"] > 0:
 			DadosGlobais.inventario["porcoes"] -= 1
 			print("Você deixou cair 1 poção enquanto fugia!")
+		# Fugir encerra o turno: no 2P, a vez passa para o outro herói.
+		_voltar_para_mapa_2p()
 		# Volta para o tabuleiro de onde a luta começou (hub ou mundo).
 		get_tree().change_scene_to_file(DadosGlobais.cena_anterior if DadosGlobais.cena_anterior != "" else "res://MapaMundi.tscn")
 

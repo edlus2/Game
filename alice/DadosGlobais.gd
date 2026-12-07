@@ -64,7 +64,141 @@ var equipamentos_possuidos = {
 
 # --- SISTEMA DE GÊNERO ---
 # Pode ser "masculino" ou "feminino". Você mudará isso no menu de seleção depois!
-var genero_heroi = "masculino" 
+var genero_heroi = "masculino"
+
+# --- MODO 2 JOGADORES ---
+# Dois heróis no mesmo tabuleiro, em turnos alternados. O Jogador 1 é
+# o cavaleiro (pai) e o Jogador 2 é a cavaleira (mãe). Cada herói tem
+# seus próprios Nv, XP, HP/MP, moedas e poções (guardados em heroi1 /
+# heroi2); as chaves dos mundos, o tabuleiro e o chefe final são do
+# grupo (qualquer herói que vença o chefe ganha a chave).
+# As variáveis "soltas" (nivel, hp_atual, moedas, inventario...) são
+# sempre as do herói da vez — por isso o resto do código (mapa, luta,
+# bolsa, loja) continua lendo elas sem mudar. A troca de vez salva o
+# herói atual no dicionário dele e carrega o outro.
+var modo_dois_jogadores = false
+var jogador_da_vez = 1
+# A vez troca quando o mapa recarrega depois de uma luta/fuga.
+var trocar_vez_ao_voltar = false
+# Quem derrotou o Rei Sombrio (1 ou 2; só vale no modo 2P).
+var vencedor = 0
+var heroi1 = {}
+var heroi2 = {}
+
+
+func _novo_heroi(genero: String) -> Dictionary:
+	return {
+		"genero": genero,
+		"nivel": 1, "xp": 0,
+		"hp_max": 50, "hp_atual": 50,
+		"mp_max": 20, "mp_atual": 20,
+		"ataque": 10, "defesa": 5,
+		"moedas": 0, "pontos": 0,
+		"inventario": {"porcoes": 3, "porcoes_mp": 3,
+			"magias": ["Fogo Inicial"], "equipamentos": ["Espada de Madeira"]},
+		"magias_desbloqueadas": {"fogo": true, "agua": false},
+		"equipamentos_possuidos": {"espada_ferro": true, "escudo_madeira": false},
+		"casa": 1,
+	}
+
+
+# Começa uma partida de 2 jogadores: zera tudo e prepara os dois
+# heróis (o 1 é o cavaleiro, o 2 é a cavaleira).
+func iniciar_dois_jogadores() -> void:
+	reiniciar_jogo()
+	modo_dois_jogadores = true
+	jogador_da_vez = 1
+	trocar_vez_ao_voltar = false
+	vencedor = 0
+	heroi1 = _novo_heroi("masculino")
+	heroi2 = _novo_heroi("feminino")
+	personagem_escolhido = "dois"
+	_carregar_heroi_atual()
+
+
+func _heroi_atual_dict() -> Dictionary:
+	return heroi1 if jogador_da_vez == 1 else heroi2
+
+
+# Salva as variáveis soltas no dicionário do herói da vez.
+func salvar_heroi_atual() -> void:
+	if not modo_dois_jogadores:
+		return
+	var h := _heroi_atual_dict()
+	h["nivel"] = nivel
+	h["xp"] = xp
+	h["hp_max"] = hp_max
+	h["hp_atual"] = hp_atual
+	h["mp_max"] = mp_max
+	h["mp_atual"] = mp_atual
+	h["ataque"] = ataque
+	h["defesa"] = defesa
+	h["moedas"] = moedas
+	h["pontos"] = pontos
+	h["inventario"] = inventario.duplicate(true)
+	h["magias_desbloqueadas"] = magias_desbloqueadas.duplicate()
+	h["equipamentos_possuidos"] = equipamentos_possuidos.duplicate()
+	# A casa é gerenciada por ler_casa()/salvar_casa(), não aqui.
+
+
+func _carregar_heroi_atual() -> void:
+	if not modo_dois_jogadores:
+		return
+	var h := _heroi_atual_dict()
+	nivel = h["nivel"]
+	xp = h["xp"]
+	hp_max = h["hp_max"]
+	hp_atual = h["hp_atual"]
+	mp_max = h["mp_max"]
+	mp_atual = h["mp_atual"]
+	ataque = h["ataque"]
+	defesa = h["defesa"]
+	moedas = h["moedas"]
+	pontos = h["pontos"]
+	inventario = (h["inventario"] as Dictionary).duplicate(true)
+	magias_desbloqueadas = (h["magias_desbloqueadas"] as Dictionary).duplicate()
+	equipamentos_possuidos = (h["equipamentos_possuidos"] as Dictionary).duplicate()
+	genero_heroi = h["genero"]
+
+
+# Passa a vez para o outro herói (só faz alguma coisa no modo 2P).
+func trocar_para_jogador(n: int) -> void:
+	if not modo_dois_jogadores:
+		return
+	salvar_heroi_atual()
+	jogador_da_vez = n
+	_carregar_heroi_atual()
+
+
+# Casa do herói da vez no tabuleiro atual (no 1P é o casa_pausa).
+func ler_casa() -> int:
+	if modo_dois_jogadores:
+		return int(_heroi_atual_dict().get("casa", 1))
+	return casa_pausa
+
+
+func salvar_casa(n: int) -> void:
+	if modo_dois_jogadores:
+		_heroi_atual_dict()["casa"] = n
+	else:
+		casa_pausa = n
+
+
+# Os dois heróis vão para a mesma casa (ao entrar/sair de um mundo,
+# os dois viajam juntos e começam na entrada).
+func definir_casas_todas(n: int) -> void:
+	if modo_dois_jogadores:
+		heroi1["casa"] = n
+		heroi2["casa"] = n
+	else:
+		casa_pausa = n
+
+
+# Nome do herói da vez para o HUD ("Jogador 1 — Cavaleiro").
+func nome_jogador_da_vez() -> String:
+	if jogador_da_vez == 2:
+		return "Jogador 2 — Cavaleira"
+	return "Jogador 1 — Cavaleiro"
 
 # --- SISTEMA DE MAPAS E MONSTROS ---
 var mapa_atual = "vilarejo"  # Registra em qual território o jogador está andando
@@ -229,3 +363,10 @@ func reiniciar_jogo():
 	chaves = {"terra": false, "mar": false, "gelo": false, "ceu": false, "lava": false, "sombras": false}
 	chefe_derrotado = false
 	chefe_final_derrotado = false
+	# O modo 2 jogadores também zera (a escolha do modo vem depois).
+	modo_dois_jogadores = false
+	jogador_da_vez = 1
+	trocar_vez_ao_voltar = false
+	vencedor = 0
+	heroi1 = _novo_heroi("masculino")
+	heroi2 = _novo_heroi("feminino")

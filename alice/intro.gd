@@ -13,8 +13,11 @@ func _ready():
 	Estilo.titulo($Centro/Painel/VBox/Titulo, 40)
 	Estilo.estilizar_botao($Centro/Painel/VBox/BtnContinuar, 24)
 	# Personaliza a história conforme o herói escolhido (pai ou mãe).
+	# No modo 2 jogadores, os dois heróis resgatam a Alice juntos.
 	var heroi := "o cavaleiro (pai)"
-	if DadosGlobais.personagem_escolhido == "mulher":
+	if DadosGlobais.modo_dois_jogadores:
+		heroi = "o cavaleiro (pai) e a cavaleira (mãe)"
+	elif DadosGlobais.personagem_escolhido == "mulher":
 		heroi = "a cavaleira (mãe)"
 		print("Carregando jornada da Mulher (Cavaleira)...")
 	else:

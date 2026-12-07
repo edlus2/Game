@@ -1,7 +1,6 @@
-[gd_scene load_steps=4 format=3 uid="uid://c3yfaet0xsrml"]
+[gd_scene load_steps=3 format=3 uid="uid://c3yfaet0xsrml"]
 
 [ext_resource type="Script" uid="uid://bsr72bxda1qrk" path="res://menu_principal.gd" id="1_0oe1n"]
-[ext_resource type="Texture2D" uid="uid://bw0booc0yg6js" path="res://img/fundo_menu.jpg" id="2_ba235"]
 [ext_resource type="Script" path="res://fundo_telas.gd" id="3_fundo"]
 
 [node name="MenuPrincipal_tscn" type="Control"]
@@ -23,17 +22,6 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("3_fundo")
 tema = "menu"
-
-[node name="Fundo" type="TextureRect" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-expand_mode = 1
-stretch_mode = 4
-texture = ExtResource("2_ba235")
 
 [node name="Sombra" type="ColorRect" parent="."]
 layout_mode = 1

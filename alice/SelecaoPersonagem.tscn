@@ -1,8 +1,7 @@
-[gd_scene load_steps=4 format=3 uid="uid://ra4ya6lrrxft"]
+[gd_scene load_steps=3 format=3 uid="uid://ra4ya6lrrxft"]
 
 [ext_resource type="Script" uid="uid://c2w10ah7eyxi1" path="res://selecao_personagem.gd" id="1_jubyp"]
 [ext_resource type="Script" path="res://fundo_telas.gd" id="2_fundo"]
-[ext_resource type="Texture2D" uid="uid://bw0booc0yg6js" path="res://img/fundo_menu.jpg" id="3_fundo_jpg"]
 
 [node name="SelecaoPersonagem" type="Control"]
 layout_mode = 3
@@ -22,18 +21,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2_fundo")
-tema = "verde"
-
-[node name="FundoImagem" type="TextureRect" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-expand_mode = 1
-stretch_mode = 4
-texture = ExtResource("3_fundo_jpg")
+tema = "menu"
 
 [node name="Sombra" type="ColorRect" parent="."]
 layout_mode = 1
@@ -78,13 +66,37 @@ layout_mode = 2
 theme_override_constants/separation = 24
 alignment = 1
 
-[node name="BtnHomem" type="Button" parent="Centro/Painel/VBox/HBox"]
+[node name="ColHomem" type="VBoxContainer" parent="Centro/Painel/VBox/HBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="FotoHomem" type="TextureRect" parent="Centro/Painel/VBox/HBox/ColHomem"]
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BtnHomem" type="Button" parent="Centro/Painel/VBox/HBox/ColHomem"]
 custom_minimum_size = Vector2(300, 140)
 layout_mode = 2
 text = "CAVALEIRO
 O pai da Alice"
 
-[node name="BtnMulher" type="Button" parent="Centro/Painel/VBox/HBox"]
+[node name="ColMulher" type="VBoxContainer" parent="Centro/Painel/VBox/HBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="FotoMulher" type="TextureRect" parent="Centro/Painel/VBox/HBox/ColMulher"]
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BtnMulher" type="Button" parent="Centro/Painel/VBox/HBox/ColMulher"]
 custom_minimum_size = Vector2(300, 140)
 layout_mode = 2
 text = "CAVALEIRA

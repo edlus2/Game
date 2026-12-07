@@ -4,14 +4,11 @@ extends Control
 # de save nem de opções no jogo, então eles não faziam nada.
 
 const Estilo := preload("res://estilo_telas.gd")
-const Fundo := preload("res://fundo_telas.gd")
 
 
 func _ready():
-	# Imagem cobrindo a tela toda, alinhada no topo (o logo não é
-	# cortado); se a janela mudar de tamanho, ajusta de novo.
-	Fundo.ajustar_fundo_coberto($Fundo)
-	get_viewport().size_changed.connect(func() -> void: Fundo.ajustar_fundo_coberto($Fundo))
+	# O fundo agora é o cenário desenhado por código (FundoCodigo,
+	# tema "menu"): não há mais a imagem fundo_menu.jpg por cima.
 	$Centro/Painel.add_theme_stylebox_override("panel", Estilo.caixa_painel())
 	Estilo.titulo($Centro/Painel/VBox/Titulo, 52)
 	Estilo.estilizar_botao($Centro/Painel/VBox/BtnIniciar, 26)
