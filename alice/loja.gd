@@ -44,10 +44,12 @@ func _on_btn_comprar_hp_pressed():
 	if DadosGlobais.moedas >= PRECO_HP:
 		DadosGlobais.moedas -= PRECO_HP
 		DadosGlobais.inventario["porcoes"] += 1
+		Sons.tocar("loja")
 		print("Comprou Poção HP!")
 		_mostrar_mensagem("Comprou Poção de HP!", true)
 		atualizar_tela()
 	else:
+		Sons.tocar("erro")
 		print("Moedas insuficientes!")
 		_mostrar_mensagem("Moedas insuficientes!", false)
 
@@ -56,15 +58,18 @@ func _on_btn_comprar_mp_pressed():
 	if DadosGlobais.moedas >= PRECO_MP:
 		DadosGlobais.moedas -= PRECO_MP
 		DadosGlobais.inventario["porcoes_mp"] += 1
+		Sons.tocar("loja")
 		print("Comprou Poção MP!")
 		_mostrar_mensagem("Comprou Poção de MP!", true)
 		atualizar_tela()
 	else:
+		Sons.tocar("erro")
 		print("Moedas insuficientes!")
 		_mostrar_mensagem("Moedas insuficientes!", false)
 
 
 func _on_btn_sair_pressed():
+	Sons.tocar("clique")
 	# Desbloqueia o movimento do mapa caso estivesse travado
 	DadosGlobais.menu_aberto = false
 	# Volta para o tabuleiro de onde a loja foi aberta (mapa antigo ou hub).

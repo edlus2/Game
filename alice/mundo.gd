@@ -442,6 +442,9 @@ func ir_para_casa(numero, animar):
 
 	if no_casa:
 		if animar:
+			# Um passo baixinho a cada casa andada (o passo é curto e
+			# baixo de propósito, para não virar ruído).
+			Sons.tocar("passo")
 			var tween = create_tween()
 			tween.tween_property(jogador, "position", centro_casa, 0.5)
 
@@ -479,6 +482,7 @@ func atualizar_ui():
 
 func abrir_bau():
 	print("Você encontrou um Baú!")
+	Sons.tocar("bau")
 
 	# Dá 1 poção ao jogador
 	DadosGlobais.inventario["porcoes"] += 1
@@ -511,12 +515,14 @@ func finalizar_turno():
 	elif tipo_evento == "cura":
 		# A casa de cura recupera 10 de HP
 		DadosGlobais.hp_atual = min(DadosGlobais.hp_atual + 10, DadosGlobais.hp_max)
+		Sons.tocar("cura")
 		print("Você descansou e recuperou 10 de HP!")
 		liberar_roleta()
 
 	elif tipo_evento == "pocao":
 		# A casa de poção dá 1 poção de MP
 		DadosGlobais.inventario["porcoes_mp"] += 1
+		Sons.tocar("pocao")
 		print("Você ganhou 1 Poção de MP! Total: ", DadosGlobais.inventario["porcoes_mp"])
 		liberar_roleta()
 
@@ -525,9 +531,11 @@ func finalizar_turno():
 		var sorte = randi_range(1, 3)
 		if sorte == 1:
 			DadosGlobais.moedas += 20
+			Sons.tocar("moeda")
 			print("Surpresa! Você achou 20 moedas!")
 		elif sorte == 2:
 			DadosGlobais.hp_atual = min(DadosGlobais.hp_atual + 10, DadosGlobais.hp_max)
+			Sons.tocar("cura")
 			print("Surpresa! Você recuperou 10 de HP!")
 		else:
 			print("Surpresa! Não aconteceu nada...")
@@ -560,11 +568,13 @@ func finalizar_turno():
 	elif tipo_evento == "vila":
 		# A casinha do INÍCIO é segura: descansa e recupera 10 de HP
 		DadosGlobais.hp_atual = min(DadosGlobais.hp_atual + 10, DadosGlobais.hp_max)
+		Sons.tocar("cura")
 		print("Você descansou no INÍCIO e recuperou 10 de HP!")
 		liberar_roleta()
 
 	elif tipo_evento == "loja":
 		print("Você chegou na Loja de Poções!")
+		Sons.tocar("clique")
 		DadosGlobais.casa_pausa = casa_atual
 		DadosGlobais.cena_anterior = "res://Mundo.tscn"
 		get_tree().change_scene_to_file("res://Loja.tscn")
@@ -585,6 +595,7 @@ func finalizar_turno():
 			liberar_roleta()
 			return
 		print("Entrando no ", DadosGlobais.MUNDOS[id_mundo]["nome"], "...")
+		Sons.tocar("porta")
 		DadosGlobais.tabuleiro_atual = id_mundo
 		DadosGlobais.mundo_atual = id_mundo
 		DadosGlobais.mapa_atual = id_mundo
@@ -606,6 +617,7 @@ func abrir_portal_final():
 		liberar_roleta()
 		return
 	print("O Portal Final se abriu! O Rei Sombrio está com a Alice!")
+	Sons.tocar("porta")
 	DadosGlobais.inimigo_atual = "rei_sombrio"
 	DadosGlobais.tabuleiro_atual = "hub"
 	DadosGlobais.casa_pausa = 1
@@ -769,6 +781,7 @@ func liberar_roleta():
 	atualizar_ui()
 
 func _on_button_pressed() -> void:
+	Sons.tocar("clique")
 	$CanvasLayer/Bolsa.visible = true
 	DadosGlobais.menu_aberto = true
 	$CanvasLayer/Bolsa.atualizar_dados()

@@ -42,6 +42,7 @@ func girar(resultado: int) -> void:
 	girando = true
 	_tempo_giro = 0.0
 	_tempo_troca = 0.0
+	Sons.tocar("dado")
 	set_process(true)
 
 func _process(delta: float) -> void:
@@ -58,6 +59,7 @@ func _process(delta: float) -> void:
 		face = _resultado
 		queue_redraw()
 		set_process(false)
+		Sons.tocar("dado_fim")
 		giro_terminou.emit(_resultado)
 
 func _gui_input(event: InputEvent) -> void:

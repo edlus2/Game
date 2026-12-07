@@ -16,6 +16,7 @@ func _ready():
 
 
 func _on_btn_homem_pressed():
+	Sons.tocar("clique")
 	# Atribuímos o valor direto na variável, sem precisar da função
 	DadosGlobais.personagem_escolhido = "homem"
 	# O herói é o cavaleiro (pai): o gênero chega até a luta e o tabuleiro.
@@ -25,6 +26,7 @@ func _on_btn_homem_pressed():
 
 
 func _on_btn_mulher_pressed():
+	Sons.tocar("clique")
 	DadosGlobais.personagem_escolhido = "mulher"
 	# A heroína é a cavaleira (mãe): o gênero chega até a luta e o tabuleiro.
 	DadosGlobais.genero_heroi = "feminino"
@@ -33,4 +35,5 @@ func _on_btn_mulher_pressed():
 
 
 func _on_btn_voltar_pressed():
+	Sons.tocar("clique")
 	get_tree().change_scene_to_file("res://SelecaoModo.tscn")

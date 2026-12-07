@@ -69,6 +69,7 @@ func verificar_contexto():
 
 # QUANDO FECHA A BOLSA (No botão FECHAR)
 func _on_button_pressed():
+	Sons.tocar("clique")
 	visible = false
 	DadosGlobais.menu_aberto = false # AQUI ESTÁ A TRAVA! Quando fecha a bolsa, libera o movimento.
 
@@ -76,6 +77,7 @@ func _on_button_pressed():
 func _on_btn_usar_porcao_pressed():
 	# Verifica se tem poção E se a vida não está cheia
 	if DadosGlobais.inventario["porcoes"] > 0 and DadosGlobais.hp_atual < DadosGlobais.hp_max:
+		Sons.tocar("pocao")
 
 		# 1. Gasta 1 poção e cura 20 de HP
 		DadosGlobais.inventario["porcoes"] -= 1
@@ -102,6 +104,7 @@ func _on_btn_usar_porcao_pressed():
 func _on_btn_usar_mp_bolsa_pressed():
 	if DadosGlobais.inventario["porcoes_mp"] > 0:
 		if DadosGlobais.mp_atual < DadosGlobais.mp_max:
+			Sons.tocar("pocao")
 			# Tira 1 poção e recupera o MP
 			DadosGlobais.inventario["porcoes_mp"] -= 1
 			DadosGlobais.mp_atual = min(DadosGlobais.mp_atual + DadosGlobais.mp_recuperado, DadosGlobais.mp_max)

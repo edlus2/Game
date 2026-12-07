@@ -17,12 +17,15 @@ func _ready():
 	Estilo.estilizar_botao($Centro/Painel/VBox/BtnIniciar, 26)
 	Estilo.estilizar_botao($Centro/Painel/VBox/BtnComoJogar, 26)
 	Estilo.estilizar_botao($Centro/Painel/VBox/BtnSair, 26)
+	Estilo.estilizar_botao($Centro/Painel/VBox/BtnSom, 26)
+	_atualizar_texto_som()
 	$AjudaFundo/Centro/PainelAjuda.add_theme_stylebox_override("panel", Estilo.caixa_painel())
 	Estilo.titulo($AjudaFundo/Centro/PainelAjuda/VBoxAjuda/TituloAjuda, 36)
 	Estilo.estilizar_botao($AjudaFundo/Centro/PainelAjuda/VBoxAjuda/BtnFecharAjuda, 22)
 
 
 func _on_btn_iniciar_pressed():
+	Sons.tocar("clique")
 	# Nova partida: zera o progresso (chaves, pontos, moedas) antes de escolher o modo.
 	DadosGlobais.reiniciar_jogo()
 	# Muda da tela de menu para a tela de seleção de modo (1P/2P)
@@ -30,12 +33,27 @@ func _on_btn_iniciar_pressed():
 
 
 func _on_btn_como_jogar_pressed():
+	Sons.tocar("clique")
 	$AjudaFundo.visible = true
 
 
 func _on_btn_fechar_ajuda_pressed():
+	Sons.tocar("clique")
 	$AjudaFundo.visible = false
 
 
 func _on_btn_sair_pressed():
+	Sons.tocar("clique")
 	get_tree().quit()
+
+
+# Botão de mudo: desliga todos os efeitos (só em memória, sem salvar).
+func _on_btn_som_pressed():
+	var mudo := Sons.alternar_mudo()
+	_atualizar_texto_som()
+	# O clique só toca quando o som volta a ligar (mutado, não toca).
+	Sons.tocar("clique")
+
+
+func _atualizar_texto_som() -> void:
+	$Centro/Painel/VBox/BtnSom.text = "SOM: DESLIGADO" if Sons.esta_mudo() else "SOM: LIGADO"

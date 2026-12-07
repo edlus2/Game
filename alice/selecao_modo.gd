@@ -18,6 +18,7 @@ func _ready():
 
 
 func _on_btn_1_player_pressed():
+	Sons.tocar("clique")
 	get_tree().change_scene_to_file("res://SelecaoPersonagem.tscn")
 
 
@@ -26,4 +27,5 @@ func _on_btn_2_player_pressed() -> void:
 
 
 func _on_btn_voltar_pressed():
+	Sons.tocar("clique")
 	get_tree().change_scene_to_file("res://MenuPrincipal.tscn")

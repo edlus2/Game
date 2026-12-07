@@ -43,6 +43,7 @@ func _avancar():
 	if ja_avancou:
 		return
 	ja_avancou = true
+	Sons.tocar("clique")
 	print("Indo para o Mapa dos Mundos...")
 	# A jornada começa no meio do mapa: a vila, no centro do Mapa dos Mundos.
 	DadosGlobais.tabuleiro_atual = "hub"

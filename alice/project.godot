@@ -18,6 +18,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 DadosGlobais="*uid://vglogx4hkxl7"
+Sons="*res://sons.gd"
 
 [display]
 

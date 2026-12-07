@@ -107,6 +107,16 @@ func _ready():
 	for b in [$CanvasLayer/MenuAtaque/BtnFisico, $CanvasLayer/MenuAtaque/BtnMagia, $CanvasLayer/MenuAtaque/BtnPocoes, $CanvasLayer/MenuMagia/BtnFogo, $CanvasLayer/MenuMagia/BtnVoltarMagia, $CanvasLayer/MenuPocoes/BtnUsarHP, $CanvasLayer/MenuPocoes/BtnUsarMP, $CanvasLayer/MenuPocoes/BtnVoltarPocao]:
 		b.add_theme_font_size_override("font_size", 20)
 
+	# Luta de chefe (chefe de mundo ou Rei Sombrio): rugido/alarme curto.
+	var eh_chefe: bool = DadosGlobais.inimigo_atual == "rei_sombrio"
+	if not eh_chefe:
+		for id_mundo in DadosGlobais.MUNDOS:
+			if DadosGlobais.MUNDOS[id_mundo]["chefe"] == DadosGlobais.inimigo_atual:
+				eh_chefe = true
+				break
+	if eh_chefe:
+		Sons.tocar("chefe")
+
 # Balanço suave de idle: herói e inimigo flutuam para cima e para
 # baixo o tempo todo, em fases opostas. O balanço mexe só no sprite
 # (filho); os avanços e recuos do ataque mexem no nó pai, então os
@@ -168,9 +178,11 @@ func turno_inimigo():
 	
 	if defendendo:
 		dano_monstro = dano_monstro / 2
+		Sons.tocar("defesa")
 		print("Você defendeu! Recebeu apenas ", dano_monstro, " de dano.")
 		defendendo = false
 	else:
+		Sons.tocar("dano")
 		print("O monstro atacou! Você recebeu ", dano_monstro, " de dano.")
 		
 	DadosGlobais.hp_atual -= dano_monstro
@@ -215,10 +227,12 @@ func _on_btn_fisico_pressed():
 	
 	# O ATAQUE 
 	animacao_heroi.play("parado") 
+	Sons.tocar("ataque")
 	await get_tree().create_timer(0.2).timeout
 	
 	var dano_causado = DadosGlobais.ataque
 	hp_inimigo -= dano_causado 
+	Sons.tocar("acerto")
 	atualizar_texto_hp()
 	print("Você atacou e causou ", dano_causado, " de dano no monstro!")
 	
@@ -256,6 +270,7 @@ func vitoria():
 	DadosGlobais.pontos += xp_ganho
 	var subiu := DadosGlobais.ganhar_xp(xp_ganho)
 	if subiu > 0:
+		Sons.tocar("nivel")
 		$CanvasLayer/AvisoNivel.text = "SUBIU DE NÍVEL! Nv " + str(DadosGlobais.nivel)
 		$CanvasLayer/AvisoNivel.visible = true
 		atualizar_texto_hp()
@@ -266,6 +281,7 @@ func vitoria():
 		DadosGlobais.chefe_final_derrotado = true
 		DadosGlobais.moedas += 50
 		print("VOCÊ DERROTOU O REI SOMBRIO! A Alice foi resgatada! Fim de jogo! +200 pontos e +50 moedas.")
+		Sons.tocar("vitoria")
 		get_tree().change_scene_to_file("res://Vitoria.tscn")
 		return
 	# Chefe de um mundo: ganha a chave daquele mundo.
@@ -280,19 +296,23 @@ func vitoria():
 		DadosGlobais.moedas += 30
 		print("Você derrotou o chefe do ", DadosGlobais.MUNDOS[mundo_do_chefe]["nome"], "! Ganhou a chave! +100 pontos e +30 moedas.")
 		print("Agora volte andando até a saída (casa 1) para voltar ao Mapa dos Mundos!")
+		Sons.tocar("vitoria")
 		get_tree().change_scene_to_file(DadosGlobais.cena_anterior)
 		return
 	print("Vitória! Você ganhou ", xp_ganho, " pontos.")
 	print("Venceu!")
 	DadosGlobais.moedas += 10
+	Sons.tocar("vitoria")
 	get_tree().change_scene_to_file(DadosGlobais.cena_anterior)
 
 func derrota():
 	DadosGlobais.hp_atual = DadosGlobais.hp_max
+	Sons.tocar("derrota")
 	get_tree().change_scene_to_file("res://MenuPrincipal.tscn")
 
 func _on_btn_fugir_pressed():
 	if turno_jogador:
+		Sons.tocar("fuga")
 		print("Você fugiu correndo para a vila!")
 		DadosGlobais.casa_pausa = 1
 		if DadosGlobais.inventario["porcoes"] > 0:
@@ -309,24 +329,29 @@ func usar_item_passar_turno():
 	turno_inimigo()
 
 func _on_btn_bolsa_pressed() -> void:
+	Sons.tocar("clique")
 	$CanvasLayer/Bolsa.visible = true
 	$CanvasLayer/Bolsa.atualizar_dados()
 	$CanvasLayer/Bolsa.verificar_contexto()
 
 func _on_btn_atacar_pressed():
 	if turno_jogador:
+		Sons.tocar("clique")
 		menu_principal.visible = false
 		menu_ataque.visible = true
 
 func _on_btn_magia_pressed():
+	Sons.tocar("clique")
 	menu_ataque.visible = false
 	menu_magia.visible = true
 
 func _on_btn_voltar_magia_pressed():
+	Sons.tocar("clique")
 	menu_magia.visible = false
 	menu_ataque.visible = true
 
 func _on_btn_pocoes_pressed():
+	Sons.tocar("clique")
 	menu_ataque.visible = false
 	menu_pocoes.visible = true
 	atualizar_botoes_pocoes() 
@@ -336,11 +361,13 @@ func atualizar_botoes_pocoes():
 	$CanvasLayer/MenuPocoes/BtnUsarMP.text = "Poção MP (" + str(DadosGlobais.inventario["porcoes_mp"]) + ")"
 
 func _on_btn_voltar_pocao_pressed():
+	Sons.tocar("clique")
 	menu_pocoes.visible = false
 	menu_ataque.visible = true
 
 func _on_btn_defender_pressed():
 	if turno_jogador:
+		Sons.tocar("clique")
 		print("Jogador assumiu postura de defesa!")
 		defendendo = true
 		turno_jogador = false
@@ -360,6 +387,7 @@ func game_over():
 func _on_btn_fogo_pressed():
 	var custo_mp = 5
 	if DadosGlobais.mp_atual >= custo_mp:
+		Sons.tocar("fogo")
 		menu_magia.visible = false
 		DadosGlobais.mp_atual -= custo_mp
 		var dano_causado = DadosGlobais.ataque_magico
@@ -382,6 +410,7 @@ func _on_btn_fogo_pressed():
 
 func _on_btn_usar_hp_pressed():
 	if DadosGlobais.inventario["porcoes"] > 0:
+		Sons.tocar("pocao")
 		DadosGlobais.inventario["porcoes"] -= 1
 		DadosGlobais.hp_atual = min(DadosGlobais.hp_atual + 20, DadosGlobais.hp_max)
 		finalizar_uso_item("Você usou Poção de HP!")
@@ -390,6 +419,7 @@ func _on_btn_usar_hp_pressed():
 
 func _on_btn_usar_mp_pressed():
 	if DadosGlobais.inventario["porcoes_mp"] > 0:
+		Sons.tocar("pocao")
 		DadosGlobais.inventario["porcoes_mp"] -= 1
 		DadosGlobais.mp_atual = min(DadosGlobais.mp_atual + DadosGlobais.mp_recuperado, DadosGlobais.mp_max)
 		finalizar_uso_item("Você usou Poção de MP!")

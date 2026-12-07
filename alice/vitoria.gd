@@ -12,4 +12,5 @@ func _ready():
 
 
 func _on_btn_menu_pressed():
+	Sons.tocar("clique")
 	get_tree().change_scene_to_file("res://MenuPrincipal.tscn")

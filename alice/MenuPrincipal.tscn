@@ -91,6 +91,11 @@ custom_minimum_size = Vector2(360, 62)
 layout_mode = 2
 text = "SAIR"
 
+[node name="BtnSom" type="Button" parent="Centro/Painel/VBox"]
+custom_minimum_size = Vector2(360, 62)
+layout_mode = 2
+text = "SOM: LIGADO"
+
 [node name="Versao" type="Label" parent="Centro/Painel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
@@ -154,4 +159,5 @@ text = "FECHAR"
 [connection signal="pressed" from="Centro/Painel/VBox/BtnIniciar" to="." method="_on_btn_iniciar_pressed"]
 [connection signal="pressed" from="Centro/Painel/VBox/BtnComoJogar" to="." method="_on_btn_como_jogar_pressed"]
 [connection signal="pressed" from="Centro/Painel/VBox/BtnSair" to="." method="_on_btn_sair_pressed"]
+[connection signal="pressed" from="Centro/Painel/VBox/BtnSom" to="." method="_on_btn_som_pressed"]
 [connection signal="pressed" from="AjudaFundo/Centro/PainelAjuda/VBoxAjuda/BtnFecharAjuda" to="." method="_on_btn_fechar_ajuda_pressed"]
