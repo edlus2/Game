@@ -115,6 +115,6 @@ layout_mode = 2
 size_flags_horizontal = 4
 text = "← VOLTAR"
 
-[connection signal="pressed" from="Centro/Painel/VBox/HBox/BtnHomem" to="." method="_on_btn_homem_pressed"]
-[connection signal="pressed" from="Centro/Painel/VBox/HBox/BtnMulher" to="." method="_on_btn_mulher_pressed"]
+[connection signal="pressed" from="Centro/Painel/VBox/HBox/ColHomem/BtnHomem" to="." method="_on_btn_homem_pressed"]
+[connection signal="pressed" from="Centro/Painel/VBox/HBox/ColMulher/BtnMulher" to="." method="_on_btn_mulher_pressed"]
 [connection signal="pressed" from="Centro/Painel/VBox/BtnVoltar" to="." method="_on_btn_voltar_pressed"]

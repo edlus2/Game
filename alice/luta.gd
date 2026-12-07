@@ -32,7 +32,15 @@ var _base_y_inimigo := 0.0
 var _amp_heroi := 5.0
 var _amp_inimigo := 6.0
 
+# Bolsa na luta: o que estava visível atrás dela (para restaurar
+# quando fechar) e se ela estava aberta no frame anterior.
+var _bolsa_aberta_antes := false
+var _menus_visiveis_antes_bolsa: Array = []
+
 func _ready():
+	# Na luta a música fica mais tensa; ao voltar ao mapa ela volta
+	# para o tema de aventura (o _ready do mapa cuida disso).
+	Sons.tocar_musica("luta")
 	# Arena temática desenhada por código (o TileMap antigo era só
 	# um campo de grama igual para toda luta).
 	$TileMap.visible = false
@@ -132,6 +140,28 @@ func _process(delta: float) -> void:
 	_tempo_idle += delta
 	$JogadorLuta/AnimatedSprite2D.position.y = _base_y_heroi + sin(_tempo_idle * 2.0) * _amp_heroi
 	$Inimigo/AnimatedSprite2D.position.y = _base_y_inimigo + sin(_tempo_idle * 2.0 + PI) * _amp_inimigo
+	_sincronizar_bolsa()
+
+
+# Quando a bolsa abre na luta, esconde os menus e os rótulos de HP
+# que ficam atrás dela; quando fecha, devolve só o que estava
+# visível antes (não mexe na lógica da luta, só no visual).
+func _sincronizar_bolsa() -> void:
+	var bolsa := $CanvasLayer/Bolsa
+	var aberta: bool = bolsa.visible
+	if aberta == _bolsa_aberta_antes:
+		return
+	_bolsa_aberta_antes = aberta
+	var atras: Array = [menu_principal, menu_ataque, menu_magia, menu_pocoes, $CanvasLayer/HPJogador, $CanvasLayer/HPInimigo]
+	if aberta:
+		_menus_visiveis_antes_bolsa = []
+		for m in atras:
+			_menus_visiveis_antes_bolsa.append(m.visible)
+			m.visible = false
+	else:
+		for i in range(atras.size()):
+			if i < _menus_visiveis_antes_bolsa.size():
+				atras[i].visible = _menus_visiveis_antes_bolsa[i]
 
 
 # Tema da arena: chefe final tem o portal, senão o mundo onde a

@@ -6,6 +6,10 @@ extends Node
 # então o som continua tocando mesmo quando a cena muda, e qualquer
 # script pode chamar Sons.tocar("clique").
 # O mudo é só em memória nesta versão (não salva em arquivo).
+# A música de fundo (temas "aventura" e "luta") usa o mesmo princípio:
+# um sequenciador em loop com melodia + baixo, numa voz dedicada,
+# mais baixa que os efeitos. API: Sons.tocar_musica("aventura"),
+# Sons.parar_musica(), Sons.musica_atual().
 
 const TAXA := 22050
 
@@ -124,6 +128,65 @@ const EFEITOS := {
 }
 
 
+# Música de fundo: temas em loop, estilo chiptune calmo e aventureiro.
+# Cada tema: andamento (bpm), onda/volume da melodia e do baixo, e duas
+# trilhas de notas [midi, duracao_em_tempos]. As duas trilhas somam o
+# mesmo total de tempos, então o loop recomeça junto. midi 0 = pausa.
+# Frequência da nota: 440 * 2^((midi - 69) / 12).
+const MUSICAS := {
+	"aventura": {
+		"bpm": 112.0,
+		"onda_melodia": ONDA_QUADRADA,
+		"vol_melodia": 0.20,
+		"onda_baixo": ONDA_TRIANGULO,
+		"vol_baixo": 0.32,
+		# Dó maior, melodia alegre e calma (8 compassos, 32 tempos).
+		"melodia": [
+			[76, 1], [79, 1], [81, 1], [79, 1],
+			[76, 1], [74, 1], [76, 2],
+			[72, 1], [74, 1], [76, 1], [74, 1],
+			[72, 1], [74, 1], [72, 2],
+			[76, 1], [79, 1], [81, 1], [79, 1],
+			[81, 1], [79, 1], [76, 1], [74, 1],
+			[76, 1], [74, 1], [72, 1], [74, 1],
+			[72, 4],
+		],
+		# Baixo: tônicas dos acordes C - F - G - C, em mínimas.
+		"baixo": [
+			[48, 2], [55, 2],
+			[53, 2], [48, 2],
+			[55, 2], [50, 2],
+			[48, 2], [55, 2],
+			[48, 2], [55, 2],
+			[53, 2], [48, 2],
+			[55, 2], [50, 2],
+			[48, 4],
+		],
+	},
+	"luta": {
+		"bpm": 150.0,
+		"onda_melodia": ONDA_QUADRADA,
+		"vol_melodia": 0.22,
+		"onda_baixo": ONDA_SERRA,
+		"vol_baixo": 0.22,
+		# Lá menor, melodia curta e urgente em colcheias (4 compassos, 16 tempos).
+		"melodia": [
+			[69, 0.5], [72, 0.5], [76, 0.5], [81, 0.5], [79, 0.5], [76, 0.5], [72, 0.5], [76, 0.5],
+			[77, 0.5], [81, 0.5], [79, 0.5], [77, 0.5], [76, 0.5], [74, 0.5], [76, 0.5], [0, 0.5],
+			[69, 0.5], [72, 0.5], [76, 0.5], [81, 0.5], [84, 0.5], [81, 0.5], [79, 0.5], [76, 0.5],
+			[81, 1], [79, 0.5], [76, 0.5], [74, 0.5], [76, 0.5], [72, 1],
+		],
+		# Baixo marcado em colcheias: Am - F - Am - G.
+		"baixo": [
+			[45, 0.5], [45, 0.5], [52, 0.5], [45, 0.5], [45, 0.5], [45, 0.5], [52, 0.5], [57, 0.5],
+			[41, 0.5], [41, 0.5], [48, 0.5], [41, 0.5], [41, 0.5], [48, 0.5], [41, 0.5], [41, 0.5],
+			[45, 0.5], [45, 0.5], [52, 0.5], [45, 0.5], [45, 0.5], [45, 0.5], [52, 0.5], [57, 0.5],
+			[43, 0.5], [43, 0.5], [50, 0.5], [43, 0.5], [45, 0.5], [45, 0.5], [45, 0.5], [45, 0.5],
+		],
+	},
+}
+
+
 # Uma voz: um player com gerador próprio e sua fila de segmentos.
 class Voz:
 	var playback: AudioStreamGeneratorPlayback
@@ -133,8 +196,26 @@ class Voz:
 	var fase: float = 0.0
 
 
+# Uma trilha do sequenciador de música (melodia ou baixo): posição
+# atual na lista de notas, nota tocando e fase da onda.
+class TrilhaMusica:
+	var idx := 0
+	var midi := 0
+	var tempo_restante := 0.0
+	var dur := 0.0
+	var fase := 0.0
+
+
 var mudo := false
 var _vozes: Array[Voz] = []
+
+# Estado do sequenciador de música (voz dedicada, separada dos efeitos).
+var _musica_player: AudioStreamPlayer
+var _musica_playback: AudioStreamGeneratorPlayback
+var _musica_tema := ""
+var _musica_bpm := 112.0
+var _trilha_mel := TrilhaMusica.new()
+var _trilha_baixo := TrilhaMusica.new()
 
 
 func _ready() -> void:
@@ -155,6 +236,17 @@ func _ready() -> void:
 		var voz := Voz.new()
 		voz.playback = player.get_stream_playback()
 		_vozes.append(voz)
+	# Voz dedicada à música: um gerador próprio, volume mais baixo
+	# que os efeitos para não brigar com eles.
+	var gerador_musica := AudioStreamGenerator.new()
+	gerador_musica.mix_rate = TAXA
+	gerador_musica.buffer_length = 0.1
+	_musica_player = AudioStreamPlayer.new()
+	_musica_player.stream = gerador_musica
+	_musica_player.volume_db = -18.0
+	add_child(_musica_player)
+	_musica_player.play()
+	_musica_playback = _musica_player.get_stream_playback()
 
 
 func _process(_delta: float) -> void:
@@ -163,6 +255,11 @@ func _process(_delta: float) -> void:
 		for i in range(disponiveis):
 			var a: float = _amostra(voz)
 			voz.playback.push_frame(Vector2(a, a))
+	if _musica_playback != null:
+		var disponiveis_musica: int = _musica_playback.get_frames_available()
+		for i in range(disponiveis_musica):
+			var m: float = _amostra_musica()
+			_musica_playback.push_frame(Vector2(m, m))
 
 
 # Toca um efeito pelo nome (ex.: Sons.tocar("moeda")).
@@ -177,19 +274,57 @@ func tocar(nome: String) -> void:
 		voz.fila.append((seg as Dictionary).duplicate())
 
 
-# Liga/desliga o som; mutar no meio de um efeito corta a fila.
-# Devolve o novo estado (true = mudo).
+# Liga/desliga o som; mutar no meio de um efeito corta a fila e
+# para a música também. Devolve o novo estado (true = mudo).
+# Desmutar não retoma a música sozinha: quem chama tocar_musica
+# decide quando ela volta.
 func alternar_mudo() -> bool:
 	mudo = not mudo
 	if mudo:
 		for voz in _vozes:
 			voz.fila.clear()
 			voz.atual = {}
+		parar_musica()
 	return mudo
 
 
 func esta_mudo() -> bool:
 	return mudo
+
+
+# Começa a música de fundo do tema ("aventura" ou "luta").
+# Se o mesmo tema já estiver tocando, não reinicia do zero;
+# trocar de tema muda na hora, do começo do novo tema.
+# Tema desconhecido ou mudo: não faz nada (sem erro).
+func tocar_musica(tema: String) -> void:
+	if mudo:
+		return
+	if not MUSICAS.has(tema):
+		return
+	if _musica_tema == tema:
+		if not _musica_player.playing:
+			_musica_player.play()
+		return
+	_musica_tema = tema
+	_musica_bpm = float(MUSICAS[tema]["bpm"])
+	_trilha_mel = TrilhaMusica.new()
+	_trilha_baixo = TrilhaMusica.new()
+	if not _musica_player.playing:
+		_musica_player.play()
+
+
+# Para a música de fundo.
+func parar_musica() -> void:
+	_musica_tema = ""
+	_trilha_mel = TrilhaMusica.new()
+	_trilha_baixo = TrilhaMusica.new()
+	if _musica_player != null:
+		_musica_player.stop()
+
+
+# Tema tocando agora ("" se nenhuma música).
+func musica_atual() -> String:
+	return _musica_tema
 
 
 # Voz livre (sem nada tocando); senão a com a fila mais curta.
@@ -221,21 +356,63 @@ func _amostra(voz: Voz) -> float:
 	voz.tempo = t + 1.0 / TAXA
 	var f: float = lerpf(float(seg["f0"]), float(seg["f1"]), t / dur)
 	voz.fase = fmod(voz.fase + f / TAXA, 1.0)
-	var s := 0.0
-	match int(seg["onda"]):
-		ONDA_SENO:
-			s = sin(TAU * voz.fase)
-		ONDA_QUADRADA:
-			s = 0.6 if sin(TAU * voz.fase) >= 0.0 else -0.6
-		ONDA_TRIANGULO:
-			s = asin(sin(TAU * voz.fase)) * 2.0 / PI
-		ONDA_RUIDO:
-			s = randf() * 2.0 - 1.0
-		ONDA_SERRA:
-			s = 2.0 * (voz.fase - floor(voz.fase + 0.5))
+	var s: float = _forma_onda(int(seg["onda"]), voz.fase)
 	var ataque := 0.008
 	var liberacao: float = minf(0.06, dur * 0.4)
 	var env: float = minf(1.0, t / ataque)
 	env = minf(env, (dur - t) / liberacao)
 	env = maxf(env, 0.0)
 	return clampf(s * float(seg["vol"]) * env, -1.0, 1.0)
+
+
+# Amostra de uma forma de onda na fase dada (0.0-1.0).
+func _forma_onda(onda: int, fase: float) -> float:
+	match onda:
+		ONDA_SENO:
+			return sin(TAU * fase)
+		ONDA_QUADRADA:
+			return 0.6 if sin(TAU * fase) >= 0.0 else -0.6
+		ONDA_TRIANGULO:
+			return asin(sin(TAU * fase)) * 2.0 / PI
+		ONDA_RUIDO:
+			return randf() * 2.0 - 1.0
+		ONDA_SERRA:
+			return 2.0 * (fase - floor(fase + 0.5))
+	return 0.0
+
+
+# Próxima amostra da música: melodia + baixo do tema atual, em loop.
+# Sem tema ou com mudo: silêncio.
+func _amostra_musica() -> float:
+	if _musica_tema.is_empty() or mudo:
+		return 0.0
+	var dados: Dictionary = MUSICAS[_musica_tema]
+	var tempo: float = 60.0 / _musica_bpm
+	var s := 0.0
+	s += _amostra_trilha(_trilha_mel, dados["melodia"], tempo, int(dados["onda_melodia"]), float(dados["vol_melodia"]))
+	s += _amostra_trilha(_trilha_baixo, dados["baixo"], tempo, int(dados["onda_baixo"]), float(dados["vol_baixo"]))
+	return clampf(s, -1.0, 1.0)
+
+
+# Próxima amostra de uma trilha da música: avança as notas no ritmo
+# do tema e volta ao início quando a lista acaba (loop). O envelope
+# suave (ataque curto + liberação no fim da nota) evita estalos.
+func _amostra_trilha(trilha: TrilhaMusica, notas: Array, tempo: float, onda: int, vol: float) -> float:
+	if trilha.tempo_restante <= 0.0:
+		var nota: Array = notas[trilha.idx]
+		trilha.midi = int(nota[0])
+		trilha.dur = float(nota[1]) * tempo
+		trilha.tempo_restante = trilha.dur
+		trilha.idx = (trilha.idx + 1) % notas.size()
+	var t: float = trilha.dur - trilha.tempo_restante
+	trilha.tempo_restante -= 1.0 / TAXA
+	if trilha.midi <= 0:
+		return 0.0
+	var f: float = 440.0 * pow(2.0, (float(trilha.midi) - 69.0) / 12.0)
+	trilha.fase = fmod(trilha.fase + f / TAXA, 1.0)
+	var ataque := 0.01
+	var liberacao: float = minf(0.08, trilha.dur * 0.3)
+	var env: float = minf(1.0, t / ataque)
+	env = minf(env, trilha.tempo_restante / liberacao)
+	env = maxf(env, 0.0)
+	return _forma_onda(onda, trilha.fase) * vol * env

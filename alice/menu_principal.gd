@@ -7,6 +7,9 @@ const Estilo := preload("res://estilo_telas.gd")
 
 
 func _ready():
+	# A música de fundo começa no menu e continua no mapa e na
+	# vitória (o mesmo tema não reinicia do zero ao trocar de cena).
+	Sons.tocar_musica("aventura")
 	# O fundo agora é o cenário desenhado por código (FundoCodigo,
 	# tema "menu"): não há mais a imagem fundo_menu.jpg por cima.
 	$Centro/Painel.add_theme_stylebox_override("panel", Estilo.caixa_painel())
@@ -50,6 +53,9 @@ func _on_btn_som_pressed():
 	_atualizar_texto_som()
 	# O clique só toca quando o som volta a ligar (mutado, não toca).
 	Sons.tocar("clique")
+	# Ao desmutar, a música de fundo volta (o mudo tinha parado ela).
+	if not mudo:
+		Sons.tocar_musica("aventura")
 
 
 func _atualizar_texto_som() -> void:

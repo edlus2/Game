@@ -5,6 +5,8 @@ const Estilo := preload("res://estilo_telas.gd")
 
 
 func _ready():
+	# A vitória volta para o tema calmo de aventura.
+	Sons.tocar_musica("aventura")
 	$Centro/Painel.add_theme_stylebox_override("panel", Estilo.caixa_painel())
 	Estilo.titulo($Centro/Painel/VBox/Titulo, 44)
 	Estilo.estilizar_botao($Centro/Painel/VBox/BtnMenu, 24)

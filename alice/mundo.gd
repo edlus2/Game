@@ -260,6 +260,8 @@ const ICONES_CASAS := {
 }
 
 func _ready():
+	# Música do mapa (o mesmo tema do menu; não reinicia do zero).
+	Sons.tocar_musica("aventura")
 	# Escolhe o layout do tabuleiro atual.
 	if DadosGlobais.tabuleiro_atual == "hub":
 		config = _montar_hub()
@@ -396,6 +398,11 @@ func _ready():
 	atualizar_ui()
 
 func _process(_delta):
+	# O dado e a faixa ROLETA só aparecem no mapa, nunca com a bolsa
+	# aberta (senão ficam por cima do painel da bolsa e atrapalham).
+	roleta_dado.visible = not DadosGlobais.menu_aberto
+	$CanvasLayer/FaixaRoleta.visible = not DadosGlobais.menu_aberto
+
 	# Se a bolsa estiver aberta, o código para aqui e ignora roleta e setinhas!
 	if DadosGlobais.menu_aberto:
 		return
