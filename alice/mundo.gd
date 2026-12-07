@@ -817,10 +817,17 @@ func _png_do_evento(tipo_evento: String) -> String:
 	return ""
 
 
-# Carrega o PNG do sprite direto do arquivo (sem depender da
-# importação do editor). Devolve null se o arquivo não existir.
+# Carrega o PNG do sprite como textura. Tenta primeiro a textura
+# importada (ResourceLoader), que funciona no editor E no jogo
+# exportado (o .png vira textura dentro do .pck); se não houver
+# textura importada, carrega o arquivo solto direto do disco
+# (editor, antes da importação). Devolve null se não existir.
 func _textura_sprite(nome: String) -> Texture2D:
 	var caminho := "res://img/sprites/" + nome
+	if ResourceLoader.exists(caminho):
+		var tex := ResourceLoader.load(caminho) as Texture2D
+		if tex != null:
+			return tex
 	if not FileAccess.file_exists(caminho):
 		return null
 	var img := Image.load_from_file(caminho)

@@ -21,20 +21,27 @@ const CAMINHO_32 := "res://img/sprites/heroina_32x32.png"
 
 
 static func tem_mapa() -> bool:
-	return FileAccess.file_exists(CAMINHO_MAPA)
+	return ResourceLoader.exists(CAMINHO_MAPA) or FileAccess.file_exists(CAMINHO_MAPA)
 
 
 static func tem_luta() -> bool:
-	return FileAccess.file_exists(CAMINHO_LUTA)
+	return ResourceLoader.exists(CAMINHO_LUTA) or FileAccess.file_exists(CAMINHO_LUTA)
 
 
 static func tem_32() -> bool:
-	return FileAccess.file_exists(CAMINHO_32)
+	return ResourceLoader.exists(CAMINHO_32) or FileAccess.file_exists(CAMINHO_32)
 
 
-# Carrega um PNG direto do arquivo (sem depender da importação do
-# editor). Devolve null se o arquivo não existir ou falhar.
+# Carrega um PNG como textura. Tenta primeiro a textura importada
+# (ResourceLoader), que funciona no editor E no jogo exportado
+# (o .png vira textura dentro do .pck); se não houver textura
+# importada, carrega o arquivo solto direto do disco (editor, antes
+# da importação). Devolve null se não existir ou falhar.
 static func _carregar(caminho: String) -> Texture2D:
+	if ResourceLoader.exists(caminho):
+		var tex := ResourceLoader.load(caminho) as Texture2D
+		if tex != null:
+			return tex
 	if not FileAccess.file_exists(caminho):
 		return null
 	var img := Image.load_from_file(caminho)
