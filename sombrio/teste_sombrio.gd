@@ -17,9 +17,14 @@ var parry_testado := false
 var luta_ref = null
 
 func _initialize() -> void:
+	var grande := false
+	var v2 := false
 	for arg in OS.get_cmdline_user_args() + OS.get_cmdline_args():
 		if arg == "grande" or arg == "--grande":
-			prefixo = "grande-"
+			grande = true
+		if arg == "v2" or arg == "--v2":
+			v2 = true
+	prefixo = ("grande-" if grande else "") + ("v2-" if v2 else "")
 	print("[TESTE SOMBRIO] inicio (prefixo='%s')" % prefixo)
 	if root.get_node_or_null("Estado") == null:
 		var e = load("res://estado.gd").new()

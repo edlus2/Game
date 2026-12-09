@@ -11,6 +11,7 @@ func _ready() -> void:
 	var fundo := FundoSombrio.new()
 	fundo.tema = "menu"
 	fundo.semente = 71
+	fundo.mostrar_heroi = true
 	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(fundo)
 

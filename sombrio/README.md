@@ -29,6 +29,20 @@ Floresta do Sussurro e a cripta, e derrote-o.
 - Telas de vitória (com estatísticas) e de derrota
 - Sons e música sintetizados por código (sem arquivos de áudio)
 
+## v2 visual (só visual, sem mudar as regras)
+
+- `pixelart.gd`: sprites em pixel art desenhados por código (mapas de
+  pixels em arrays) — Kael, Anciã Mira, os 4 inimigos e o chefe, pinheiros,
+  casas, poço, tochas, lápides, cogumelos e o escudo de defesa.
+- Chão com textura por ladrilho, caminho de lajes, flores, cogumelos,
+  tronco caído, ossos e moitas de grama — cada área com cara própria.
+- Luz e atmosfera: raios de luz com poeira, lua crescente com crateras,
+  estrelas que piscam, castelo no horizonte do menu, névoa deslizando,
+  Kael em pixel art no menu e na vitória.
+- Luta: arena temática (floresta ou cripta) com vaga-lumes, cogumelos,
+  lápides, velas e círculo de runas do chefe; poses de ataque, defesa
+  (escudo) e parry (anel dourado) com arco do golpe visível.
+
 ## Rodar
 
 Abra a pasta no Godot 4.6 e aperte Play, ou rode a cena `menu.tscn`.

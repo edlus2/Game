@@ -17,6 +17,7 @@ var parry_ok := false
 var parry_acertado := false
 var pesado := false
 var tempo := 0.0
+var ultimo_ator := ""
 
 var heroi_draw: Control
 var inimigo_draw: Control
@@ -39,15 +40,90 @@ class LutadorDraw extends Control:
 	var tipo_inimigo := "lobo"
 	var tempo_anim := 0.0
 	var escala := 1.0
+	var pose := "normal"
 	func _process(delta: float) -> void:
 		tempo_anim += delta
 		queue_redraw()
 	func _draw() -> void:
 		var centro := size * 0.5 + Vector2(0, 20)
 		if papel == "heroi":
-			Desenhos.heroi(self, centro, escala, tempo_anim)
+			Desenhos.heroi(self, centro, escala, tempo_anim, pose)
 		else:
-			Desenhos.inimigo(self, centro, tipo_inimigo, escala, tempo_anim)
+			Desenhos.inimigo(self, centro, tipo_inimigo, escala, tempo_anim, pose)
+
+## Chão da arena desenhado por código: tema de floresta ou de cripta
+## conforme a área, com adereços, runas e tochas.
+class ArenaDraw extends Control:
+	var tema := "floresta"
+	var tipo_inimigo := "lobo"
+	var tempo_anim := 0.0
+	func _process(delta: float) -> void:
+		tempo_anim += delta
+		queue_redraw()
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var chao_y := h - 170.0
+		# Faixa de horizonte atrás dos lutadores.
+		draw_rect(Rect2(0, chao_y - 46, w, 46), Color(0.07, 0.07, 0.11, 0.9))
+		if tema == "floresta":
+			# Silhueta de pinheiros ao fundo.
+			for i in 9:
+				var x := 40.0 + float(i) * 130.0
+				var alt := 60.0 + 26.0 * float(i % 3)
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(x, chao_y - 46 - alt), Vector2(x - 30, chao_y - 46),
+					Vector2(x + 30, chao_y - 46)]), Color(0.05, 0.11, 0.07))
+			# Vaga-lumes.
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 31
+			for i in 18:
+				var p := Vector2(rng.randf_range(20, w - 20), rng.randf_range(60, chao_y - 60))
+				var brilho := 0.3 + 0.3 * sin(tempo_anim * 2.0 + float(i))
+				draw_circle(p, 2.2, Color(0.7, 0.95, 0.5, brilho))
+		else:
+			# Pilares e tochas da cripta ao fundo.
+			for x in [90.0, 1060.0]:
+				draw_rect(Rect2(x, chao_y - 190, 34, 190), Color(0.16, 0.15, 0.17))
+				draw_rect(Rect2(x - 5, chao_y - 200, 44, 12), Color(0.24, 0.22, 0.24))
+				var brilho := 0.5 + 0.2 * sin(tempo_anim * 7.0 + x)
+				draw_circle(Vector2(x + 17, chao_y - 150), 22, Color(1.0, 0.6, 0.2, 0.12 * brilho))
+				draw_circle(Vector2(x + 17, chao_y - 150), 5, Color(1.0, 0.8, 0.35))
+		# Chão da arena com textura.
+		var base := Color(0.10, 0.13, 0.09) if tema == "floresta" else Color(0.13, 0.12, 0.13)
+		draw_rect(Rect2(0, chao_y, w, 170), base)
+		for i in 24:
+			var hx := float(i) * 48.0
+			draw_line(Vector2(hx, chao_y), Vector2(hx, h), Color(0, 0, 0, 0.15), 2.0)
+		draw_line(Vector2(0, chao_y + 60), Vector2(w, chao_y + 60), Color(0, 0, 0, 0.15), 2.0)
+		# Adereços por inimigo.
+		if tipo_inimigo == "lobo" or tipo_inimigo == "aranha":
+			for p in [Vector2(90, h - 40), Vector2(1060, h - 60), Vector2(620, h - 30)]:
+				PixelArt.desenhar(self, PixelArt.COGUMELO, p, 4.0)
+			for p in [Vector2(200, h - 24), Vector2(950, h - 24)]:
+				draw_line(p, p + Vector2(0, -14), Color(0.20, 0.38, 0.18), 2.0)
+				draw_line(p + Vector2(6, 0), p + Vector2(8, -11), Color(0.20, 0.38, 0.18), 2.0)
+		elif tipo_inimigo == "morto":
+			PixelArt.desenhar(self, PixelArt.LAPIDE, Vector2(80, h - 90), 4.0)
+			PixelArt.desenhar(self, PixelArt.LAPIDE, Vector2(1040, h - 90), 4.0)
+			draw_line(Vector2(620, h - 30), Vector2(650, h - 24), Color(0.85, 0.83, 0.75), 2.0)
+		elif tipo_inimigo == "cultista":
+			# Círculo de runas sob o cultista.
+			draw_arc(Vector2(w * 0.78, h - 110), 70, 0, TAU, 40, Color(0.65, 0.85, 1.0, 0.5), 2.0)
+			for k in 6:
+				var ang := TAU * float(k) / 6.0
+				draw_circle(Vector2(w * 0.78, h - 110) + Vector2(cos(ang), sin(ang)) * 70, 3, Color(0.65, 0.85, 1.0, 0.7))
+			for p in [Vector2(120, h - 50), Vector2(1020, h - 50)]:
+				draw_rect(Rect2(p, Vector2(8, 22)), Color(0.85, 0.82, 0.72))
+				draw_circle(p + Vector2(4, -4), 4, Color(1.0, 0.8, 0.35))
+		elif tipo_inimigo == "chefe":
+			# Grande círculo de runas sob o Senhor das Brumas.
+			var centro_runa := Vector2(w * 0.78, h - 120)
+			draw_arc(centro_runa, 76, 0, TAU, 48, Color(1.0, 0.55, 0.2, 0.55), 3.0)
+			draw_arc(centro_runa, 56, 0, TAU, 48, Color(0.85, 0.68, 0.32, 0.5), 2.0)
+			for k in 8:
+				var ang := TAU * float(k) / 8.0
+				draw_circle(centro_runa + Vector2(cos(ang), sin(ang)) * 76, 4, Color(1.0, 0.55, 0.2, 0.8))
 
 func _ready() -> void:
 	E = get_node_or_null("/root/Estado")
@@ -69,25 +145,25 @@ func _ready() -> void:
 	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(fundo)
 
-	# Chão da arena.
-	var chao := ColorRect.new()
-	chao.color = Color(0.10, 0.09, 0.12, 0.85)
-	chao.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	chao.offset_top = -170
-	add_child(chao)
+	# Chão da arena (temático: floresta ou cripta).
+	var arena := ArenaDraw.new()
+	arena.tema = "masmorra" if (E != null and E.area_atual == "masmorra") else "floresta"
+	arena.tipo_inimigo = tipo
+	arena.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(arena)
 
-	# Lutadores.
+	# Lutadores (maiores que na v1, para a pixel art aparecer).
 	heroi_draw = LutadorDraw.new()
 	heroi_draw.papel = "heroi"
-	heroi_draw.escala = 1.0
+	heroi_draw.escala = 1.5
 	heroi_draw.position = Vector2(180, 300)
 	heroi_draw.size = Vector2(220, 220)
 	add_child(heroi_draw)
 	inimigo_draw = LutadorDraw.new()
 	inimigo_draw.papel = "inimigo"
 	inimigo_draw.tipo_inimigo = tipo
-	inimigo_draw.escala = 1.9 if eh_chefe else 1.4
-	inimigo_draw.position = Vector2(760, 280)
+	inimigo_draw.escala = 2.2 if eh_chefe else 1.8
+	inimigo_draw.position = Vector2(760, 250) if eh_chefe else Vector2(760, 300)
 	inimigo_draw.size = Vector2(220, 240)
 	add_child(inimigo_draw)
 
@@ -142,8 +218,8 @@ func _ready() -> void:
 	lab_log.anchor_bottom = 1.0
 	lab_log.offset_left = -320
 	lab_log.offset_right = 320
-	lab_log.offset_top = -190
-	lab_log.offset_bottom = -130
+	lab_log.offset_top = -150
+	lab_log.offset_bottom = -100
 	lab_log.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lab_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(lab_log)
@@ -207,6 +283,21 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	tempo += delta
+	# Poses dos lutadores conforme o turno (só visual, não muda as regras).
+	if heroi_draw != null:
+		if parry_ok and estado_turno == "aviso":
+			heroi_draw.pose = "parry"
+		elif defendendo and estado_turno != "menu":
+			heroi_draw.pose = "defesa"
+		elif estado_turno == "anim" and ultimo_ator == "heroi":
+			heroi_draw.pose = "ataque"
+		else:
+			heroi_draw.pose = "normal"
+	if inimigo_draw != null:
+		if estado_turno == "aviso" or (estado_turno == "anim" and ultimo_ator == "inimigo"):
+			inimigo_draw.pose = "ataque"
+		else:
+			inimigo_draw.pose = "normal"
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
@@ -268,6 +359,7 @@ func _ao_atacar() -> void:
 	if estado_turno != "menu":
 		return
 	estado_turno = "anim"
+	ultimo_ator = "heroi"
 	_travar_botoes(true)
 	_animar_ataque(heroi_draw, 60.0)
 	await get_tree().create_timer(0.35).timeout
@@ -287,6 +379,7 @@ func _ao_runico() -> void:
 		return
 	E.mp -= 5
 	estado_turno = "anim"
+	ultimo_ator = "heroi"
 	_travar_botoes(true)
 	_animar_ataque(heroi_draw, 60.0)
 	await get_tree().create_timer(0.35).timeout
@@ -335,6 +428,7 @@ func _turno_inimigo() -> void:
 		_vitoria_luta()
 		return
 	estado_turno = "aviso"
+	ultimo_ator = "inimigo"
 	parry_ok = false
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()

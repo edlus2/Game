@@ -48,7 +48,7 @@ func _definir_areas() -> void:
 		"caminho": [Rect2(500, 300, 620, 70)],
 		"arvores": [Vector2(120, 160), Vector2(220, 130), Vector2(90, 480), Vector2(300, 540),
 			Vector2(1010, 150), Vector2(950, 520), Vector2(700, 130), Vector2(420, 540)],
-		"pedras": [Vector2(380, 200), Vector2(820, 480)],
+		"pedras": [Vector2(480, 190), Vector2(820, 480)],
 		"casas": [Vector2(150, 220), Vector2(330, 150), Vector2(820, 170)],
 		"poco": Vector2(576, 300),
 		"obstaculos": [Rect2(150, 220, 120, 90), Rect2(330, 150, 120, 90),
@@ -319,35 +319,27 @@ func _atualizar_hud() -> void:
 
 func _draw() -> void:
 	var dados: Dictionary = AREAS[area]
-	# Chão em xadrez sutil.
-	var tam := 48.0
-	for x in range(0, 1152, int(tam)):
-		for y in range(72, 648, int(tam)):
-			var c: Color = dados["chao_a"] if (int(x / tam) + int(y / tam)) % 2 == 0 else dados["chao_b"]
-			draw_rect(Rect2(x, y, tam, tam), c)
-	# Caminho de terra.
-	for cam in dados["caminho"]:
-		draw_rect(cam, Color(0.32, 0.27, 0.18) if area != "masmorra" else Color(0.22, 0.20, 0.20))
+	_desenhar_chao(dados)
+	_desenhar_decor(dados)
 	# Poço.
 	var poco: Vector2 = dados["poco"]
 	if poco.x > 0:
-		draw_circle(poco, 20, Color(0.25, 0.25, 0.28))
-		draw_circle(poco, 14, Color(0.05, 0.07, 0.10))
-		draw_rect(Rect2(poco.x - 24, poco.y - 34, 48, 8), Color(0.35, 0.28, 0.18))
+		Desenhos.elipse(self, poco + Vector2(0, 8), 26, 7, Color(0, 0, 0, 0.3))
+		PixelArt.desenhar(self, PixelArt.POCO, poco + Vector2(-28, -34), 4.0)
 	# Casas.
 	for casa in dados["casas"]:
 		var c: Vector2 = casa
-		draw_rect(Rect2(c, Vector2(120, 90)), Color(0.30, 0.24, 0.18))
-		draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 0), c + Vector2(60, -34), c + Vector2(128, 0)]), Color(0.45, 0.22, 0.14))
-		draw_rect(Rect2(c + Vector2(48, 44), Vector2(24, 46)), Color(0.12, 0.08, 0.05))
-		draw_rect(Rect2(c + Vector2(18, 22), Vector2(20, 20)), Color(0.85, 0.70, 0.30, 0.8))
+		Desenhos.elipse(self, c + Vector2(54, 82), 56, 10, Color(0, 0, 0, 0.3))
+		PixelArt.desenhar(self, PixelArt.CASA, c, 6.0)
 	# Árvores.
 	for arv in dados["arvores"]:
 		_desenhar_arvore(arv)
-	# Pedras.
+	# Pedras com luz e sombra.
 	for ped in dados["pedras"]:
-		draw_circle(ped, 18, Color(0.35, 0.35, 0.38))
-		draw_circle(ped + Vector2(6, -4), 10, Color(0.42, 0.42, 0.46))
+		draw_circle(ped, 18, Color(0.32, 0.32, 0.35))
+		draw_circle(ped + Vector2(6, -5), 10, Color(0.42, 0.42, 0.46))
+		draw_circle(ped + Vector2(-4, 6), 7, Color(0.26, 0.26, 0.29))
+		draw_circle(ped + Vector2(5, -8), 3, Color(0.55, 0.55, 0.60))
 	# Pilares da cripta.
 	if area == "masmorra":
 		for ob in dados["obstaculos"]:
@@ -355,12 +347,13 @@ func _draw() -> void:
 			if r.size.x == 36:
 				draw_rect(r, Color(0.30, 0.28, 0.30))
 				draw_rect(Rect2(r.position - Vector2(3, 6), Vector2(r.size.x + 6, 10)), Color(0.38, 0.36, 0.38))
-		# Tochas com brilho tremendo.
-		for tx in [Vector2(560, 120), Vector2(560, 560), Vector2(1020, 120), Vector2(1020, 520)]:
-			var brilho := 0.5 + 0.2 * sin(tempo * 7.0 + tx.x)
-			draw_circle(tx, 26, Color(1.0, 0.6, 0.2, 0.10 * brilho))
-			draw_circle(tx, 12, Color(1.0, 0.65, 0.25, 0.25 * brilho))
-			draw_circle(tx, 5, Color(1.0, 0.8, 0.35))
+				draw_rect(Rect2(r.position - Vector2(3, 0), Vector2(r.size.x + 6, 8)), Color(0.42, 0.40, 0.42))
+				for ly in 3:
+					draw_line(Vector2(r.position.x, r.position.y + 24 + ly * 24),
+						Vector2(r.end.x, r.position.y + 24 + ly * 24), Color(0, 0, 0, 0.25), 2.0)
+			# Tochas com brilho tremendo.
+			for tx in [Vector2(560, 120), Vector2(560, 560), Vector2(1020, 120), Vector2(1020, 520)]:
+				_desenhar_tocha(tx)
 	# Saídas (portais).
 	for s in dados["saidas"]:
 		_desenhar_portal(s["ret"], s["texto"])
@@ -375,15 +368,141 @@ func _draw() -> void:
 	_desenhar_heroi(pos_jogador)
 	# Luz-guia (wisp).
 	_desenhar_wisp()
+	# Névoa e poeira por cima do cenário.
+	_desenhar_nevoa()
+	# Vinheta suave nas bordas do mapa.
+	for i in 3:
+		var m := 14.0 * float(i + 1)
+		draw_rect(Rect2(m, 72 + m, 1152 - 2 * m, 576 - 2 * m), Color(0, 0, 0, 0.05), false, 28.0)
+
+# Hash determinístico 0..1 a partir de coordenadas (o chão é igual a cada quadro).
+func _hash01(x: int, y: int, semente: int) -> float:
+	var v := sin(float(x) * 12.9898 + float(y) * 78.233 + float(semente) * 37.719) * 43758.5453
+	return v - floor(v)
+
+func _desenhar_chao(dados: Dictionary) -> void:
+	var tam := 48.0
+	var base_a: Color = dados["chao_a"]
+	var base_b: Color = dados["chao_b"]
+	for x in range(0, 1152, int(tam)):
+		for y in range(72, 648, int(tam)):
+			var h1 := _hash01(int(x / tam), int(y / tam), 7)
+			draw_rect(Rect2(x, y, tam, tam), base_a.lerp(base_b, h1))
+			# Manchas e pedrinhas de variação dentro de cada ladrilho.
+			for k in 3:
+				var hx := _hash01(int(x / tam) * 3 + k, int(y / tam), 21)
+				var hy := _hash01(int(x / tam), int(y / tam) * 3 + k, 33)
+				var tom := Color(0, 0, 0, 0.10) if k % 2 == 0 else Color(1, 1, 1, 0.05)
+				draw_rect(Rect2(x + hx * (tam - 8), y + hy * (tam - 8), 6, 6), tom)
+	# Caminho: lajes com juntas, pedrinhas e variação por laje.
+	for cam in dados["caminho"]:
+		var r: Rect2 = cam
+		var cor_caminho := Color(0.32, 0.27, 0.18) if area != "masmorra" else Color(0.22, 0.20, 0.20)
+		draw_rect(r, cor_caminho)
+		var jx := r.position.x
+		while jx < r.end.x:
+			draw_line(Vector2(jx, r.position.y), Vector2(jx, r.end.y), Color(0, 0, 0, 0.18), 2.0)
+			jx += 46.0
+		draw_line(Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y), Color(0, 0, 0, 0.15), 2.0)
+		for k in 10:
+			var px := r.position.x + _hash01(k, 3, 55) * r.size.x
+			var py := r.position.y + _hash01(k, 9, 57) * r.size.y
+			var tom := Color(0, 0, 0, 0.12) if k % 2 == 0 else Color(1, 1, 1, 0.06)
+			draw_rect(Rect2(px, py, 5, 5), tom)
+
+func _ponto_decor_livre(p: Vector2, dados: Dictionary) -> bool:
+	for cam in dados["caminho"]:
+		if (cam as Rect2).grow(12).has_point(p):
+			return false
+	for ob in dados["obstaculos"]:
+		if (ob as Rect2).grow(12).has_point(p):
+			return false
+	for casa in dados["casas"]:
+		if Rect2(casa, Vector2(120, 90)).grow(12).has_point(p):
+			return false
+	for s in dados["saidas"]:
+		if (s["ret"] as Rect2).grow(20).has_point(p):
+			return false
+	var poco: Vector2 = dados["poco"]
+	if poco.x > 0 and p.distance_to(poco) < 60.0:
+		return false
+	if p.distance_to(pos_jogador) < 60.0:
+		return false
+	return true
+
+func _desenhar_decor(dados: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 101 if area == "vilarejo" else (202 if area == "floresta" else 303)
+	# Moitas de grama (ou mato seco na cripta).
+	for i in 26:
+		var p := Vector2(rng.randf_range(40, 1112), rng.randf_range(100, 620))
+		if not _ponto_decor_livre(p, dados):
+			continue
+		var cor := Color(0.20, 0.38, 0.18) if area != "masmorra" else Color(0.25, 0.22, 0.20)
+		for k in 3:
+			var ox := -6.0 + k * 6.0
+			draw_line(p + Vector2(ox, 0), p + Vector2(ox + 2, -10 - rng.randf_range(0, 5)), cor, 2.0)
+	if area == "vilarejo":
+		# Flores do vale.
+		for i in 14:
+			var p := Vector2(rng.randf_range(40, 1112), rng.randf_range(100, 620))
+			if not _ponto_decor_livre(p, dados):
+				continue
+			var cor_flor: Color = [Color(0.85, 0.5, 0.65), Color(0.95, 0.85, 0.4), Color(0.7, 0.6, 0.9)][i % 3]
+			draw_line(p, p + Vector2(0, 8), Color(0.2, 0.4, 0.18), 2.0)
+			draw_circle(p, 3, cor_flor)
+			draw_circle(p + Vector2(-3, 2), 2, cor_flor)
+			draw_circle(p + Vector2(3, 2), 2, cor_flor)
+	if area == "floresta":
+		# Cogumelos.
+		for i in 8:
+			var p := Vector2(rng.randf_range(40, 1112), rng.randf_range(100, 620))
+			if not _ponto_decor_livre(p, dados):
+				continue
+			PixelArt.desenhar(self, PixelArt.COGUMELO, p - Vector2(16, 16), 4.0)
+		# Tronco caído com anéis.
+		draw_rect(Rect2(170, 588, 130, 18), Color(0.25, 0.18, 0.12))
+		draw_rect(Rect2(170, 588, 130, 5), Color(0.32, 0.24, 0.16))
+		draw_circle(Vector2(300, 597), 8, Color(0.45, 0.35, 0.22))
+		draw_circle(Vector2(300, 597), 4, Color(0.32, 0.24, 0.16))
+	if area == "masmorra":
+		# Ossos e entulho da cripta.
+		for i in 8:
+			var p := Vector2(rng.randf_range(40, 1112), rng.randf_range(100, 620))
+			if not _ponto_decor_livre(p, dados):
+				continue
+			draw_line(p, p + Vector2(10, 3), Color(0.85, 0.83, 0.75), 2.0)
+			draw_line(p + Vector2(2, 5), p + Vector2(12, 8), Color(0.85, 0.83, 0.75), 2.0)
+			draw_circle(p + Vector2(16, 4), 3, Color(0.85, 0.83, 0.75))
+
+func _desenhar_tocha(p: Vector2) -> void:
+	var brilho := 0.5 + 0.2 * sin(tempo * 7.0 + p.x)
+	draw_circle(p, 30, Color(1.0, 0.6, 0.2, 0.10 * brilho))
+	draw_circle(p, 14, Color(1.0, 0.65, 0.25, 0.25 * brilho))
+	PixelArt.desenhar(self, PixelArt.TOCHA, p + Vector2(-16, -44), 4.0)
+
+func _desenhar_nevoa() -> void:
+	# Faixas de névoa deslizando sobre o mapa.
+	for i in 3:
+		var y := 150.0 + 160.0 * i + sin(tempo * 0.3 + float(i) * 2.0) * 8.0
+		var desl := fmod(tempo * (6.0 + float(i) * 3.0), 300.0)
+		draw_rect(Rect2(desl - 150, y, 300, 22), Color(0.7, 0.75, 0.9, 0.03))
+		draw_rect(Rect2(desl + 500, y + 30, 260, 18), Color(0.7, 0.75, 0.9, 0.025))
+	# Poeira dourada (brasas na cripta, pólen na floresta).
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var n := 22 if area != "vilarejo" else 10
+	for i in n:
+		var bx := rng.randf_range(30, 1120)
+		var by := rng.randf_range(90, 630)
+		var px := bx + sin(tempo * 0.5 + float(i) * 1.3) * 14.0
+		var py := fmod(by + tempo * 5.0, 560.0) + 80.0
+		var cor := Color(1.0, 0.85, 0.4, 0.35) if area == "masmorra" else Color(0.8, 0.95, 0.6, 0.30)
+		draw_circle(Vector2(px, py), 1.8, cor)
 
 func _desenhar_arvore(p: Vector2) -> void:
-	draw_rect(Rect2(p.x - 4, p.y, 8, 18), Color(0.25, 0.16, 0.10))
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(p.x, p.y - 46), Vector2(p.x - 26, p.y + 4), Vector2(p.x + 26, p.y + 4)]),
-		Color(0.08, 0.20, 0.10))
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(p.x, p.y - 62), Vector2(p.x - 18, p.y - 22), Vector2(p.x + 18, p.y - 22)]),
-		Color(0.10, 0.26, 0.12))
+	Desenhos.elipse(self, p + Vector2(0, 4), 22, 7, Color(0, 0, 0, 0.3))
+	PixelArt.desenhar(self, PixelArt.PINHEIRO, p + Vector2(-24, -52), 4.0)
 
 func _desenhar_portal(ret: Rect2, texto: String) -> void:
 	var centro := ret.get_center()
@@ -392,89 +511,47 @@ func _desenhar_portal(ret: Rect2, texto: String) -> void:
 	draw_arc(centro, ret.size.y * 0.45, 0, TAU, 24, Color(0.55, 0.85, 0.95, 0.7 * pulso), 3.0)
 	draw_rect(Rect2(ret.position.x - 4, ret.position.y, 8, ret.size.y), Color(0.30, 0.26, 0.20))
 	draw_rect(Rect2(ret.end.x - 4, ret.position.y, 8, ret.size.y), Color(0.30, 0.26, 0.20))
+	# Runas douradas flutuando dentro do portal.
+	for k in 3:
+		var ry := centro.y - 20 + k * 18 + sin(tempo * 2.0 + float(k) * 2.0) * 4.0
+		draw_rect(Rect2(centro.x - 3, ry, 6, 6), Color(0.85, 0.68, 0.32, 0.8))
 	var f := ThemeDB.fallback_font
 	draw_string(f, centro + Vector2(-34, ret.size.y * 0.5 + 16), "►", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.75, 0.9, 1.0))
 
 func _desenhar_npc(p: Vector2) -> void:
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(p.x, p.y - 34), Vector2(p.x - 14, p.y + 12), Vector2(p.x + 14, p.y + 12)]),
-		Color(0.45, 0.38, 0.55))
-	draw_circle(p + Vector2(0, -38), 9, Color(0.85, 0.75, 0.65))
-	draw_circle(p + Vector2(-3, -39), 1.5, Color(0.1, 0.1, 0.1))
-	draw_circle(p + Vector2(3, -39), 1.5, Color(0.1, 0.1, 0.1))
+	Desenhos.elipse(self, p + Vector2(0, 10), 14, 4, Color(0, 0, 0, 0.3))
+	PixelArt.desenhar(self, PixelArt.MIRA_MAPA, p + Vector2(-18, -48), 3.0)
 
 func _desenhar_heroi(p: Vector2) -> void:
 	var bob := sin(tempo * 6.0) * 1.5
-	var c := p + Vector2(0, bob)
-	# Manto.
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(c.x, c.y - 36), Vector2(c.x - 15, c.y + 12), Vector2(c.x + 15, c.y + 12)]),
-		Color(0.16, 0.20, 0.38))
-	# Capuz e rosto.
-	draw_circle(c + Vector2(0, -38), 10, Color(0.13, 0.16, 0.30))
-	draw_circle(c + Vector2(-3.5, -38), 1.8, Color(0.55, 0.85, 0.85))
-	draw_circle(c + Vector2(3.5, -38), 1.8, Color(0.55, 0.85, 0.85))
-	# Espada.
-	draw_line(c + Vector2(12, -18), c + Vector2(24, -34), Color(0.8, 0.85, 0.9), 3.0)
-	# Sombra.
-	_elipse(c + Vector2(0, 14), 14, 4, Color(0, 0, 0, 0.3))
+	Desenhos.elipse(self, p + Vector2(0, 12), 14, 4, Color(0, 0, 0, 0.3))
+	PixelArt.desenhar(self, PixelArt.HEROI_MAPA, p + Vector2(-24, -46 + bob), 3.0)
 
 func _desenhar_inimigo(p: Vector2, tipo: String) -> void:
 	var escala := 1.0
 	if tipo == "chefe":
 		escala = 1.9
-	var cor: Color = (Estado.INIMIGOS[tipo] as Dictionary)["cor"]
-	var bob := sin(tempo * 4.0 + p.x) * 2.0
-	var c := p + Vector2(0, bob)
-	# Marca de perigo.
-	draw_circle(c + Vector2(0, -52 * escala), 4, Color(0.9, 0.25, 0.2, 0.7 + 0.3 * sin(tempo * 5.0)))
+	var mapa: Array = PixelArt.LOBO_MAPA
 	match tipo:
 		"lobo":
-			_elipse(c, 20 * escala, 11 * escala, cor)
-			draw_circle(c + Vector2(16 * escala, -6 * escala), 8 * escala, cor)
-			draw_colored_polygon(PackedVector2Array([
-				c + Vector2(12 * escala, -12 * escala), c + Vector2(16 * escala, -20 * escala),
-				c + Vector2(20 * escala, -11 * escala)]), cor)
-			draw_circle(c + Vector2(18 * escala, -7 * escala), 1.8, Color(0.95, 0.2, 0.15))
-			draw_line(c + Vector2(-18 * escala, 0), c + Vector2(-28 * escala, -8 * escala), cor, 3.0)
+			mapa = PixelArt.LOBO_MAPA
 		"morto":
-			draw_rect(Rect2(c - Vector2(9 * escala, 8 * escala), Vector2(18 * escala, 26 * escala)), cor)
-			draw_circle(c + Vector2(0, -14 * escala), 9 * escala, Color(0.55, 0.68, 0.5))
-			draw_circle(c + Vector2(-3 * escala, -15 * escala), 1.8, Color(0.95, 0.2, 0.15))
-			draw_circle(c + Vector2(3 * escala, -15 * escala), 1.8, Color(0.95, 0.2, 0.15))
-			draw_line(c + Vector2(-9 * escala, 0), c + Vector2(-18 * escala, 6 * escala), cor, 3.0)
-			draw_line(c + Vector2(9 * escala, 0), c + Vector2(18 * escala, 6 * escala), cor, 3.0)
+			mapa = PixelArt.MORTO_MAPA
 		"aranha":
-			draw_circle(c, 13 * escala, cor)
-			for k in 4:
-				var ang := -2.4 + k * 0.5
-				draw_line(c, c + Vector2(cos(ang), sin(ang)) * 24 * escala, cor, 2.0)
-				draw_line(c, c + Vector2(cos(-ang), sin(-ang)) * 24 * escala, cor, 2.0)
-			draw_circle(c + Vector2(-4 * escala, -3 * escala), 2.2, Color(0.95, 0.2, 0.15))
-			draw_circle(c + Vector2(4 * escala, -3 * escala), 2.2, Color(0.95, 0.2, 0.15))
+			mapa = PixelArt.ARANHA_MAPA
 		"cultista":
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(c.x, c.y - 40 * escala), Vector2(c.x - 14 * escala, c.y + 14 * escala),
-				Vector2(c.x + 14 * escala, c.y + 14 * escala)]), cor)
-			draw_circle(c + Vector2(0, -40 * escala), 9 * escala, cor)
-			draw_circle(c + Vector2(-3 * escala, -41 * escala), 1.8, Color(0.7, 0.9, 1.0))
-			draw_circle(c + Vector2(3 * escala, -41 * escala), 1.8, Color(0.7, 0.9, 1.0))
-			draw_circle(c + Vector2(14 * escala, -6 * escala), 3, Color(0.6, 0.9, 1.0, 0.9))
+			mapa = PixelArt.CULTISTA_MAPA
 		"chefe":
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(c.x, c.y - 58 * escala), Vector2(c.x - 24 * escala, c.y + 18 * escala),
-				Vector2(c.x + 24 * escala, c.y + 18 * escala)]), cor)
-			draw_circle(c + Vector2(0, -62 * escala), 14 * escala, Color(0.35, 0.08, 0.10))
-			draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-12 * escala, -68 * escala), c + Vector2(-24 * escala, -88 * escala),
-				c + Vector2(-6 * escala, -72 * escala)]), Color(0.75, 0.65, 0.35))
-			draw_colored_polygon(PackedVector2Array([
-				c + Vector2(12 * escala, -68 * escala), c + Vector2(24 * escala, -88 * escala),
-				c + Vector2(6 * escala, -72 * escala)]), Color(0.75, 0.65, 0.35))
-			draw_circle(c + Vector2(-5 * escala, -63 * escala), 2.5, Color(1.0, 0.5, 0.2))
-			draw_circle(c + Vector2(5 * escala, -63 * escala), 2.5, Color(1.0, 0.5, 0.2))
-			draw_line(c + Vector2(20 * escala, -20 * escala), c + Vector2(34 * escala, -48 * escala), Color(0.8, 0.85, 0.9), 4.0)
-	_elipse(c + Vector2(0, 16 * escala), 16 * escala, 5 * escala, Color(0, 0, 0, 0.3))
+			mapa = PixelArt.CHEFE_MAPA
+	var px := 3.0 * escala
+	var tam := PixelArt.tamanho(mapa)
+	var bob := sin(tempo * 4.0 + p.x) * 2.0
+	var c := p + Vector2(0, bob)
+	# Sombra no chão.
+	Desenhos.elipse(self, c + Vector2(0, 14 * escala), 16 * escala, 5 * escala, Color(0, 0, 0, 0.3))
+	# Marca de perigo acima da cabeça.
+	draw_circle(c + Vector2(0, -tam.y * px - 8 * escala), 4, Color(0.9, 0.25, 0.2, 0.7 + 0.3 * sin(tempo * 5.0)))
+	PixelArt.desenhar(self, mapa, Vector2(c.x - tam.x * px / 2.0, c.y - tam.y * px + 12 * escala), px)
 
 func _desenhar_wisp() -> void:
 	var obj := _objetivo_pos()
@@ -489,6 +566,11 @@ func _desenhar_wisp() -> void:
 	draw_circle(alvo + Vector2(-2, -2), 2, Color(1, 1, 1))
 	# Linha fraca na direção do objetivo.
 	draw_line(alvo, alvo + dir * 26.0, Color(1.0, 0.85, 0.4, 0.35), 2.0)
+	# Rastro de fagulhas entre o herói e a luz-guia.
+	for k in 2:
+		var t := (float(k) + 1.0) / 3.0
+		var tp := pos_jogador.lerp(alvo, t) + Vector2(0, -30 + sin(tempo * 3.0 + float(k)) * 4.0)
+		draw_circle(tp, 3.0 - float(k), Color(1.0, 0.85, 0.4, 0.25))
 
 func _elipse(centro: Vector2, rx: float, ry: float, cor: Color) -> void:
 	var pontos := PackedVector2Array()

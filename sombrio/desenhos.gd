@@ -1,6 +1,7 @@
 class_name Desenhos
 ## Desenho por código do herói e dos inimigos, reutilizável nas cenas.
-## As funções devem ser chamadas de dentro do _draw() do CanvasItem.
+## Agora em pixel art (PixelArt): mapas de pixels, não formas geométricas.
+## `pose`: "normal" | "ataque" | "defesa" | "parry".
 
 static func elipse(c: CanvasItem, centro: Vector2, rx: float, ry: float, cor: Color) -> void:
 	var pontos := PackedVector2Array()
@@ -9,71 +10,57 @@ static func elipse(c: CanvasItem, centro: Vector2, rx: float, ry: float, cor: Co
 		pontos.append(centro + Vector2(cos(a) * rx, sin(a) * ry))
 	c.draw_colored_polygon(pontos, cor)
 
-static func heroi(c: CanvasItem, p: Vector2, esc: float, tempo: float) -> void:
+static func heroi(c: CanvasItem, p: Vector2, esc: float, tempo: float, pose := "normal") -> void:
+	var px := 3.0 * esc
+	var tam := PixelArt.tamanho(PixelArt.HEROI_LUTA)
 	var bob := sin(tempo * 6.0) * 1.5 * esc
-	var q := p + Vector2(0, bob)
-	elipse(c, q + Vector2(0, 26 * esc), 26 * esc, 8 * esc, Color(0, 0, 0, 0.3))
-	c.draw_colored_polygon(PackedVector2Array([
-		Vector2(q.x, q.y - 66 * esc), Vector2(q.x - 28 * esc, q.y + 22 * esc),
-		Vector2(q.x + 28 * esc, q.y + 22 * esc)]), Color(0.16, 0.20, 0.38))
-	c.draw_circle(q + Vector2(0, -70 * esc), 18 * esc, Color(0.13, 0.16, 0.30))
-	c.draw_circle(q + Vector2(-6 * esc, -70 * esc), 3.2, Color(0.55, 0.85, 0.85))
-	c.draw_circle(q + Vector2(6 * esc, -70 * esc), 3.2, Color(0.55, 0.85, 0.85))
-	c.draw_line(q + Vector2(22 * esc, -34 * esc), q + Vector2(44 * esc, -62 * esc),
-		Color(0.8, 0.85, 0.9), 5.0 * esc)
-	c.draw_line(q + Vector2(22 * esc, -34 * esc), q + Vector2(14 * esc, -26 * esc),
-		Color(0.55, 0.42, 0.2), 5.0 * esc)
+	var origem := Vector2(p.x - tam.x * px / 2.0, p.y - tam.y * px / 2.0 + 10.0 * esc + bob)
+	if pose == "ataque":
+		origem += Vector2(8.0 * esc, 0)
+	elipse(c, p + Vector2(0, 32 * esc), 26 * esc, 7 * esc, Color(0, 0, 0, 0.35))
+	PixelArt.desenhar(c, PixelArt.HEROI_LUTA, origem, px)
+	if pose == "ataque":
+		# Arco do golpe da espada, à frente do herói.
+		var centro_arco := origem + Vector2(tam.x * px + 6 * esc, tam.y * px * 0.30)
+		c.draw_arc(centro_arco, 30 * esc, -1.4, 1.1, 14, Color(1, 1, 1, 0.9), 3.5 * esc)
+		c.draw_arc(centro_arco, 20 * esc, -1.2, 0.9, 12, Color(0.75, 0.85, 1.0, 0.7), 2.5 * esc)
+	elif pose == "defesa":
+		# Escudo erguido à frente do herói.
+		var esc_px := 3.0 * esc
+		PixelArt.desenhar(c, PixelArt.ESCUDO, origem + Vector2(tam.x * px * 0.55, tam.y * px * 0.42), esc_px)
+	elif pose == "parry":
+		# Anel dourado do parry perfeito ao redor do herói.
+		var centro := origem + Vector2(tam.x * px / 2.0, tam.y * px / 2.0)
+		c.draw_arc(centro, 58 * esc, 0, TAU, 32, Color(1.0, 0.85, 0.4, 0.9), 4.0 * esc)
+		c.draw_arc(centro, 48 * esc, 0, TAU, 32, Color(1.0, 0.95, 0.6, 0.6), 2.0 * esc)
 
-static func inimigo(c: CanvasItem, p: Vector2, tipo: String, esc: float, tempo: float) -> void:
-	var dados: Dictionary = Estado.INIMIGOS[tipo]
-	var cor: Color = dados["cor"]
-	var bob := sin(tempo * 4.0 + p.x) * 2.0 * esc
-	var q := p + Vector2(0, bob)
-	elipse(c, q + Vector2(0, 26 * esc), 28 * esc, 8 * esc, Color(0, 0, 0, 0.3))
+static func mapa_inimigo(tipo: String) -> Array:
 	match tipo:
 		"lobo":
-			elipse(c, q, 36 * esc, 20 * esc, cor)
-			c.draw_circle(q + Vector2(30 * esc, -10 * esc), 14 * esc, cor)
-			c.draw_colored_polygon(PackedVector2Array([
-				q + Vector2(22 * esc, -20 * esc), q + Vector2(28 * esc, -34 * esc),
-				q + Vector2(36 * esc, -18 * esc)]), cor)
-			c.draw_circle(q + Vector2(33 * esc, -12 * esc), 3.2, Color(0.95, 0.2, 0.15))
-			c.draw_line(q + Vector2(-32 * esc, 0), q + Vector2(-50 * esc, -14 * esc), cor, 5.0 * esc)
+			return PixelArt.LOBO_LUTA
 		"morto":
-			c.draw_rect(Rect2(q - Vector2(16 * esc, 14 * esc), Vector2(32 * esc, 46 * esc)), cor)
-			c.draw_circle(q + Vector2(0, -26 * esc), 16 * esc, Color(0.55, 0.68, 0.5))
-			c.draw_circle(q + Vector2(-6 * esc, -28 * esc), 3.2, Color(0.95, 0.2, 0.15))
-			c.draw_circle(q + Vector2(6 * esc, -28 * esc), 3.2, Color(0.95, 0.2, 0.15))
-			c.draw_line(q + Vector2(-16 * esc, 0), q + Vector2(-32 * esc, 10 * esc), cor, 5.0 * esc)
-			c.draw_line(q + Vector2(16 * esc, 0), q + Vector2(32 * esc, 10 * esc), cor, 5.0 * esc)
+			return PixelArt.MORTO_LUTA
 		"aranha":
-			c.draw_circle(q, 24 * esc, cor)
-			for k in 4:
-				var ang := -2.4 + k * 0.5
-				c.draw_line(q, q + Vector2(cos(ang), sin(ang)) * 44 * esc, cor, 3.5 * esc)
-				c.draw_line(q, q + Vector2(cos(-ang), sin(-ang)) * 44 * esc, cor, 3.5 * esc)
-			c.draw_circle(q + Vector2(-8 * esc, -5 * esc), 4, Color(0.95, 0.2, 0.15))
-			c.draw_circle(q + Vector2(8 * esc, -5 * esc), 4, Color(0.95, 0.2, 0.15))
+			return PixelArt.ARANHA_LUTA
 		"cultista":
-			c.draw_colored_polygon(PackedVector2Array([
-				Vector2(q.x, q.y - 72 * esc), Vector2(q.x - 26 * esc, q.y + 26 * esc),
-				Vector2(q.x + 26 * esc, q.y + 26 * esc)]), cor)
-			c.draw_circle(q + Vector2(0, -72 * esc), 16 * esc, cor)
-			c.draw_circle(q + Vector2(-6 * esc, -74 * esc), 3.2, Color(0.7, 0.9, 1.0))
-			c.draw_circle(q + Vector2(6 * esc, -74 * esc), 3.2, Color(0.7, 0.9, 1.0))
-			c.draw_circle(q + Vector2(26 * esc, -10 * esc), 5, Color(0.6, 0.9, 1.0, 0.9))
+			return PixelArt.CULTISTA_LUTA
 		"chefe":
-			c.draw_colored_polygon(PackedVector2Array([
-				Vector2(q.x, q.y - 96 * esc), Vector2(q.x - 42 * esc, q.y + 30 * esc),
-				Vector2(q.x + 42 * esc, q.y + 30 * esc)]), cor)
-			c.draw_circle(q + Vector2(0, -102 * esc), 24 * esc, Color(0.35, 0.08, 0.10))
-			c.draw_colored_polygon(PackedVector2Array([
-				q + Vector2(-20 * esc, -112 * esc), q + Vector2(-42 * esc, -146 * esc),
-				q + Vector2(-10 * esc, -118 * esc)]), Color(0.75, 0.65, 0.35))
-			c.draw_colored_polygon(PackedVector2Array([
-				q + Vector2(20 * esc, -112 * esc), q + Vector2(42 * esc, -146 * esc),
-				q + Vector2(10 * esc, -118 * esc)]), Color(0.75, 0.65, 0.35))
-			c.draw_circle(q + Vector2(-9 * esc, -104 * esc), 4.5, Color(1.0, 0.5, 0.2))
-			c.draw_circle(q + Vector2(9 * esc, -104 * esc), 4.5, Color(1.0, 0.5, 0.2))
-			c.draw_line(q + Vector2(26 * esc, -24 * esc), q + Vector2(44 * esc, -62 * esc),
-				Color(0.8, 0.85, 0.9), 7.0 * esc)
+			return PixelArt.CHEFE_LUTA
+	return PixelArt.LOBO_LUTA
+
+static func inimigo(c: CanvasItem, p: Vector2, tipo: String, esc: float, tempo: float, pose := "normal") -> void:
+	var mapa := mapa_inimigo(tipo)
+	var px := 3.0 * esc
+	var tam := PixelArt.tamanho(mapa)
+	var bob := sin(tempo * 4.0 + p.x) * 2.0 * esc
+	var origem := Vector2(p.x - tam.x * px / 2.0, p.y - tam.y * px / 2.0 + 10.0 * esc + bob)
+	if pose == "ataque":
+		origem += Vector2(-8.0 * esc, 0)
+	elipse(c, p + Vector2(0, 32 * esc), 30 * esc, 7 * esc, Color(0, 0, 0, 0.35))
+	PixelArt.desenhar(c, mapa, origem, px)
+	if pose == "ataque":
+		# Arco do golpe do inimigo, à frente dele (lado do herói).
+		var centro_arco := origem + Vector2(-6 * esc, tam.y * px * 0.35)
+		var cor_golpe := Color(1.0, 0.45, 0.3, 0.9) if tipo == "chefe" else Color(1, 1, 1, 0.85)
+		c.draw_arc(centro_arco, 30 * esc, PI - 1.2, PI + 1.2, 14, cor_golpe, 3.5 * esc)
+		c.draw_arc(centro_arco, 20 * esc, PI - 1.0, PI + 1.0, 12, Color(1, 1, 1, 0.6), 2.5 * esc)
