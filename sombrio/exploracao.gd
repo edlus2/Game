@@ -34,6 +34,8 @@ func _ready() -> void:
 	if E != null:
 		area = E.area_atual
 		pos_jogador = E.pos_antes_luta
+		if not (area in E.areas_visitadas):
+			E.areas_visitadas.append(area)
 	_definir_areas()
 	_criar_hud()
 	_mostrar_banner()
@@ -141,6 +143,21 @@ func _criar_hud() -> void:
 	h.add_child(b_som)
 	_atualizar_som()
 
+	# Botão MAPA no canto inferior direito (fora da barra do topo, que
+	# já está cheia com HP/MP/nível/moedas/poções/área/som).
+	var b_mapa := Estilo.botao("MAPA", 16)
+	b_mapa.anchor_left = 1.0
+	b_mapa.anchor_right = 1.0
+	b_mapa.anchor_top = 1.0
+	b_mapa.anchor_bottom = 1.0
+	b_mapa.offset_left = -132
+	b_mapa.offset_right = -16
+	b_mapa.offset_top = -122
+	b_mapa.offset_bottom = -78
+	b_mapa.custom_minimum_size = Vector2(116, 44)
+	b_mapa.pressed.connect(_ao_mapa)
+	camada.add_child(b_mapa)
+
 	lab_objetivo = Estilo.rotulo("", 17, Color(0.75, 0.85, 0.75))
 	lab_objetivo.anchor_right = 1.0
 	lab_objetivo.offset_top = 72
@@ -179,6 +196,14 @@ func _ao_som() -> void:
 	if E != null:
 		E.som_ligado = ligado
 	_atualizar_som()
+
+func _ao_mapa() -> void:
+	if E != null:
+		E.area_atual = area
+		E.pos_antes_luta = pos_jogador
+	if S != null:
+		S.tocar("clique")
+	get_tree().change_scene_to_file("res://mapa_mundi.tscn")
 
 func _atualizar_som() -> void:
 	if b_som == null or S == null:

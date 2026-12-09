@@ -39,6 +39,9 @@ func _ready() -> void:
 	var b_como := Estilo.botao("COMO JOGAR", 26)
 	b_como.pressed.connect(_ao_como_jogar)
 	vbox.add_child(b_como)
+	var b_mapa := Estilo.botao("MAPA-MÚNDI", 26)
+	b_mapa.pressed.connect(_ao_mapa_mundi)
+	vbox.add_child(b_mapa)
 	var b_sair := Estilo.botao("SAIR", 26)
 	b_sair.pressed.connect(_ao_sair)
 	vbox.add_child(b_sair)
@@ -49,7 +52,7 @@ func _ready() -> void:
 	vbox.add_child(b_som)
 	_atualizar_som()
 
-	var rodape := Estilo.rotulo("v1.0  •  Godot 4.6  •  arte e som desenhados por código", 15, Estilo.TEXTO_FRACO)
+	var rodape := Estilo.rotulo("v3.0  •  Godot 4.6  •  mapa-múndi: arte pintada + fallback por código", 15, Estilo.TEXTO_FRACO)
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(rodape)
 
@@ -67,6 +70,11 @@ func _ao_como_jogar() -> void:
 	if S != null:
 		S.tocar("clique")
 	get_tree().change_scene_to_file("res://como_jogar.tscn")
+
+func _ao_mapa_mundi() -> void:
+	if S != null:
+		S.tocar("clique")
+	get_tree().change_scene_to_file("res://mapa_mundi.tscn")
 
 func _ao_sair() -> void:
 	if S != null:
