@@ -68,6 +68,39 @@ Floresta do Sussurro e a cripta, e derrote-o.
   → extrair e colocar a pasta `botoes/` em `sombrio/img/botoes/` no repo
   (9 PNGs, veja o README dentro do ZIP).
 
+## v3 — arena do chefe (só visual, sem mudar as regras)
+
+- A luta do CHEFE (Senhor das Brumas, na Cripta) usa como fundo a
+  imagem pintada `img/arena_chefe.jpeg` (2048×1152, LIMPA: sem texto,
+  UI ou personagens — Kael, chefe, HUD, barra de HP, turno, log e
+  botões são todos desenhados pelo código por cima). As lutas comuns
+  continuam com a arena desenhada por código.
+- **Ordem de carga:** o código tenta primeiro `res://img/arena_chefe.jpeg`
+  (é como o arquivo está no repo — o WhatsApp converteu o PNG em JPEG
+  ao enviar), depois `res://img/arena_chefe.png`, e se nenhum existir
+  cai para a arena de cripta desenhada por código (fallback) — o jogo
+  nunca depende só da imagem. Um véu escuro no topo garante o contraste
+  do nome/HP do chefe sobre os raios de luz da imagem.
+- **Arquivo que o Edlu já enviou:** `sombrio/img/arena_chefe.jpeg` no
+  repo (154 KB). A cópia local original em PNG está em
+  `workspace/sombrio-imagens/arena_chefe.png` (2,5 MB).
+
+## v3 — sprite novo do chefe (só visual, sem mudar as regras)
+
+- A luta do CHEFE usa o sprite pintado `img/senhor_das_brumas.png`
+  (1120×2240, PNG com fundo transparente, gerado e recortado): coroa
+  de chifres dourados, olho de brasa, manto de névoa escuro com peito
+  carmesim e garras. Ele aparece grande à direita, sobre a arena
+  pintada, com o círculo de runas sob os pés. O sprite já vem de
+  frente para a esquerda (em direção ao Kael) e avança no ataque.
+- **Ordem de carga:** o código tenta primeiro
+  `res://img/senhor_das_brumas.png`, depois `.jpeg`, e se nenhum
+  existir cai para o sprite em pixel art desenhado por código
+  (fallback) — o jogo nunca depende só do PNG.
+- **Arquivo para o Edlu copiar:** `workspace/sombrio-imagens/chefe.zip`
+  → extrair o PNG e colocar em `sombrio/img/senhor_das_brumas.png`
+  no repo (o ZIP já vem com um README explicando).
+
 ## Rodar
 
 Abra a pasta no Godot 4.6 e aperte Play, ou rode a cena `menu.tscn`.
