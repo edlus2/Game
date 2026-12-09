@@ -45,6 +45,44 @@ var kael_sprite_arquivo := ""
 var kael_tex: TextureRect = null
 var kael_base_pos := Vector2.ZERO
 var efeitos_heroi: Control = null
+var tem_inimigo_sprite := false
+var inimigo_sprite_arquivo := ""
+var inimigo_tex: TextureRect = null
+var inimigo_base_pos := Vector2.ZERO
+
+# Sprites pintados dos 4 inimigos comuns (PNG com fundo transparente,
+# gerados e recortados; sem texto). Ordem por inimigo: tenta .png
+# primeiro (é como o Edlu vai copiar do ZIP), depois .jpeg; sem nenhum,
+# cai para a pixel art do inimigo desenhada por código (fallback) — o
+# jogo nunca depende só do PNG. A luta do chefe não muda (usa o sprite
+# do Senhor das Brumas). Tamanhos de exibição por tipo: os altos
+# (morto, cultista) ficam 200×428 como o Kael; os largos (lobo, aranha)
+# ficam 320 de largura, com os pés alinhados no mesmo chão.
+const INIMIGO_ARQUIVO := {
+	"lobo": "lobo_sombrio", "morto": "morto_vivo",
+	"aranha": "aranha_da_bruma", "cultista": "cultista_cinzento",
+}
+const INIMIGO_TAMANHO := {
+	"lobo": Vector2(320, 160), "morto": Vector2(200, 428),
+	"aranha": Vector2(320, 213), "cultista": Vector2(200, 428),
+}
+const INIMIGO_POS := {
+	"lobo": Vector2(700, 400), "morto": Vector2(760, 140),
+	"aranha": Vector2(700, 350), "cultista": Vector2(760, 140),
+}
+
+func _carregar_inimigo_sprite() -> Texture2D:
+	if not INIMIGO_ARQUIVO.has(tipo):
+		inimigo_sprite_arquivo = ""
+		return null
+	for caminho in ["res://img/%s.png" % INIMIGO_ARQUIVO[tipo], "res://img/%s.jpeg" % INIMIGO_ARQUIVO[tipo]]:
+		if FileAccess.file_exists(caminho):
+			var tex := load(caminho) as Texture2D
+			if tex != null:
+				inimigo_sprite_arquivo = caminho
+				return tex
+	inimigo_sprite_arquivo = ""
+	return null
 
 # Sprite pintado do Kael (PNG com fundo transparente, gerado e
 # recortado; sem texto). Ordem: tenta .png primeiro (é como o Edlu
@@ -320,6 +358,25 @@ func _ready() -> void:
 			add_child(chefe_tex)
 			inimigo_draw.visible = false
 
+	# Sprite pintado do inimigo comum: grande à direita, no mesmo
+	# tamanho do Kael (altos 200×428; largos 320 de largura), sobre a
+	# arena desenhada por código. Sem o arquivo, a pixel art do
+	# inimigo acima continua valendo.
+	if not eh_chefe:
+		var tex_ini := _carregar_inimigo_sprite()
+		tem_inimigo_sprite = tex_ini != null
+		if tem_inimigo_sprite:
+			inimigo_tex = TextureRect.new()
+			inimigo_tex.texture = tex_ini
+			inimigo_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			inimigo_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			inimigo_tex.position = INIMIGO_POS[tipo]
+			inimigo_tex.size = INIMIGO_TAMANHO[tipo]
+			inimigo_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			inimigo_base_pos = inimigo_tex.position
+			add_child(inimigo_tex)
+			inimigo_draw.visible = false
+
 	# Sprite pintado do Kael: grande à esquerda, no mesmo tamanho do
 	# chefe (200×428), sobre a arena (pintada no chefe, desenhada nas
 	# lutas comuns). Sem o arquivo, a pixel art do herói acima
@@ -506,6 +563,14 @@ func _process(delta: float) -> void:
 		if inimigo_draw != null and inimigo_draw.pose == "ataque":
 			alvo += Vector2(-20, 0)
 		chefe_tex.position = alvo + Vector2(0, sin(tempo * 4.0) * 3.0)
+	# O sprite pintado do inimigo comum acompanha a pose: avança no
+	# ataque e flutua levemente, como o do chefe. A pixel art escondida
+	# continua definindo a pose.
+	if inimigo_tex != null and inimigo_tex.visible:
+		var alvo_i := inimigo_base_pos
+		if inimigo_draw != null and inimigo_draw.pose == "ataque":
+			alvo_i += Vector2(-20, 0)
+		inimigo_tex.position = alvo_i + Vector2(0, sin(tempo * 4.0) * 3.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:

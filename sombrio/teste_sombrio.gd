@@ -186,7 +186,12 @@ func _process(delta: float) -> bool:
 					# transparente); sem ele, cai para a pixel art.
 					_check(luta.get("tem_kael_sprite") == true, "Kael usa o sprite pintado novo")
 					_check(str(luta.get("kael_sprite_arquivo")).ends_with(".png"), "sprite do Kael carregado do PNG")
+					# Sprite pintado novo do inimigo comum (PNG com fundo
+					# transparente); sem ele, cai para a pixel art.
+					_check(luta.get("tem_inimigo_sprite") == true, "Lobo Sombrio usa o sprite pintado novo")
+					_check(str(luta.get("inimigo_sprite_arquivo")).ends_with(".png"), "sprite do Lobo carregado do PNG")
 				_foto("kael-novo.png")
+				_foto("inimigo-lobo.png")
 				_foto("luta-lobo.png")
 				_achar_botao(luta, "ATACAR").emit_signal("pressed")
 				etapa = 8
@@ -242,6 +247,9 @@ func _process(delta: float) -> bool:
 				var luta = _cena("Luta")
 				_check(luta != null, "luta contra o morto-vivo comecou")
 				if luta != null:
+					_check(luta.get("tem_inimigo_sprite") == true, "Morto-vivo usa o sprite pintado novo")
+					_check(str(luta.get("inimigo_sprite_arquivo")).ends_with(".png"), "sprite do Morto-vivo carregado do PNG")
+					_foto("inimigo-morto.png")
 					luta._debug_jogador_hp(1)
 					_achar_botao(luta, "ATACAR").emit_signal("pressed")
 				etapa = 11
@@ -267,12 +275,72 @@ func _process(delta: float) -> bool:
 				var E = root.get_node_or_null("Estado")
 				if E != null:
 					_check(E.hp == E.hp_max, "heroi volta com HP cheio")
-				# Caminho do chefe: inicia a luta final direto.
-				E.iniciar_luta("chefe", "chefe", "masmorra", Vector2(576, 420))
+				# Caminho da aranha: inicia a luta direto (floresta).
+				E.iniciar_luta("flor_aranha", "aranha", "floresta", Vector2(900, 420))
 				change_scene_to_file("res://luta.tscn")
 				etapa = 13
 				tempo_etapa = 0.0
 		13:
+			if tempo_etapa >= 1.0:
+				var luta = _cena("Luta")
+				_check(luta != null, "luta contra a aranha comecou")
+				if luta != null:
+					_check(_achar_rotulo(luta, "Aranha da Bruma") != null, "nome da aranha visivel")
+					_check(luta.get("tem_inimigo_sprite") == true, "Aranha da Bruma usa o sprite pintado novo")
+					_check(str(luta.get("inimigo_sprite_arquivo")).ends_with(".png"), "sprite da Aranha carregado do PNG")
+					_check(luta.get("tem_arena") == false, "luta da aranha nao usa a arena do chefe")
+					_foto("inimigo-aranha.png")
+					luta._debug_ini_hp(1)
+					_achar_botao(luta, "ATACAR").emit_signal("pressed")
+				etapa = 14
+				tempo_etapa = 0.0
+		14:
+			var ex14 = _cena("Exploracao")
+			if ex14 != null:
+				_check(true, "apos vencer a aranha, voltou a exploracao")
+				var E14 = root.get_node_or_null("Estado")
+				if E14 != null:
+					_check("flor_aranha" in E14.derrotados, "aranha marcada como derrotada")
+				# Caminho do cultista: inicia a luta direto (masmorra).
+				E14.iniciar_luta("crip_cultista", "cultista", "masmorra", Vector2(640, 220))
+				change_scene_to_file("res://luta.tscn")
+				etapa = 15
+				tempo_etapa = 0.0
+			elif tempo_etapa > 8.0:
+				_check(false, "apos vencer a aranha, voltou a exploracao")
+				etapa = 15
+				tempo_etapa = 0.0
+		15:
+			if tempo_etapa >= 1.0:
+				var luta = _cena("Luta")
+				_check(luta != null, "luta contra o cultista comecou")
+				if luta != null:
+					_check(_achar_rotulo(luta, "Cultista Cinzento") != null, "nome do cultista visivel")
+					_check(luta.get("tem_inimigo_sprite") == true, "Cultista Cinzento usa o sprite pintado novo")
+					_check(str(luta.get("inimigo_sprite_arquivo")).ends_with(".png"), "sprite do Cultista carregado do PNG")
+					_check(luta.get("tem_arena") == false, "luta do cultista nao usa a arena do chefe")
+					_foto("inimigo-cultista.png")
+					luta._debug_ini_hp(1)
+					_achar_botao(luta, "ATACAR").emit_signal("pressed")
+				etapa = 16
+				tempo_etapa = 0.0
+		16:
+			var ex16 = _cena("Exploracao")
+			if ex16 != null:
+				_check(true, "apos vencer o cultista, voltou a exploracao")
+				var E16 = root.get_node_or_null("Estado")
+				if E16 != null:
+					_check("crip_cultista" in E16.derrotados, "cultista marcado como derrotado")
+				# Caminho do chefe: inicia a luta final direto.
+				E16.iniciar_luta("chefe", "chefe", "masmorra", Vector2(576, 420))
+				change_scene_to_file("res://luta.tscn")
+				etapa = 17
+				tempo_etapa = 0.0
+			elif tempo_etapa > 8.0:
+				_check(false, "apos vencer o cultista, voltou a exploracao")
+				etapa = 17
+				tempo_etapa = 0.0
+		17:
 			if tempo_etapa >= 1.0:
 				var luta = _cena("Luta")
 				_check(luta != null, "luta contra o chefe comecou")
@@ -294,9 +362,9 @@ func _process(delta: float) -> bool:
 					_foto("luta-chefe.png")
 					luta._debug_ini_hp(1)
 					_achar_botao(luta, "ATACAR").emit_signal("pressed")
-				etapa = 14
+				etapa = 18
 				tempo_etapa = 0.0
-		14:
+		18:
 			var vit14 = _cena("Vitoria")
 			if vit14 != null:
 				_check(true, "vencer o chefe levou a tela de VITORIA")
@@ -308,24 +376,24 @@ func _process(delta: float) -> bool:
 					_check(E14.chefe_vencido == true, "chefe marcado como vencido")
 					_check(E14.nivel >= 2, "subiu de nivel com o XP acumulado")
 				_achar_botao(vit14, "VOLTAR AO MENU").emit_signal("pressed")
-				etapa = 15
+				etapa = 19
 				tempo_etapa = 0.0
 			elif tempo_etapa > 8.0:
 				_check(false, "vencer o chefe levou a tela de VITORIA")
-				etapa = 15
+				etapa = 19
 				tempo_etapa = 0.0
-		15:
+		19:
 			var menu15 = _cena("Menu")
 			if menu15 != null:
 				_check(true, "VOLTAR AO MENU retornou ao menu inicial")
 				_foto("menu-final.png")
-				etapa = 16
+				etapa = 20
 				tempo_etapa = 0.0
 			elif tempo_etapa > 5.0:
 				_check(false, "VOLTAR AO MENU retornou ao menu inicial")
-				etapa = 16
+				etapa = 20
 				tempo_etapa = 0.0
-		16:
+		20:
 			_resumo()
 			finalizado = true
 			quit()

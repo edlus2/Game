@@ -121,6 +121,24 @@ Floresta do Sussurro e a cripta, e derrote-o.
   → extrair o PNG e colocar em `sombrio/img/kael.png` no repo (o ZIP
   já vem com um README explicando).
 
+## v3 — sprites novos dos 4 inimigos comuns (só visual, sem mudar as regras)
+
+- As LUTAS COMUNS usam os sprites pintados `img/lobo_sombrio.png`,
+  `img/morto_vivo.png`, `img/aranha_da_bruma.png` e
+  `img/cultista_cinzento.png` (PNG com fundo transparente, gerados e
+  recortados, sem texto): Lobo Sombrio cinza de olho vermelho, Morto-vivo
+  de rosto de ossos e manto rasgado, Aranha da Bruma de 8 patas com névoa
+  e Cultista Cinzento de capuz com orbe azul. Cada um aparece grande à
+  direita, no mesmo tamanho do Kael (altos 200×428; largos 320 de
+  largura), sobre a arena desenhada por código. A luta do chefe não muda.
+- **Ordem de carga por inimigo:** o código tenta primeiro
+  `res://img/<nome>.png`, depois `.jpeg`, e se nenhum existir cai para
+  o sprite em pixel art desenhado por código (fallback) — o jogo nunca
+  depende só dos PNGs.
+- **Arquivos para o Edlu copiar:** `workspace/sombrio-imagens/inimigos.zip`
+  → extrair os 4 PNGs e colocar em `sombrio/img/` no repo (o ZIP já vem
+  com um README explicando cada destino).
+
 ## Rodar
 
 Abra a pasta no Godot 4.6 e aperte Play, ou rode a cena `menu.tscn`.
