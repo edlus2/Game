@@ -182,6 +182,11 @@ func _process(delta: float) -> bool:
 					_check(_achar_botao(luta, "POÇÃO (3)") != null, "botao POCAO existe")
 					_check(_achar_rotulo(luta, "Lobo Sombrio") != null, "nome do inimigo visivel")
 					_check(luta.get("tem_arena") == false, "luta comum nao usa a arena pintada do chefe")
+					# Sprite pintado novo do Kael (PNG com fundo
+					# transparente); sem ele, cai para a pixel art.
+					_check(luta.get("tem_kael_sprite") == true, "Kael usa o sprite pintado novo")
+					_check(str(luta.get("kael_sprite_arquivo")).ends_with(".png"), "sprite do Kael carregado do PNG")
+				_foto("kael-novo.png")
 				_foto("luta-lobo.png")
 				_achar_botao(luta, "ATACAR").emit_signal("pressed")
 				etapa = 8
@@ -281,6 +286,9 @@ func _process(delta: float) -> bool:
 					# transparente); sem ele, cai para a pixel art.
 					_check(luta.get("tem_chefe_sprite") == true, "chefe usa o sprite pintado novo")
 					_check(str(luta.get("chefe_sprite_arquivo")).ends_with(".png"), "sprite do chefe carregado do PNG")
+					# Kael pintado lado a lado com o chefe pintado.
+					_check(luta.get("tem_kael_sprite") == true, "Kael pintado tambem na luta do chefe")
+					_foto("kael-chefe.png")
 					_foto("chefe-novo.png")
 					_foto("arena-chefe.png")
 					_foto("luta-chefe.png")

@@ -101,6 +101,26 @@ Floresta do Sussurro e a cripta, e derrote-o.
   → extrair o PNG e colocar em `sombrio/img/senhor_das_brumas.png`
   no repo (o ZIP já vem com um README explicando).
 
+## v3 — sprite novo do Kael (só visual, sem mudar as regras)
+
+- A LUTA usa o sprite pintado `img/kael.png` (1031×2204, PNG com
+  fundo transparente, gerado e recortado): cavaleiro encapuzado,
+  armadura escura com manto azul, espada erguida e escudo, virado
+  para a direita (em direção ao inimigo). Ele aparece grande à
+  esquerda, no mesmo tamanho do chefe (200×428), sobre a arena
+  (pintada no chefe, desenhada nas lutas comuns). Os efeitos de pose
+  continuam pelo código: arco do golpe ao atacar e anel dourado no
+  parry (a defesa não desenha nada extra — o escudo já está visível
+  no próprio sprite). O sprite de exploração no mapa (vista de cima,
+  pequeno) continua em pixel art por código.
+- **Ordem de carga:** o código tenta primeiro
+  `res://img/kael.png`, depois `.jpeg`, e se nenhum existir cai para
+  o sprite em pixel art desenhado por código (fallback) — o jogo
+  nunca depende só do PNG.
+- **Arquivo para o Edlu copiar:** `workspace/sombrio-imagens/kael.zip`
+  → extrair o PNG e colocar em `sombrio/img/kael.png` no repo (o ZIP
+  já vem com um README explicando).
+
 ## Rodar
 
 Abra a pasta no Godot 4.6 e aperte Play, ou rode a cena `menu.tscn`.

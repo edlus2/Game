@@ -40,6 +40,29 @@ var tem_chefe_sprite := false
 var chefe_sprite_arquivo := ""
 var chefe_tex: TextureRect = null
 var chefe_base_pos := Vector2.ZERO
+var tem_kael_sprite := false
+var kael_sprite_arquivo := ""
+var kael_tex: TextureRect = null
+var kael_base_pos := Vector2.ZERO
+var efeitos_heroi: Control = null
+
+# Sprite pintado do Kael (PNG com fundo transparente, gerado e
+# recortado; sem texto). Ordem: tenta .png primeiro (é como o Edlu
+# vai copiar do ZIP), depois .jpeg; sem nenhum, cai para a pixel art
+# do Kael desenhada por código (fallback) — o jogo nunca depende só
+# do PNG. O sprite de exploração no mapa continua em pixel art.
+const KAEL_PNG := "res://img/kael.png"
+const KAEL_JPEG := "res://img/kael.jpeg"
+
+func _carregar_kael_sprite() -> Texture2D:
+	for caminho in [KAEL_PNG, KAEL_JPEG]:
+		if FileAccess.file_exists(caminho):
+			var tex := load(caminho) as Texture2D
+			if tex != null:
+				kael_sprite_arquivo = caminho
+				return tex
+	kael_sprite_arquivo = ""
+	return null
 
 # Sprite pintado do Senhor das Brumas (PNG com fundo transparente,
 # gerado e recortado; sem texto). Ordem: tenta .png primeiro (é como
@@ -104,6 +127,35 @@ class LutadorDraw extends Control:
 			Desenhos.heroi(self, centro, escala, tempo_anim, pose)
 		else:
 			Desenhos.inimigo(self, centro, tipo_inimigo, escala, tempo_anim, pose)
+
+## Só os efeitos de pose do herói (arco do golpe, anel do parry),
+## sem o sprite em pixel art: quando o Kael pintado está em cena, a
+## pixel art some mas o feedback visual do ataque e do parry continua.
+## (A pose de defesa não desenha nada aqui — o escudo já está visível
+## no próprio sprite pintado.)
+class EfeitosHeroi extends Control:
+	var pose := "normal"
+	var escala := 1.5
+	var tempo_anim := 0.0
+	func _process(delta: float) -> void:
+		tempo_anim += delta
+		queue_redraw()
+	func _draw() -> void:
+		var centro := size * 0.5 + Vector2(0, 20)
+		var px := 3.0 * escala
+		var tam := PixelArt.tamanho(PixelArt.HEROI_LUTA)
+		var origem := Vector2(centro.x - tam.x * px / 2.0, centro.y - tam.y * px / 2.0 + 10.0 * escala)
+		if pose == "ataque":
+			origem += Vector2(8.0 * escala, 0)
+		Desenhos.elipse(self, centro + Vector2(0, 32 * escala), 26 * escala, 7 * escala, Color(0, 0, 0, 0.35))
+		if pose == "ataque":
+			var centro_arco := origem + Vector2(tam.x * px + 6 * escala, tam.y * px * 0.30)
+			draw_arc(centro_arco, 30 * escala, -1.4, 1.1, 14, Color(1, 1, 1, 0.9), 3.5 * escala)
+			draw_arc(centro_arco, 20 * escala, -1.2, 0.9, 12, Color(0.75, 0.85, 1.0, 0.7), 2.5 * escala)
+		elif pose == "parry":
+			var centro_anel := origem + Vector2(tam.x * px / 2.0, tam.y * px / 2.0)
+			draw_arc(centro_anel, 58 * escala, 0, TAU, 32, Color(1.0, 0.85, 0.4, 0.9), 4.0 * escala)
+			draw_arc(centro_anel, 48 * escala, 0, TAU, 32, Color(1.0, 0.95, 0.6, 0.6), 2.0 * escala)
 
 ## Chão da arena desenhado por código: tema de floresta ou de cripta
 ## conforme a área, com adereços, runas e tochas.
@@ -268,6 +320,32 @@ func _ready() -> void:
 			add_child(chefe_tex)
 			inimigo_draw.visible = false
 
+	# Sprite pintado do Kael: grande à esquerda, no mesmo tamanho do
+	# chefe (200×428), sobre a arena (pintada no chefe, desenhada nas
+	# lutas comuns). Sem o arquivo, a pixel art do herói acima
+	# continua valendo; o sprite de exploração no mapa não muda.
+	var tex_kael := _carregar_kael_sprite()
+	tem_kael_sprite = tex_kael != null
+	if tem_kael_sprite:
+		kael_tex = TextureRect.new()
+		kael_tex.texture = tex_kael
+		kael_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		kael_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		kael_tex.position = Vector2(190, 142)
+		kael_tex.size = Vector2(200, 428)
+		kael_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		kael_base_pos = kael_tex.position
+		add_child(kael_tex)
+		heroi_draw.visible = false
+		# Efeitos de pose (arco do golpe, anel do parry) por cima do
+		# sprite pintado, para o feedback da luta não se perder.
+		efeitos_heroi = EfeitosHeroi.new()
+		efeitos_heroi.position = heroi_draw.position
+		efeitos_heroi.size = heroi_draw.size
+		efeitos_heroi.escala = 1.5
+		efeitos_heroi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(efeitos_heroi)
+
 	# HUD do inimigo (topo).
 	lab_ini = Estilo.rotulo(ini_nome, 26, Color(0.95, 0.6, 0.5))
 	lab_ini.anchor_left = 0.5
@@ -405,6 +483,16 @@ func _process(delta: float) -> void:
 			heroi_draw.pose = "ataque"
 		else:
 			heroi_draw.pose = "normal"
+	# O sprite pintado do Kael acompanha a pose: avança no ataque e
+	# flutua levemente. A pixel art escondida continua definindo a
+	# pose, e os efeitos (arco do golpe, anel do parry) seguem por cima.
+	if efeitos_heroi != null:
+		efeitos_heroi.pose = heroi_draw.pose if heroi_draw != null else "normal"
+	if kael_tex != null and kael_tex.visible:
+		var alvo_k := kael_base_pos
+		if heroi_draw != null and heroi_draw.pose == "ataque":
+			alvo_k += Vector2(24, 0)
+		kael_tex.position = alvo_k + Vector2(0, sin(tempo * 4.0) * 2.0)
 	if inimigo_draw != null:
 		if estado_turno == "aviso" or (estado_turno == "anim" and ultimo_ator == "inimigo"):
 			inimigo_draw.pose = "ataque"
