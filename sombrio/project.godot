@@ -1,0 +1,29 @@
+; Engine configuration file.
+; SOMBRIO — RPG de fantasia sombria em pixel art desenhado por código, Godot 4.6.
+; Jogo ORIGINAL inspirado no estilo do NOSTRA (sem copiar nomes, textos ou assets).
+
+config_version=5
+
+[application]
+
+config/name="SOMBRIO"
+run/main_scene="res://menu.tscn"
+config/features=PackedStringArray("4.6", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[autoload]
+
+Estado="*res://estado.gd"
+Sons="*res://sons.gd"
+
+[display]
+
+window/size/viewport_width=1152
+window/size/viewport_height=648
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
