@@ -40,6 +40,7 @@ var moedas := 0
 var pocoes := 3
 var ataque := 10
 var area_atual := "vilarejo"
+var areas_visitadas: Array = ["vilarejo"]
 var pos_antes_luta := Vector2(576, 420)
 var inimigo_atual := {}
 var derrotados: Array = []
@@ -64,6 +65,7 @@ func novo_jogo() -> void:
 	pocoes = 3
 	ataque = 10
 	area_atual = "vilarejo"
+	areas_visitadas = ["vilarejo"]
 	pos_antes_luta = Vector2(576, 420)
 	inimigo_atual = {}
 	derrotados = []

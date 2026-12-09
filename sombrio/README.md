@@ -43,6 +43,31 @@ Floresta do Sussurro e a cripta, e derrote-o.
   lápides, velas e círculo de runas do chefe; poses de ataque, defesa
   (escudo) e parry (anel dourado) com arco do golpe visível.
 
+## v3 — mapa-múndi (só navegação nova, sem mudar as regras)
+
+- `mapa_mundi.gd/.tscn`: tela Mapa-Múndi com a imagem pintada
+  `img/mapa_mundi.png` (1920×1280, LIMPA: sem texto, rótulo, título ou
+  UI embutidos — título, missão, nomes dos lugares e marcadores são
+  todos desenhados pelo código por cima). Sem o PNG, o jogo mostra um mapa
+  desenhado por código (fallback) — o jogo nunca depende só do PNG.
+- O mapa-múndi é só o mapa geral: cada ponto é uma cidade/vilarejo com
+  MAPA SEPARADO. Clicar num ponto entra naquela área (exploração que já
+  existia). A Cripta só abre depois de visitar a Floresta.
+- Acesso: botão MAPA-MÚNDI no menu e botão MAPA no HUD da exploração;
+  dentro de cada área dá para voltar ao mapa-múndi. Marcadores "VOCÊ
+  ESTÁ AQUI" e "★ MISSÃO" no mapa, com missão e nível de ameaça no topo.
+- **Arquivo para o Edlu copiar:** `workspace/sombrio-imagens/mapa_mundi.png`
+  → destino no repo: `sombrio/img/mapa_mundi.png` (veja o README dessa
+  pasta). Sem ele, o mapa aparece desenhado por código.
+- **Botões no estilo do mapa:** placas de pergaminho com borda dourada,
+  pinos/medalhas dourados e botões largos de pergaminho, com estados
+  separados em PNG (normal, hover com brilho/borda mais forte,
+  pressionado e bloqueado em pedra escura). O código troca a imagem
+  conforme o estado e cai para o estilo por código se os PNGs faltarem.
+  **Arquivos para o Edlu copiar:** `workspace/sombrio-imagens/botoes-mapa.zip`
+  → extrair e colocar a pasta `botoes/` em `sombrio/img/botoes/` no repo
+  (9 PNGs, veja o README dentro do ZIP).
+
 ## Rodar
 
 Abra a pasta no Godot 4.6 e aperte Play, ou rode a cena `menu.tscn`.
