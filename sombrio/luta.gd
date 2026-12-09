@@ -34,6 +34,60 @@ var b_runico: Button
 var b_defender: Button
 var b_pocao: Button
 var b_parry: Button
+var tem_arena := false
+var arena_arquivo := ""
+var tem_chefe_sprite := false
+var chefe_sprite_arquivo := ""
+var chefe_tex: TextureRect = null
+var chefe_base_pos := Vector2.ZERO
+
+# Sprite pintado do Senhor das Brumas (PNG com fundo transparente,
+# gerado e recortado; sem texto). Ordem: tenta .png primeiro (é como
+# o Edlu vai copiar do ZIP), depois .jpeg; sem nenhum, cai para a
+# pixel art do chefe desenhada por código (fallback) — o jogo nunca
+# depende só do PNG.
+const CHEFE_PNG := "res://img/senhor_das_brumas.png"
+const CHEFE_JPEG := "res://img/senhor_das_brumas.jpeg"
+
+func _carregar_chefe_sprite() -> Texture2D:
+	for caminho in [CHEFE_PNG, CHEFE_JPEG]:
+		if FileAccess.file_exists(caminho):
+			var tex := load(caminho) as Texture2D
+			if tex != null:
+				chefe_sprite_arquivo = caminho
+				return tex
+	chefe_sprite_arquivo = ""
+	return null
+
+# Arena pintada da luta do CHEFE (imagem LIMPA: sem texto, UI ou
+# personagens — tudo vem do código por cima). No repo o arquivo está
+# como .jpeg (o WhatsApp converteu o PNG ao enviar); localmente há
+# também o .png original. Ordem: tenta .jpeg primeiro (repo), depois
+# .png, e se nenhum existir cai para a arena desenhada por código.
+const ARENA_JPEG := "res://img/arena_chefe.jpeg"
+const ARENA_PNG := "res://img/arena_chefe.png"
+
+func _carregar_arena_chefe() -> Texture2D:
+	for caminho in [ARENA_JPEG, ARENA_PNG]:
+		if FileAccess.file_exists(caminho):
+			var tex := load(caminho) as Texture2D
+			if tex != null:
+				arena_arquivo = caminho
+				return tex
+	arena_arquivo = ""
+	return null
+
+## Só o círculo de runas sob o chefe, desenhado por cima da imagem da
+## arena (o resto da arena pintada já vem na imagem; sem ela, a
+## ArenaDraw completa desenha a cripta por código, como antes).
+class CirculoRunas extends Control:
+	func _draw() -> void:
+		var centro_runa := Vector2(size.x * 0.78, size.y - 120)
+		draw_arc(centro_runa, 76, 0, TAU, 48, Color(1.0, 0.55, 0.2, 0.55), 3.0)
+		draw_arc(centro_runa, 56, 0, TAU, 48, Color(0.85, 0.68, 0.32, 0.5), 2.0)
+		for k in 8:
+			var ang := TAU * float(k) / 8.0
+			draw_circle(centro_runa + Vector2(cos(ang), sin(ang)) * 76, 4, Color(1.0, 0.55, 0.2, 0.8))
 
 class LutadorDraw extends Control:
 	var papel := "heroi"
@@ -139,18 +193,47 @@ func _ready() -> void:
 	ini_hp = ini_hp_max
 	ini_ataque = dados["ataque"]
 
-	var fundo := FundoSombrio.new()
-	fundo.tema = "masmorra" if (E != null and E.area_atual == "masmorra") else "menu"
-	fundo.semente = 47
-	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(fundo)
+	# Fundo da luta: SÓ na luta do CHEFE a arena pintada entra como
+	# fundo (cripta em ruínas, cristais, luz de cima). Lutas comuns
+	# continuam com fundo + arena desenhados por código. Sem a imagem,
+	# o chefe também cai para o fundo/arena por código (fallback).
+	var tex_arena: Texture2D = null
+	if eh_chefe:
+		tex_arena = _carregar_arena_chefe()
+	tem_arena = tex_arena != null
+	if tem_arena:
+		var img := TextureRect.new()
+		img.texture = tex_arena
+		img.set_anchors_preset(Control.PRESET_FULL_RECT)
+		img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		img.stretch_mode = TextureRect.STRETCH_SCALE
+		add_child(img)
+		# Véu escuro no topo: o centro da imagem é claro (raios de luz)
+		# e o nome/HP do chefe precisam de contraste.
+		var veu := ColorRect.new()
+		veu.color = Color(0, 0, 0, 0.45)
+		veu.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		veu.offset_bottom = 84
+		veu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(veu)
+		# Círculo de runas sob o chefe, por cima da imagem.
+		var runas := CirculoRunas.new()
+		runas.set_anchors_preset(Control.PRESET_FULL_RECT)
+		runas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(runas)
+	else:
+		var fundo := FundoSombrio.new()
+		fundo.tema = "masmorra" if (E != null and E.area_atual == "masmorra") else "menu"
+		fundo.semente = 47
+		fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(fundo)
 
-	# Chão da arena (temático: floresta ou cripta).
-	var arena := ArenaDraw.new()
-	arena.tema = "masmorra" if (E != null and E.area_atual == "masmorra") else "floresta"
-	arena.tipo_inimigo = tipo
-	arena.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(arena)
+		# Chão da arena (temático: floresta ou cripta).
+		var arena := ArenaDraw.new()
+		arena.tema = "masmorra" if (E != null and E.area_atual == "masmorra") else "floresta"
+		arena.tipo_inimigo = tipo
+		arena.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(arena)
 
 	# Lutadores (maiores que na v1, para a pixel art aparecer).
 	heroi_draw = LutadorDraw.new()
@@ -167,6 +250,24 @@ func _ready() -> void:
 	inimigo_draw.size = Vector2(220, 240)
 	add_child(inimigo_draw)
 
+	# Sprite pintado do chefe: grande à direita, sobre a arena pintada
+	# (o PNG já vem de frente para a esquerda, em direção ao Kael).
+	# Sem o arquivo, o desenho em pixel art acima continua valendo.
+	if eh_chefe:
+		var tex_chefe := _carregar_chefe_sprite()
+		tem_chefe_sprite = tex_chefe != null
+		if tem_chefe_sprite:
+			chefe_tex = TextureRect.new()
+			chefe_tex.texture = tex_chefe
+			chefe_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			chefe_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			chefe_tex.position = Vector2(760, 140)
+			chefe_tex.size = Vector2(230, 430)
+			chefe_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			chefe_base_pos = chefe_tex.position
+			add_child(chefe_tex)
+			inimigo_draw.visible = false
+
 	# HUD do inimigo (topo).
 	lab_ini = Estilo.rotulo(ini_nome, 26, Color(0.95, 0.6, 0.5))
 	lab_ini.anchor_left = 0.5
@@ -176,6 +277,11 @@ func _ready() -> void:
 	lab_ini.offset_top = 16
 	lab_ini.offset_bottom = 48
 	lab_ini.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Sombra no texto: sobre a arena pintada (clara no centro) o nome
+	# do chefe precisa de contraste; nas lutas comuns não muda nada.
+	lab_ini.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	lab_ini.add_theme_constant_override("shadow_offset_x", 2)
+	lab_ini.add_theme_constant_override("shadow_offset_y", 2)
 	add_child(lab_ini)
 	hud_ini_hp = Estilo.barra(Color(0.75, 0.25, 0.22))
 	hud_ini_hp.anchor_left = 0.5
@@ -222,6 +328,9 @@ func _ready() -> void:
 	lab_log.offset_bottom = -100
 	lab_log.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lab_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lab_log.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	lab_log.add_theme_constant_override("shadow_offset_x", 2)
+	lab_log.add_theme_constant_override("shadow_offset_y", 2)
 	add_child(lab_log)
 
 	# Aviso de parry.
@@ -233,6 +342,9 @@ func _ready() -> void:
 	lab_aviso.offset_top = 84
 	lab_aviso.offset_bottom = 124
 	lab_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab_aviso.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	lab_aviso.add_theme_constant_override("shadow_offset_x", 2)
+	lab_aviso.add_theme_constant_override("shadow_offset_y", 2)
 	add_child(lab_aviso)
 
 	# Botões de ação.
@@ -298,6 +410,14 @@ func _process(delta: float) -> void:
 			inimigo_draw.pose = "ataque"
 		else:
 			inimigo_draw.pose = "normal"
+	# O sprite pintado do chefe acompanha a pose: avança no ataque e
+	# flutua levemente (a névoa). A pixel art escondida continua
+	# definindo a pose, para o arco do golpe não se perder.
+	if chefe_tex != null and chefe_tex.visible:
+		var alvo := chefe_base_pos
+		if inimigo_draw != null and inimigo_draw.pose == "ataque":
+			alvo += Vector2(-20, 0)
+		chefe_tex.position = alvo + Vector2(0, sin(tempo * 4.0) * 3.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:

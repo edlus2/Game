@@ -181,6 +181,7 @@ func _process(delta: float) -> bool:
 					_check(_achar_botao(luta, "DEFENDER") != null, "botao DEFENDER existe")
 					_check(_achar_botao(luta, "POÇÃO (3)") != null, "botao POCAO existe")
 					_check(_achar_rotulo(luta, "Lobo Sombrio") != null, "nome do inimigo visivel")
+					_check(luta.get("tem_arena") == false, "luta comum nao usa a arena pintada do chefe")
 				_foto("luta-lobo.png")
 				_achar_botao(luta, "ATACAR").emit_signal("pressed")
 				etapa = 8
@@ -272,6 +273,16 @@ func _process(delta: float) -> bool:
 				_check(luta != null, "luta contra o chefe comecou")
 				if luta != null:
 					_check(_achar_rotulo(luta, "Senhor das Brumas") != null, "nome do chefe visivel")
+					# Arena pintada só na luta do chefe: carrega primeiro
+					# o .jpeg do repo, depois o .png; sem nenhum, fallback.
+					_check(luta.get("tem_arena") == true, "luta do chefe usa a arena pintada")
+					_check(str(luta.get("arena_arquivo")).ends_with(".jpeg"), "arena carregada do .jpeg do repo (antes do .png)")
+					# Sprite pintado novo do chefe (PNG com fundo
+					# transparente); sem ele, cai para a pixel art.
+					_check(luta.get("tem_chefe_sprite") == true, "chefe usa o sprite pintado novo")
+					_check(str(luta.get("chefe_sprite_arquivo")).ends_with(".png"), "sprite do chefe carregado do PNG")
+					_foto("chefe-novo.png")
+					_foto("arena-chefe.png")
 					_foto("luta-chefe.png")
 					luta._debug_ini_hp(1)
 					_achar_botao(luta, "ATACAR").emit_signal("pressed")
