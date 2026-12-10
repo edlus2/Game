@@ -116,3 +116,67 @@ static func explosao(pai: Node, pos: Vector3, cor: Color) -> void:
 	p.emitting = true
 	var t := pai.get_tree().create_timer(1.2)
 	t.timeout.connect(p.queue_free)
+
+## Número de dano flutuante (v5): Label3D billboard que sobe ~1,5 m
+## e some em ~0,8 s. Chamado a cada acerto real em sofrer_dano().
+static func numero_dano(pai: Node, pos: Vector3, qtd: float, cor: Color) -> void:
+	if pai == null or not pai.is_inside_tree():
+		return
+	if qtd <= 0.0:
+		return
+	var l := Label3D.new()
+	l.text = str(int(round(qtd)))
+	l.font_size = 96
+	l.pixel_size = 0.02
+	l.modulate = cor
+	l.outline_size = 12
+	l.outline_modulate = Color(0, 0, 0, 0.9)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.shaded = false
+	l.no_depth_test = true
+	l.render_priority = 10
+	pai.add_child(l)
+	# Pequeno deslocamento aleatório: vários acertos no mesmo frame
+	# (ex.: tiro em área) não empilham os números no mesmo lugar.
+	pos += Vector3(randf_range(-1.3, 1.3), randf_range(0.0, 0.8), 0)
+	l.global_position = pos
+	var tw := pai.get_tree().create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(l, "global_position:y", pos.y + 1.5, 0.8)
+	tw.tween_property(l, "modulate:a", 0.0, 0.8).from(cor.a)
+	tw.chain().tween_callback(l.queue_free)
+
+## Impacto leve (v5): faísca curta a cada acerto — versão menor da
+## explosao() (6 partículas, vida 0,3 s).
+static func impacto(pai: Node, pos: Vector3, cor: Color) -> void:
+	if pai == null or not pai.is_inside_tree():
+		return
+	var p := GPUParticles3D.new()
+	p.amount = 6
+	p.lifetime = 0.3
+	p.one_shot = true
+	p.explosiveness = 0.9
+	var mat := ParticleProcessMaterial.new()
+	mat.direction = Vector3(0, 1, 0)
+	mat.spread = 70.0
+	mat.initial_velocity_min = 2.0
+	mat.initial_velocity_max = 5.0
+	mat.gravity = Vector3(0, -6, 0)
+	mat.scale_min = 0.08
+	mat.scale_max = 0.2
+	mat.color = cor
+	p.process_material = mat
+	var malha := SphereMesh.new()
+	malha.radius = 0.18
+	malha.height = 0.36
+	var m := StandardMaterial3D.new()
+	m.albedo_color = cor
+	m.emission_enabled = true
+	m.emission = cor
+	malha.material = m
+	p.draw_pass_1 = malha
+	pai.add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	var t := pai.get_tree().create_timer(0.6)
+	t.timeout.connect(p.queue_free)

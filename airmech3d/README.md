@@ -1,9 +1,20 @@
-# AirMech 3D — v4 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v5 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
+
+## Novidades da v5 (1º corte, local — ainda não enviado)
+
+- **Feedback de acerto**: a cada dano real, um número flutuante sobe
+  sobre a unidade atingida e some em ~0,8 s, junto de uma faísca de
+  impacto. Cor do número: amarelo em unidades inimigas, vermelho nas
+  do jogador, branco nas neutras. Sem mudança em dano/HP/morte.
+- **Zoom do mech suavizado**: de ~25% (0,75) para ~13% (0,87), para o
+  centro das duas bases ficar na tela em 1152x648 mesmo com o mech
+  no meio do mapa (medido: com 0,85 o centro inimigo ficava ~8 px
+  fora; 0,87 é o menor valor que mantém os dois centros dentro).
 
 ## Novidades da v4
 
@@ -76,10 +87,15 @@ completo sem copiar nada.
 | `teste_airmech3d_v2.gd` | teste automatizado v2 (loja, mapas, desbloqueio) |
 | `teste_airmech3d_v3.gd` | teste automatizado v3 (lado, mech, sobrevivência, loja, dificuldade) |
 | `teste_airmech3d_v4.gd` | teste automatizado v4 (zoom do mech, sons, missões, Vulcão, Fênix) |
+| `teste_airmech3d_v5.gd` | teste automatizado v5 (números de dano, impacto, zoom 0,87) |
 
 ## Teste
 
 ```sh
+xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
+  --script res://teste_airmech3d_v5.gd -- --res=1152x648
+xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
+  --script res://teste_airmech3d_v5.gd -- --res=1600x900
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
   --script res://teste_airmech3d_v4.gd -- --res=1152x648
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
@@ -90,7 +106,10 @@ xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
   --script res://teste_airmech3d_v2.gd -- --res=1152x648
 ```
 
-Prints em `~/workspace/airmech3d-prints/` (os da v4 têm sufixo `-v4`).
+Prints em `~/workspace/airmech3d-prints/` (os da v4 têm sufixo `-v4`,
+os da v5 sufixo `-v5`). Nota: neste ambiente headless as duas
+resoluções renderizam no viewport do projeto (1152x648) — mesmo
+comportamento dos testes v2–v4.
 
 ## Ideias para a v5
 

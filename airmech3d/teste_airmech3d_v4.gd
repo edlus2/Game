@@ -271,7 +271,10 @@ func _process(delta: float) -> bool:
 				_check(nave.modo == "mech", "ESPAÇO transformou em MECH")
 				var dist_mech: float = batalha.distancia_camera()
 				var razao: float = dist_mech / _dist_nave
-				_check(razao > 0.65 and razao < 0.88, "câmera mais perto no mech (razão %.2f, esperado ~0,75)" % razao)
+				# v5: o zoom do mech foi suavizado de 0,75 para 0,87
+				# (centros das bases na tela em 1152x648), então a razão
+				# esperada subiu de ~0,75 para ~0,89-0,91.
+				_check(razao > 0.65 and razao < 0.95, "câmera mais perto no mech (razão %.2f, esperado ~0,89)" % razao)
 				var cam: Camera3D = batalha.camera
 				var b_j = batalha.base_principal(0)
 				var b_i = batalha.base_principal(1)

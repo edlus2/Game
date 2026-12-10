@@ -32,10 +32,13 @@ var tempo_preparo := 0.0
 var _fila_onda: Array[String] = []
 var _tempo_spawn_onda := 0.0
 var _intervalo_spawn_onda := 0.4
-# Zoom da câmera no modo mech (v4): 1.0 na nave, 0.75 no mech
-# (~25% mais perto, transição de ~0,4 s).
+# Zoom da câmera no modo mech (v4: ~25% mais perto; v5: suavizado
+# para ~13%): 1.0 na nave, 0.87 no mech (transição de ~0,4 s). Com
+# 0,87 o centro e as bordas internas das duas bases ficam na tela
+# mesmo com o mech no meio do mapa em 1152x648 (medido: com 0,85 o
+# centro da base inimiga ficava ~8 px fora da borda).
 var _zoom_atual := 1.0
-const ZOOM_MECH := 0.75
+const ZOOM_MECH := 0.87
 const TEMPO_ZOOM := 0.4
 
 func _ready() -> void:
@@ -187,8 +190,8 @@ func _process(delta: float) -> void:
 ## Câmera de lado (v3): olha do sul (+Z) para o norte, com a base do
 ## jogador à ESQUERDA e a inimiga à DIREITA. Segue a nave do jogador
 ## (X travado nos limites) e mostra as duas bases quando ele está
-## perto do meio do mapa. No modo mech (v4) a câmera aproxima ~25%
-## (zoom 0.75, transição de ~0,4 s) e afasta ao voltar para nave —
+## perto do meio do mapa. No modo mech a câmera aproxima ~13%
+## (zoom 0.87 na v5, transição de ~0,4 s) e afasta ao voltar para nave —
 ## sem perder as bases de vista nem travar o movimento.
 func _atualizar_camera(delta: float) -> void:
 	if nave_jogador == null or not is_instance_valid(nave_jogador) or camera == null:
@@ -202,7 +205,7 @@ func _atualizar_camera(delta: float) -> void:
 	camera.look_at(Vector3(cam_x, 3.0, 0), Vector3.UP)
 
 ## Distância atual da câmera até a unidade do jogador (o teste mede
-## o zoom por aqui: no mech fica ~25% mais perto que na nave).
+## o zoom por aqui: no mech fica ~13% mais perto que na nave).
 func distancia_camera() -> float:
 	if camera == null or nave_jogador == null or not is_instance_valid(nave_jogador):
 		return -1.0

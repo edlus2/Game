@@ -167,6 +167,12 @@ func sofrer_dano(qtd: float) -> void:
 		return # Base neutra é invulnerável: só muda por captura.
 	hp -= qtd
 	_atualizar_barra()
+	# Feedback de acerto (v5): número de dano + faísca no núcleo.
+	var pai := get_parent()
+	if pai != null and is_instance_valid(pai):
+		var cor_num := Color(1.0, 0.85, 0.3) if dono == 1 else (Color(1.0, 0.45, 0.35) if dono == 0 else Color.WHITE)
+		Efeitos.numero_dano(pai, global_position + Vector3(0, 4, 0), qtd, cor_num)
+		Efeitos.impacto(pai, global_position + Vector3(0, 2.6, 0), Dados.CORES_DONO[dono])
 	if hp <= 0.0:
 		hp = 0.0
 		_morta = true
