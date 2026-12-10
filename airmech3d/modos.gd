@@ -13,13 +13,13 @@ func _ready() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(centro)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 4)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
 	var titulo := Label.new()
 	titulo.text = "ESCOLHER MODO"
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 32)
+	titulo.add_theme_font_size_override("font_size", 30)
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(titulo)
 	# Seletor de dificuldade da IA.
@@ -40,8 +40,8 @@ func _ready() -> void:
 		b.toggle_mode = true
 		b.button_group = grupo
 		b.button_pressed = Jogo.dificuldade == id
-		b.custom_minimum_size = Vector2(150, 40)
-		b.add_theme_font_size_override("font_size", 17)
+		b.custom_minimum_size = Vector2(150, 36)
+		b.add_theme_font_size_override("font_size", 16)
 		var did: String = id
 		b.pressed.connect(func() -> void: _ao_dificuldade(did))
 		linha_dif.add_child(b)
@@ -67,8 +67,8 @@ func _ready() -> void:
 func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
 	var b := Button.new()
 	b.text = texto
-	b.custom_minimum_size = Vector2(520, 42)
-	b.add_theme_font_size_override("font_size", 17)
+	b.custom_minimum_size = Vector2(520, 38)
+	b.add_theme_font_size_override("font_size", 16)
 	b.disabled = not habilitado
 	if habilitado and acao.is_valid():
 		b.pressed.connect(acao)

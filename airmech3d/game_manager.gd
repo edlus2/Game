@@ -66,6 +66,10 @@ var missoes_resgatadas: Array[String] = []
 var missoes_cumpridas_partida: Array[String] = []
 # Teste: força a data de hoje ("" = data real do sistema).
 var data_forcada: String = ""
+# Estatísticas locais (v5): persistidas, nunca zeradas pela atualização.
+# partidas, vitorias, derrotas, melhor_onda, moedas_totais,
+# bases_capturadas, melhor_sequencia (vitórias seguidas), sequencia_atual.
+var estatisticas: Dictionary = {"partidas": 0, "vitorias": 0, "derrotas": 0, "melhor_onda": 0, "moedas_totais": 0, "bases_capturadas": 0, "melhor_sequencia": 0, "sequencia_atual": 0}
 
 func _ready() -> void:
 	_definir_acoes()
@@ -83,6 +87,9 @@ func _definir_acoes() -> void:
 	_adicionar_acao("invocar_3", [KEY_3])
 	_adicionar_acao("pausar", [KEY_ESCAPE, KEY_P])
 	_adicionar_acao("transformar", [KEY_SPACE])
+	_adicionar_acao("poder_missil", [KEY_Q])
+	_adicionar_acao("poder_escudo", [KEY_E])
+	_adicionar_acao("poder_reparo", [KEY_F])
 
 func _adicionar_acao(nome: String, teclas: Array) -> void:
 	if not InputMap.has_action(nome):
@@ -112,6 +119,10 @@ func _carregar_config() -> void:
 		missoes_data = String(cfg.get_value("missoes", "data", ""))
 		missoes_progresso = Dictionary(cfg.get_value("missoes", "progresso", {}))
 		missoes_resgatadas = Array(cfg.get_value("missoes", "resgatadas", []), TYPE_STRING, "", null)
+		estatisticas = Dictionary(cfg.get_value("estatisticas", "dados", {"partidas": 0, "vitorias": 0, "derrotas": 0, "melhor_onda": 0, "moedas_totais": 0, "bases_capturadas": 0, "melhor_sequencia": 0, "sequencia_atual": 0}))
+		for chave in ["partidas", "vitorias", "derrotas", "melhor_onda", "moedas_totais", "bases_capturadas", "melhor_sequencia", "sequencia_atual"]:
+			if not estatisticas.has(chave):
+				estatisticas[chave] = 0
 	_validar_progresso()
 	verificar_missoes_dia()
 	# Bônus de lançamento da v2: 150 moedas uma única vez, na primeira
@@ -160,6 +171,7 @@ func salvar_config() -> void:
 	cfg.set_value("missoes", "data", missoes_data)
 	cfg.set_value("missoes", "progresso", missoes_progresso)
 	cfg.set_value("missoes", "resgatadas", missoes_resgatadas)
+	cfg.set_value("estatisticas", "dados", estatisticas)
 	cfg.save(CONFIG_PATH)
 
 ## --- Missões diárias (v4) ---
@@ -264,6 +276,7 @@ func redefinir_progresso() -> void:
 	missoes_progresso = {}
 	missoes_resgatadas = []
 	missoes_cumpridas_partida = []
+	estatisticas = {"partidas": 0, "vitorias": 0, "derrotas": 0, "melhor_onda": 0, "moedas_totais": 0, "bases_capturadas": 0, "melhor_sequencia": 0, "sequencia_atual": 0}
 	data_forcada = ""
 
 func preco_de(tipo: String, id: String) -> int:
@@ -396,6 +409,18 @@ func terminar(resultado: String) -> void:
 		# neutra capturada na partida.
 		moedas_ganhas = (MOEDAS_VITORIA if vitoria else MOEDAS_DERROTA) + MOEDAS_POR_NEUTRA * neutras_capturadas
 	moedas += moedas_ganhas
+	# Estatísticas locais (v5): contam toda partida terminada.
+	estatisticas["partidas"] = int(estatisticas.get("partidas", 0)) + 1
+	if vitoria:
+		estatisticas["vitorias"] = int(estatisticas.get("vitorias", 0)) + 1
+		estatisticas["sequencia_atual"] = int(estatisticas.get("sequencia_atual", 0)) + 1
+		estatisticas["melhor_sequencia"] = maxi(int(estatisticas.get("melhor_sequencia", 0)), int(estatisticas.get("sequencia_atual", 0)))
+	else:
+		estatisticas["derrotas"] = int(estatisticas.get("derrotas", 0)) + 1
+		estatisticas["sequencia_atual"] = 0
+	estatisticas["melhor_onda"] = maxi(int(estatisticas.get("melhor_onda", 0)), ondas_sobrevividas)
+	estatisticas["moedas_totais"] = int(estatisticas.get("moedas_totais", 0)) + moedas_ganhas
+	estatisticas["bases_capturadas"] = int(estatisticas.get("bases_capturadas", 0)) + neutras_capturadas
 	# Missões diárias: vitória conta em qualquer modo; neutras contam
 	# o melhor de uma só partida; onda conta a maior onda da partida.
 	if vitoria:

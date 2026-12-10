@@ -32,6 +32,10 @@ var _rotulo_captura: Label
 var _rotulo_onda: Label
 var _rotulo_dificuldade: Label
 var _botao_transformar: Button
+var _botoes_poderes: Dictionary = {}
+var _painel_chefe: PanelContainer
+var _barra_chefe: ProgressBar
+var _rotulo_dica: Label
 var _painel_pausa: Control
 var _painel_config: PanelContainer
 var _minimapa: Minimapa
@@ -40,6 +44,9 @@ func setup(ref: Batalha) -> void:
 	batalha = ref
 	_construir_topo()
 	_construir_deck()
+	_construir_poderes()
+	_construir_barra_chefe()
+	_construir_dica()
 	_construir_minimapa()
 	_construir_rotulo_captura()
 	_construir_rotulo_onda()
@@ -122,6 +129,87 @@ func _construir_deck() -> void:
 	_botao_transformar.add_theme_font_size_override("font_size", 15)
 	_botao_transformar.pressed.connect(_ao_clicar_transformar)
 	h.add_child(_botao_transformar)
+
+## Poderes especiais (v5, Q/E/F): segunda fileira acima do deck,
+## com custo de energia e cooldown visíveis no próprio botão.
+func _construir_poderes() -> void:
+	var h := HBoxContainer.new()
+	h.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	h.offset_left = -270
+	h.offset_right = 270
+	h.offset_top = -196
+	h.offset_bottom = -116
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 10)
+	add_child(h)
+	for id in Dados.ORDEM_PODERES:
+		var d: Dictionary = Dados.PODERES[id]
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(170, 72)
+		b.add_theme_font_size_override("font_size", 14)
+		var pid: String = id
+		b.pressed.connect(func() -> void: _ao_clicar_poder(pid))
+		h.add_child(b)
+		_botoes_poderes[id] = b
+
+## Barra de HP grande do chefe (v5): só aparece na onda do Destruidor.
+func _construir_barra_chefe() -> void:
+	_painel_chefe = PanelContainer.new()
+	_painel_chefe.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_painel_chefe.offset_left = -240
+	_painel_chefe.offset_right = 240
+	_painel_chefe.offset_top = 56
+	_painel_chefe.offset_bottom = 100
+	_painel_chefe.visible = false
+	add_child(_painel_chefe)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	_painel_chefe.add_child(v)
+	var rot := Label.new()
+	rot.text = "☠  DESTRUIDOR"
+	rot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rot.add_theme_font_size_override("font_size", 16)
+	rot.add_theme_color_override("font_color", Color(1.0, 0.45, 0.3))
+	v.add_child(rot)
+	_barra_chefe = ProgressBar.new()
+	_barra_chefe.min_value = 0
+	_barra_chefe.max_value = 100
+	_barra_chefe.value = 100
+	_barra_chefe.custom_minimum_size = Vector2(440, 16)
+	_barra_chefe.show_percentage = false
+	var fundo_barra := StyleBoxFlat.new()
+	fundo_barra.bg_color = Color(0.08, 0.1, 0.14)
+	_barra_chefe.add_theme_stylebox_override("background", fundo_barra)
+	var enche_barra := StyleBoxFlat.new()
+	enche_barra.bg_color = Color(0.85, 0.2, 0.3)
+	_barra_chefe.add_theme_stylebox_override("fill", enche_barra)
+	v.add_child(_barra_chefe)
+
+## Dicas da primeira batalha (v5): texto pequeno no topo, que some sozinho.
+func _construir_dica() -> void:
+	_rotulo_dica = Label.new()
+	_rotulo_dica.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_rotulo_dica.offset_top = 118
+	_rotulo_dica.offset_left = -400
+	_rotulo_dica.offset_right = 400
+	_rotulo_dica.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_dica.add_theme_font_size_override("font_size", 17)
+	_rotulo_dica.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	_rotulo_dica.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	_rotulo_dica.add_theme_constant_override("shadow_offset_x", 2)
+	_rotulo_dica.add_theme_constant_override("shadow_offset_y", 2)
+	_rotulo_dica.visible = false
+	add_child(_rotulo_dica)
+
+func mostrar_dica(texto: String) -> void:
+	if _rotulo_dica == null:
+		return
+	_rotulo_dica.text = texto
+	_rotulo_dica.visible = true
+
+func ocultar_dica() -> void:
+	if _rotulo_dica != null:
+		_rotulo_dica.visible = false
 
 func _construir_minimapa() -> void:
 	var painel := PanelContainer.new()
@@ -238,6 +326,27 @@ func atualizar() -> void:
 	if _botao_transformar != null and batalha.nave_jogador != null and is_instance_valid(batalha.nave_jogador):
 		var n: Nave = batalha.nave_jogador
 		_botao_transformar.text = "TRANSFORMAR\nESPAÇO  •  %s" % ("MECH" if n.modo == "mech" else "NAVE")
+		# Poderes especiais (v5): estado no botão (pronto / cooldown / sem energia).
+		for id in _botoes_poderes.keys():
+			var b_poder: Button = _botoes_poderes[id]
+			var d_poder: Dictionary = Dados.PODERES[id]
+			var cd := n.cd_poder(id)
+			var custo := int(d_poder["energia"])
+			var estado_poder := "Pronto"
+			if cd > 0.0:
+				estado_poder = "(%ds)" % int(ceil(cd))
+			elif Jogo.energia < custo:
+				estado_poder = "Sem energia"
+			b_poder.text = "%s (%s)\n-%d energia\n%s" % [String(d_poder["nome"]).to_upper(), String(d_poder["tecla"]), custo, estado_poder]
+			b_poder.disabled = cd > 0.0 or Jogo.energia < custo
+	# Barra do chefe (v5): visível enquanto o Destruidor vive.
+	if _painel_chefe != null:
+		var c: Nave = batalha.chefe
+		if c != null and is_instance_valid(c) and not c.esta_morto():
+			_painel_chefe.visible = true
+			_barra_chefe.value = 100.0 * c.hp / c.hp_max
+		else:
+			_painel_chefe.visible = false
 	# Indicador da Sobrevivência.
 	if _rotulo_onda != null:
 		if Jogo.modo == "sobrevivencia":
@@ -269,6 +378,10 @@ func _ao_clicar_transformar() -> void:
 	Sons.tocar("clique")
 	if batalha != null and batalha.nave_jogador != null and is_instance_valid(batalha.nave_jogador):
 		batalha.nave_jogador.alternar_modo()
+
+func _ao_clicar_poder(id: String) -> void:
+	if batalha != null:
+		batalha._usar_poder_jogador(id)
 
 func _ao_clicar_sair() -> void:
 	Sons.tocar("clique")

@@ -603,7 +603,7 @@ func _clicar(controle: Control) -> void:
 		falhas.append("tentativa de clicar em controle nulo (etapa %d)" % etapa)
 		return
 	var centro_canvas := controle.get_global_rect().get_center()
-	_clique_pendente = root.get_canvas_transform() * centro_canvas
+	_clique_pendente = root.get_final_transform() * centro_canvas
 	_clique_fase = 0
 
 func _check(cond: bool, msg: String) -> void:

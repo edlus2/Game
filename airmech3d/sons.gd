@@ -28,6 +28,11 @@ func _ready() -> void:
 	_streams["erro"] = _gerar_tom([180.0, 140.0], 0.3, 0.6, true)
 	_streams["onda"] = _gerar_tom([330.0, 440.0, 550.0, 660.0], 0.5, 0.6, false)
 	_streams["desbloqueio"] = _gerar_tom([659.0, 784.0, 988.0, 1319.0], 0.55, 0.6, false)
+	# Sons novos da v5 (todos sintetizados por código, sem arquivos).
+	_streams["chefe"] = _gerar_tom([110.0, 98.0, 82.0, 65.0], 0.9, 0.8, true)
+	_streams["missil"] = _gerar_tom([1200.0, 900.0, 600.0], 0.35, 0.6, true)
+	_streams["escudo"] = _gerar_tom([440.0, 660.0, 880.0], 0.4, 0.6, false)
+	_streams["reparo"] = _gerar_tom([523.0, 784.0, 1046.0], 0.4, 0.6, false)
 
 func _gerar_tom(freqs: Array, dur: float, volume: float, ruido: bool) -> AudioStreamWAV:
 	var taxa := 22050

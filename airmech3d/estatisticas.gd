@@ -1,0 +1,62 @@
+extends Control
+## Estatísticas locais (v5): partidas, vitórias, derrotas, melhor
+## onda no Sobrevivência, moedas totais, bases capturadas e o
+## recorde (melhor onda + maior sequência de vitórias). Tudo lido
+## de Jogo.estatisticas (persistido no config, nunca zerado).
+
+func _ready() -> void:
+	var fundo := ColorRect.new()
+	fundo.color = Color(0.06, 0.08, 0.14)
+	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(fundo)
+	var centro := CenterContainer.new()
+	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(centro)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	centro.add_child(v)
+	var titulo := Label.new()
+	titulo.text = "ESTATÍSTICAS"
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titulo.add_theme_font_size_override("font_size", 34)
+	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(titulo)
+	var e: Dictionary = Jogo.estatisticas
+	var partidas := int(e.get("partidas", 0))
+	var vitorias := int(e.get("vitorias", 0))
+	var derrotas := int(e.get("derrotas", 0))
+	var pct := 0.0
+	if partidas > 0:
+		pct = 100.0 * float(vitorias) / float(partidas)
+	var linhas: Array = [
+		"Partidas jogadas: %d" % partidas,
+		"Vitórias: %d  •  Derrotas: %d  (%.0f%% de vitórias)" % [vitorias, derrotas, pct],
+		"Melhor onda (Sobrevivência): %d" % int(e.get("melhor_onda", 0)),
+		"Moedas totais ganhas: %d" % int(e.get("moedas_totais", 0)),
+		"Bases neutras capturadas: %d" % int(e.get("bases_capturadas", 0)),
+	]
+	for linha in linhas:
+		var l := Label.new()
+		l.name = "Estat_" + String(linha).split(":")[0].replace(" ", "_")
+		l.text = String(linha)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", 19)
+		v.add_child(l)
+	var recorde := Label.new()
+	recorde.name = "Recorde"
+	recorde.text = "★ RECORDE: melhor onda %d  •  sequência de %d vitórias" % [int(e.get("melhor_onda", 0)), int(e.get("melhor_sequencia", 0))]
+	recorde.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	recorde.add_theme_font_size_override("font_size", 20)
+	recorde.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(recorde)
+	var b_voltar := Button.new()
+	b_voltar.text = "VOLTAR"
+	b_voltar.custom_minimum_size = Vector2(340, 50)
+	b_voltar.add_theme_font_size_override("font_size", 19)
+	b_voltar.pressed.connect(_ao_voltar)
+	v.add_child(b_voltar)
+
+func _ao_voltar() -> void:
+	Sons.tocar("clique")
+	get_tree().change_scene_to_file("res://menu.tscn")

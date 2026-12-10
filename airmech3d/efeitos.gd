@@ -59,6 +59,11 @@ static func criar_ambiente(tema: String = "planicie") -> WorldEnvironment:
 			ceu.sky_horizon_color = Color(0.7, 0.3, 0.12)
 			ceu.ground_bottom_color = Color(0.12, 0.08, 0.08)
 			ceu.ground_horizon_color = Color(0.55, 0.25, 0.12)
+		"selva":
+			ceu.sky_top_color = Color(0.15, 0.45, 0.7)
+			ceu.sky_horizon_color = Color(0.7, 0.85, 0.6)
+			ceu.ground_bottom_color = Color(0.08, 0.2, 0.1)
+			ceu.ground_horizon_color = Color(0.4, 0.6, 0.35)
 		_:
 			ceu.sky_top_color = Color(0.25, 0.5, 0.9)
 			ceu.sky_horizon_color = Color(0.6, 0.75, 0.9)

@@ -5,7 +5,31 @@ RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v5 (1º corte, local — ainda não enviado)
+## Novidades da v5 (resto, local — ainda não enviado)
+
+- **Tutorial "Como Jogar"**: botão no menu com regras, controles e um
+  mini-tabuleiro desenhado por código; dicas curtas na primeira batalha
+  (somem sozinhas após alguns segundos).
+- **Estatísticas locais**: partidas, vitórias, derrotas, melhor onda,
+  moedas totais, bases capturadas e recorde (melhor onda + sequência de
+  vitórias), persistidas no config; tela no menu e resumo na tela de fim.
+- **IA mais esperta**: foca a base mais fraca do jogador, volta para
+  defender a própria base sob ataque e prioriza capturar neutras quando
+  o jogador tem mais bases; reação escalada pela dificuldade.
+- **Poderes especiais da nave** (Q/E/F + botões no HUD): Míssil
+  Teleguiado (30 de energia, 60 de dano), Escudo (25, 5 s invulnerável)
+  e Reparo de Emergência (20, +40 HP); sem energia ou em cooldown, o
+  botão fica cinza e toca o som de erro. A IA usa no Normal e Difícil.
+- **Chefe no Sobrevivência**: a onda 10 é o "Destruidor" (HP 800, nave
+  grande roxa, barra de HP no topo, invoca 2 tropas a cada 20 s); no
+  infinito, um novo chefe a cada 5 ondas (15, 20, ...).
+- **Mapa 5 — Selva**: verde denso, rios, ruínas e árvores grandes;
+  desbloqueia ao vencer o Vulcão; IA com spawn a cada 5 s e +40% HP.
+- **Mais conteúdo**: nave Sentinela (1100, HP +80%, escudo passivo
+  -10% de dano), tropa Drone de Combate (300, voa, muito rápido) e
+  skin Selva (250). Total: 7 naves, 9 tropas, 8 skins, 5 mapas.
+
+## Novidades da v5 (1º corte)
 
 - **Feedback de acerto**: a cada dano real, um número flutuante sobe
   sobre a unidade atingida e some em ~0,8 s, junto de uma faísca de
@@ -57,13 +81,16 @@ completo sem copiar nada.
 ## Como jogar
 
 - Abrir `project.godot` no Godot 4.6 e apertar Play (cena inicial: menu).
-- Menu: Jogar, Hangar/Tropas, Loja, Configurações (volume + qualidade), Sair.
-- Modos: Campanha (Mapa 1 — Planície, Mapa 2 — Deserto, Mapa 3 — Neve),
-  Batalha Rápida (qualquer mapa desbloqueado), Sobrevivência (10 ondas).
+- Menu: Jogar, Hangar/Tropas, Loja, Como Jogar, Estatísticas,
+  Configurações (volume + qualidade), Sair.
+- Modos: Campanha (Planície, Deserto, Neve, Vulcão, Selva),
+  Batalha Rápida (qualquer mapa desbloqueado), Sobrevivência (10 ondas
+  + chefe Destruidor na onda 10, depois infinito).
 - Hangar: escolha até 3 tropas para o deck (as possuídas, incluindo as
   compradas na loja). Mostra a nave e a skin equipadas.
 - Batalha: nave com A/D (mover) e W/S (altitude), ESPAÇO transforma em
-  mech (captura bases), cartas com 1/2/3 ou clique, Esc/P pausa.
+  mech (captura bases), cartas com 1/2/3 ou clique, poderes com Q/E/F
+  (Míssil, Escudo, Reparo — custam energia), Esc/P pausa.
   Capture as bases neutras (derrote os guardas e fique parado com o
   mech no raio) e destrua a base vermelha para vencer e ganhar moedas.
 

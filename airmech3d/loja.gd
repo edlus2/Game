@@ -1,10 +1,10 @@
 extends Control
-## Loja (v4): 3 abas — Naves, Soldados e Skins. Tudo com moedas do
+## Loja (v5): 3 abas — Naves, Soldados e Skins. Tudo com moedas do
 ## jogo (ganhas em batalha + bônus de lançamento da v2); nada de
 ## dinheiro real. Comprar desbloqueia; Equipar escolhe o que vai
 ## para a batalha. Sem saldo, o botão mostra "Sem moedas" e é
 ## clicável de propósito: clicar toca o som de erro (v4). Textos
-## curtos ("COMPRAR — 900") para as 6 naves e 7 skins caberem
+## curtos ("COMPRAR — 900") para as 7 naves e 8 skins caberem
 ## numa só linha em 1152x648 sem cortar a última carta.
 
 var _aba: String = "nave"
@@ -81,7 +81,7 @@ func _atualizar() -> void:
 	for f in _linha.get_children():
 		f.queue_free()
 	_botoes_item.clear()
-	# Largura adaptativa: tudo cabe numa só linha (6 naves, 5 tropas, 7 skins).
+	# Largura adaptativa: tudo cabe numa só linha (7 naves, 6 tropas, 8 skins).
 	var qtd := 0
 	match _aba:
 		"nave":
@@ -90,7 +90,7 @@ func _atualizar() -> void:
 			qtd = Dados.ORDEM_TROPAS_LOJA.size()
 		"skin":
 			qtd = Dados.ORDEM_SKINS.size()
-	var largura := clampi(int(1060 / maxi(1, qtd)) - 14, 140, 280)
+	var largura := clampi(int(1060 / maxi(1, qtd)) - 14, 110, 280)
 	match _aba:
 		"nave":
 			for id in Dados.ORDEM_NAVES:
@@ -127,7 +127,8 @@ func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, ti
 	var rot := Label.new()
 	rot.text = nome.to_upper()
 	rot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rot.add_theme_font_size_override("font_size", 22)
+	rot.add_theme_font_size_override("font_size", 20)
+	rot.clip_text = true # Carta estreita (8 skins): o nome não alarga nada.
 	rot.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(rot)
 	if amostra_cor.r >= 0.0:

@@ -39,10 +39,19 @@ var _transformando := 0.0 # > 0: animação de transformação em curso.
 var _modo_alvo := ""
 var _y_inicio_transformacao := 0.0
 var _regen := 0.0 # HP/s da nave equipada (Fênix regenera devagar).
+var _escudo_passivo := 0.0 # Redução de dano passiva (Sentinela: -10%).
+# Poderes especiais (v5): cooldowns por poder e escudo ativo.
+var _cd_poderes: Dictionary = {"missil": 0.0, "escudo": 0.0, "reparo": 0.0}
+var _escudo_ativo := 0.0 # > 0: invulnerável (bolha visível).
+var _escudo_bolha: MeshInstance3D = null
+var _tempo_poder := 0.0 # IA: intervalo entre tentativas de usar poder.
 # IA de transformação: voa até a base neutra e vira mech para capturar.
 var _tempo_decisao := 2.0
 var _alvo_captura: Base = null
 var _tempo_mech := 0.0
+# Chefe do Sobrevivência (v5): nave grande que invoca tropas.
+var e_chefe := false
+var _tempo_invocar := 20.0
 
 func _ready() -> void:
 	# A nave do jogador usa os atributos da nave equipada na loja.
@@ -54,10 +63,20 @@ func _ready() -> void:
 		dano = 10.0 * float(nd["dano_mult"])
 		intervalo_ataque = 0.8 * float(nd["int_mult"])
 		_regen = float(nd.get("regen", 0.0))
+		_escudo_passivo = float(nd.get("escudo_passivo", 0.0))
 	collision_layer = 1 << dono
 	collision_mask = 0
 	floor_snap_length = 0.0
 	add_to_group("unidades")
+	# Corpo físico da nave (só para ser DETECTADA: mask 0, então não
+	# colide com nada e o movimento não muda). Sem forma, o corpo não
+	# existe para a física e nenhuma Area3D de visão o enxergava — a
+	# nave nunca era alvo de tropas nem de poderes (bug desde a v1).
+	var corpo := CollisionShape3D.new()
+	var esf_corpo := SphereShape3D.new()
+	esf_corpo.radius = 3.0 if e_chefe else 1.6
+	corpo.shape = esf_corpo
+	add_child(corpo)
 	var area := Area3D.new()
 	area.collision_layer = 0
 	area.collision_mask = 7
@@ -72,7 +91,9 @@ func _ready() -> void:
 	area.body_exited.connect(_ao_sair)
 	add_child(area)
 	_construir_visual()
-	_barra = Efeitos.criar_barra_hp(self, 3.2, 2.6)
+	# Chefe: barra de HP maior e mais alta (o topo da tela também
+	# mostra a barra grande do Destruidor, via HUD).
+	_barra = Efeitos.criar_barra_hp(self, 5.5 if e_chefe else 3.2, 6.0 if e_chefe else 2.6)
 	global_position.y = Terreno.altura(global_position.x, global_position.z) + hover
 
 func esta_morto() -> bool:
@@ -95,6 +116,111 @@ func alternar_modo() -> void:
 	_y_inicio_transformacao = global_position.y
 	Sons.tocar("transformar")
 
+## --- Poderes especiais (v5) ---
+
+func cd_poder(id: String) -> float:
+	return float(_cd_poderes.get(id, 0.0))
+
+func poder_pronto(id: String) -> bool:
+	return cd_poder(id) <= 0.0
+
+## Usa um poder (Q/E/F). O jogador paga energia; a IA não paga,
+## só respeita o cooldown. Devolve false se não deu para usar
+## (cooldown, sem energia ou sem alvo para o míssil).
+func usar_poder(id: String, e_do_jogador: bool) -> bool:
+	if _morto or not Dados.PODERES.has(id):
+		return false
+	if cd_poder(id) > 0.0:
+		return false
+	if id == "missil" and _alvo_mais_proximo(40.0) == null:
+		return false
+	if e_do_jogador:
+		var custo := float(Dados.PODERES[id]["energia"])
+		if Jogo.energia < custo:
+			return false
+		Jogo.adicionar_energia(-custo)
+	_cd_poderes[id] = float(Dados.PODERES[id]["cd"])
+	match id:
+		"missil":
+			_poder_missil()
+		"escudo":
+			_poder_escudo()
+		"reparo":
+			_poder_reparo()
+	return true
+
+## Inimigo mais próximo num raio (para o míssil teleguiado).
+func _alvo_mais_proximo(raio: float) -> Node3D:
+	var melhor: Node3D = null
+	var melhor_dist := raio
+	for inimigo in _inimigos_perto:
+		if inimigo == null or not is_instance_valid(inimigo):
+			continue
+		if inimigo.has_method("esta_morto") and inimigo.esta_morto():
+			continue
+		if int(inimigo.get("dono")) == dono:
+			continue
+		var d := global_position.distance_to(inimigo.global_position)
+		if d < melhor_dist:
+			melhor_dist = d
+			melhor = inimigo
+	return melhor
+
+func _poder_missil() -> void:
+	var alvo := _alvo_mais_proximo(40.0)
+	if alvo == null:
+		return
+	var p := Projetil.new()
+	p.alvo = alvo
+	p.dano = float(Dados.PODERES["missil"]["dano"])
+	p.velocidade = 42.0
+	p.cor = Color(1.0, 0.4, 0.1)
+	p.raio = 0.5
+	p.rastro = true
+	get_parent().add_child(p)
+	p.global_position = global_position + Vector3(0, 0.5, 0)
+	Efeitos.impacto(get_parent(), global_position, Color(1.0, 0.5, 0.1))
+	Sons.tocar("missil")
+
+func _poder_escudo() -> void:
+	_escudo_ativo = float(Dados.PODERES["escudo"]["duracao"])
+	if _escudo_bolha == null or not is_instance_valid(_escudo_bolha):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.4, 0.8, 1.0, 0.28)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.emission_enabled = true
+		mat.emission = Color(0.3, 0.7, 1.0)
+		mat.emission_energy_multiplier = 1.0
+		_escudo_bolha = MeshInstance3D.new()
+		var esf := SphereMesh.new()
+		esf.radius = 3.4
+		esf.height = 6.8
+		_escudo_bolha.mesh = esf
+		_escudo_bolha.material_override = mat
+		add_child(_escudo_bolha)
+	_escudo_bolha.visible = true
+	Sons.tocar("escudo")
+
+func _poder_reparo() -> void:
+	hp = minf(hp_max, hp + float(Dados.PODERES["reparo"]["cura"]))
+	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
+	Efeitos.explosao(get_parent(), global_position + Vector3(0, 1.5, 0), Color(0.2, 0.9, 0.35))
+	Sons.tocar("reparo")
+
+## IA usa poderes (Normal e Difícil; nunca no Fácil): repara com
+## HP baixo, escudo quando está apanhando, míssil quando tem alvo.
+func _usar_poder_ia() -> void:
+	if Jogo.dificuldade == "facil":
+		return
+	if randf() > 0.35:
+		return
+	if hp < hp_max * 0.5 and poder_pronto("reparo"):
+		usar_poder("reparo", false)
+	elif hp < hp_max * 0.65 and poder_pronto("escudo"):
+		usar_poder("escudo", false)
+	elif _alvo != null and poder_pronto("missil"):
+		usar_poder("missil", false)
+
 func _ao_entrar(corpo: Node3D) -> void:
 	if corpo == self:
 		return
@@ -112,8 +238,11 @@ func _construir_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	# Nave do jogador: cor da skin equipada; inimigo: vermelho.
+	# Chefe (Destruidor): roxo escuro com detalhes laranja.
 	if dono == 0 and Dados.SKINS.has(Jogo.skin_equipada):
 		cor_principal = Color(Dados.SKINS[Jogo.skin_equipada]["cor"])
+	elif e_chefe:
+		cor_principal = Color(0.5, 0.12, 0.65)
 	else:
 		cor_principal = Dados.CORES_DONO[dono]
 	var cor: Color = cor_principal
@@ -148,6 +277,9 @@ func _construir_visual() -> void:
 			"fenix":
 				corpo = Vector3(1.3, 0.5, 3.6)
 				asa = Vector3(4.8, 0.16, 1.2)
+			"sentinela":
+				corpo = Vector3(1.7, 0.7, 3.4)
+				asa = Vector3(5.4, 0.22, 1.6)
 	_adicionar_caixa(_visual, corpo, Vector3(0, 0, 0), mat)
 	_adicionar_caixa(_visual, asa, Vector3(0, 0, 0.2), mat)
 	_adicionar_caixa(_visual, Vector3(1.8, 0.16, 0.9), Vector3(0, 0.1, 1.5), mat_escuro)
@@ -169,6 +301,34 @@ func _construir_visual() -> void:
 		motor.position = Vector3(lado, 0, 1.7)
 		motor.material_override = mat_brilho
 		_visual.add_child(motor)
+	# Sentinela: anel de escudo passivo ao redor da nave.
+	if dono == 0 and Jogo.nave_equipada == "sentinela":
+		var mat_anel := StandardMaterial3D.new()
+		mat_anel.albedo_color = Color(0.4, 0.8, 1.0, 0.6)
+		mat_anel.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat_anel.emission_enabled = true
+		mat_anel.emission = Color(0.3, 0.7, 1.0)
+		mat_anel.emission_energy_multiplier = 0.8
+		var anel := MeshInstance3D.new()
+		var toro := TorusMesh.new()
+		toro.inner_radius = 2.4
+		toro.outer_radius = 2.7
+		anel.mesh = toro
+		anel.rotation.x = PI * 0.5
+		anel.material_override = mat_anel
+		_visual.add_child(anel)
+	# Chefe: nave 2,2x maior, com detalhes laranja emissivos.
+	if e_chefe:
+		var mat_laranja := StandardMaterial3D.new()
+		mat_laranja.albedo_color = Color(1.0, 0.45, 0.1)
+		mat_laranja.emission_enabled = true
+		mat_laranja.emission = Color(1.0, 0.4, 0.08)
+		mat_laranja.emission_energy_multiplier = 1.8
+		for lado in [-1.9, 1.9]:
+			_adicionar_caixa(_visual, Vector3(0.35, 0.25, 1.2), Vector3(lado, 0, 0.2), mat_laranja)
+		_visual.scale = Vector3(2.2, 2.2, 2.2)
+		# (O mech do chefe é escalado junto quando for construído abaixo;
+		# aqui _visual_mech ainda não existe — escalar agora daria Nil.)
 	# Fênix: pontas das asas com brasa laranja (tons de fogo).
 	if dono == 0 and Jogo.nave_equipada == "fenix":
 		var mat_fogo := StandardMaterial3D.new()
@@ -181,6 +341,8 @@ func _construir_visual() -> void:
 	# Visual do mech (mesma cor/skin): pernas, torso, braços e cabeça.
 	_visual_mech = Node3D.new()
 	_visual_mech.visible = false
+	if e_chefe:
+		_visual_mech.scale = Vector3(2.2, 2.2, 2.2)
 	add_child(_visual_mech)
 	_adicionar_caixa(_visual_mech, Vector3(0.55, 1.3, 0.55), Vector3(-0.5, 0.65, 0), mat_escuro)
 	_adicionar_caixa(_visual_mech, Vector3(0.55, 1.3, 0.55), Vector3(0.5, 0.65, 0), mat_escuro)
@@ -205,6 +367,27 @@ func _physics_process(delta: float) -> void:
 		return
 	_cooldown_ataque = maxf(0.0, _cooldown_ataque - delta)
 	_tempo_busca -= delta
+	# Poderes: cooldowns e duração do escudo.
+	for id in _cd_poderes.keys():
+		_cd_poderes[id] = maxf(0.0, float(_cd_poderes[id]) - delta)
+	if _escudo_ativo > 0.0:
+		_escudo_ativo -= delta
+		if _escudo_ativo <= 0.0 and _escudo_bolha != null and is_instance_valid(_escudo_bolha):
+			_escudo_bolha.visible = false
+	# Chefe: invoca 2 tropas a cada 20 s (v5).
+	if e_chefe:
+		_tempo_invocar -= delta
+		if _tempo_invocar <= 0.0:
+			_tempo_invocar = Dados.CHEFE_INTERVALO_INVOCAR
+			var pai := get_parent()
+			if pai != null and pai.has_method("_invocar_tropas_chefe"):
+				pai._invocar_tropas_chefe(self)
+	# IA usa poderes de vez em quando (Normal e Difícil).
+	if not e_jogador and not e_chefe:
+		_tempo_poder -= delta
+		if _tempo_poder <= 0.0:
+			_tempo_poder = 2.0
+			_usar_poder_ia()
 	if _tempo_busca <= 0.0:
 		_tempo_busca = 0.4
 		_escolher_alvo()
@@ -283,11 +466,24 @@ func _direcao_ia(_delta: float) -> Vector3:
 			if d.length() > 6.0:
 				return d.normalized()
 			return Vector3.ZERO
-	# Decisão de transformação (a cada 2 s): voa até a base neutra
-	# sem guardas e vira mech para capturar; depois volta a voar.
+	# (b) Defesa: se a própria base está sob ataque, volta para
+	# defendê-la (a decisão de quem está sob ataque fica na batalha).
+	var pai_def := get_parent()
+	if pai_def != null and pai_def.has_method("base_sob_ataque") and pai_def.base_sob_ataque(dono):
+		var base_def := _base_propria()
+		if base_def != null:
+			var dd := base_def.global_position - global_position
+			dd.y = 0.0
+			if dd.length() > 8.0:
+				if modo == "mech":
+					alternar_modo()
+				return dd.normalized()
+			return Vector3.ZERO # Já está lá: fica e luta.
+	# Decisão de transformação (intervalo pela dificuldade: Fácil
+	# reage devagar, Difícil reage rápido).
 	_tempo_decisao -= _delta
 	if _tempo_decisao <= 0.0:
-		_tempo_decisao = 2.0
+		_tempo_decisao = _intervalo_decisao()
 		_decidir_modo_ia()
 	if modo == "mech":
 		if _alvo_captura != null and is_instance_valid(_alvo_captura):
@@ -321,12 +517,25 @@ func _direcao_ia(_delta: float) -> Vector3:
 		return Vector3.ZERO
 	return d.normalized()
 
+func _intervalo_decisao() -> float:
+	match Jogo.dificuldade:
+		"facil":
+			return 3.0
+		"dificil":
+			return 1.0
+	return 2.0
+
 func _decidir_modo_ia() -> void:
 	if modo == "mech":
 		return
 	var pai := get_parent()
 	if pai == null or not ("bases" in pai):
 		return
+	# (c) Capturar neutras é prioridade quando o jogador tem mais
+	# bases que a IA: o raio de busca por neutra aumenta.
+	var alcance_captura := 45.0
+	if pai.has_method("bases_de") and int(pai.bases_de(0)) > int(pai.bases_de(1)):
+		alcance_captura = 70.0
 	var melhor: Base = null
 	var melhor_dist := 1e9
 	for b in pai.bases:
@@ -338,8 +547,43 @@ func _decidir_modo_ia() -> void:
 		if d < melhor_dist:
 			melhor_dist = d
 			melhor = b
-	if melhor != null and melhor_dist < 45.0:
+	if melhor != null and melhor_dist < alcance_captura:
 		_alvo_captura = melhor
+		return
+	# (a) Focar a base mais fraca do jogador: patrulha perto dela
+	# para concentrar o ataque (no Fácil, erra o foco às vezes).
+	var fraca := _base_mais_fraca_inimiga()
+	if fraca != null:
+		var p := fraca.global_position
+		_waypoints = [Vector3(p.x + 10, 0, p.z + 6), Vector3(p.x - 8, 0, p.z - 5)]
+		_wp_idx = 0
+
+## Base inimiga com menor fração de HP (para concentrar o ataque).
+## No Fácil, metade das vezes volta a base mais próxima (erro).
+func _base_mais_fraca_inimiga() -> Base:
+	var pai := get_parent()
+	if pai == null or not ("bases" in pai):
+		return null
+	var melhor: Base = null
+	var melhor_fracao := 2.0
+	var mais_perto: Base = null
+	var melhor_dist := 1e9
+	for b in pai.bases:
+		if b == null or not is_instance_valid(b):
+			continue
+		if b.dono == dono or b.esta_morto():
+			continue
+		var fracao: float = float(b.hp) / float(b.hp_max)
+		if fracao < melhor_fracao:
+			melhor_fracao = fracao
+			melhor = b
+		var d := global_position.distance_to(b.global_position)
+		if d < melhor_dist:
+			melhor_dist = d
+			mais_perto = b
+	if Jogo.dificuldade == "facil" and randf() < 0.5:
+		return mais_perto
+	return melhor
 
 func _base_propria() -> Node3D:
 	var pai := get_parent()
@@ -348,6 +592,27 @@ func _base_propria() -> Node3D:
 	return null
 
 func _escolher_alvo() -> void:
+	# IA: entre as bases ao alcance, foca a mais fraca (dano
+	# concentrado). No Fácil, ataca a mais próxima como antes.
+	if not e_jogador and Jogo.dificuldade != "facil":
+		var melhor_base: Node3D = null
+		var melhor_fracao := 2.0
+		for inimigo in _inimigos_perto:
+			if inimigo == null or not is_instance_valid(inimigo):
+				continue
+			if not (inimigo is Base):
+				continue
+			if inimigo.has_method("esta_morto") and inimigo.esta_morto():
+				continue
+			if int(inimigo.get("dono")) == dono:
+				continue
+			var fracao := float(inimigo.get("hp")) / float(inimigo.get("hp_max"))
+			if fracao < melhor_fracao:
+				melhor_fracao = fracao
+				melhor_base = inimigo
+		if melhor_base != null:
+			_alvo = melhor_base
+			return
 	var melhor: Node3D = null
 	var melhor_dist := 1e9
 	for inimigo in _inimigos_perto:
@@ -385,6 +650,13 @@ func _atirar() -> void:
 func sofrer_dano(qtd: float) -> void:
 	if _morto:
 		return
+	# Escudo ativo (poder E): bloqueia o dano por inteiro.
+	if _escudo_ativo > 0.0:
+		Efeitos.impacto(get_parent(), global_position + Vector3(0, 1, 0), Color(0.4, 0.8, 1.0))
+		return
+	# Escudo passivo (Sentinela): reduz 10% do dano.
+	if _escudo_passivo > 0.0:
+		qtd *= 1.0 - _escudo_passivo
 	hp -= qtd
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 	# Feedback de acerto (v5): número de dano + faísca no impacto.

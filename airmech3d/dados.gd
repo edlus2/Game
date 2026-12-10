@@ -14,11 +14,12 @@ const TROPAS := {
 	"cerco": {"nome": "Canhão de Cerco", "custo": 60, "hp": 70, "dano": 45, "velocidade": 3.0, "alcance": 20.0, "visao": 22.0, "cooldown": 12.0, "preco_moedas": 450, "area": 3.0, "descricao": "Canhão pesado. Demole bases de longe."},
 	"engenheiro": {"nome": "Engenheiro", "custo": 25, "hp": 35, "dano": 5, "velocidade": 5.0, "alcance": 3.0, "visao": 10.0, "cooldown": 5.0, "preco_moedas": 250, "area": 0.0, "cura": 4.0, "descricao": "Cura aliados próximos (4 HP/s). Atira pouco."},
 	"lanca_misseis": {"nome": "Lança-mísseis", "custo": 55, "hp": 40, "dano": 35, "velocidade": 4.0, "alcance": 16.0, "visao": 18.0, "cooldown": 10.0, "preco_moedas": 550, "area": 5.0, "descricao": "Mísseis com dano em área. Alcance longo."},
+	"drone": {"nome": "Drone de Combate", "custo": 35, "hp": 15, "dano": 10, "velocidade": 9.0, "alcance": 8.0, "visao": 14.0, "cooldown": 2.0, "preco_moedas": 300, "area": 0.0, "voa": true, "descricao": "Drone voador, muito rápido e frágil."},
 }
 
 const ORDEM_TROPAS := ["soldado", "tanque", "artilharia"]
-const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis"]
-const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis"]
+const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone"]
+const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone"]
 
 ## Naves comandantes: multiplicadores sobre a base do Falcão
 ## (velocidade 20, HP 120, dano 10, intervalo de ataque 0,8 s).
@@ -29,9 +30,10 @@ const NAVES := {
 	"vespa": {"nome": "Vespa", "preco": 180, "vel_mult": 1.7, "hp_mult": 0.6, "dano_mult": 0.9, "int_mult": 1.0, "descricao": "Veloz demais, mas frágil e com dano menor."},
 	"colosso": {"nome": "Colosso", "preco": 700, "vel_mult": 0.5, "hp_mult": 2.2, "dano_mult": 1.8, "int_mult": 1.3, "descricao": "Uma fortaleza voadora. Lenta, ataca devagar, destrói tudo."},
 	"fenix": {"nome": "Fênix", "preco": 900, "vel_mult": 1.1, "hp_mult": 1.1, "dano_mult": 1.1, "int_mult": 1.0, "regen": 2.0, "descricao": "Regenera HP devagar. Equilibrada, com tons de fogo."},
+	"sentinela": {"nome": "Sentinela", "preco": 1100, "vel_mult": 0.8, "hp_mult": 1.8, "dano_mult": 1.2, "int_mult": 1.0, "escudo_passivo": 0.1, "descricao": "Blindada e com escudo passivo (-10% do dano). Lenta."},
 }
 
-const ORDEM_NAVES := ["falcao", "trovao", "tita", "vespa", "colosso", "fenix"]
+const ORDEM_NAVES := ["falcao", "trovao", "tita", "vespa", "colosso", "fenix", "sentinela"]
 
 ## Skins: só mudam as cores (por código) da nave e das tropas do jogador.
 const SKINS := {
@@ -42,9 +44,30 @@ const SKINS := {
 	"sombra": {"nome": "Sombra", "preco": 200, "cor": Color(0.18, 0.12, 0.3)},
 	"oceano": {"nome": "Oceano", "preco": 200, "cor": Color(0.1, 0.6, 0.9)},
 	"vulcao": {"nome": "Vulcão", "preco": 250, "cor": Color(0.9, 0.25, 0.1)},
+	"selva": {"nome": "Selva", "preco": 250, "cor": Color(0.2, 0.55, 0.2)},
 }
 
-const ORDEM_SKINS := ["padrao", "dourada", "carmesim", "esmeralda", "sombra", "oceano", "vulcao"]
+const ORDEM_SKINS := ["padrao", "dourada", "carmesim", "esmeralda", "sombra", "oceano", "vulcao", "selva"]
+
+## Poderes especiais da nave (v5): teclas Q/E/F + botões no HUD.
+## Custo em energia, cooldown em segundos. A IA usa no Normal e
+## no Difícil (nunca no Fácil).
+const PODERES := {
+	"missil": {"nome": "Míssil Teleguiado", "tecla": "Q", "energia": 30, "cd": 15.0, "dano": 60.0, "descricao": "Míssil de 60 de dano no inimigo mais próximo."},
+	"escudo": {"nome": "Escudo", "tecla": "E", "energia": 25, "cd": 20.0, "duracao": 5.0, "descricao": "Invulnerável por 5 s (bolha visível)."},
+	"reparo": {"nome": "Reparo de Emergência", "tecla": "F", "energia": 20, "cd": 25.0, "cura": 40.0, "descricao": "Recupera 40 de HP na hora."},
+}
+
+const ORDEM_PODERES := ["missil", "escudo", "reparo"]
+
+## Chefe do Sobrevivência (v5): "Destruidor" na onda 10 e, no
+## infinito, de novo a cada 5 ondas (15, 20, ...).
+const CHEFE_NOME := "Destruidor"
+const CHEFE_HP := 800.0
+const CHEFE_DANO := 25.0
+const CHEFE_VELOCIDADE := 10.0
+const CHEFE_INTERVALO_INVOCAR := 20.0
+const CHEFE_ESCOLTA := ["soldado", "tanque", "artilharia", "soldado"]
 
 ## Dificuldade da IA (v3): vale para Campanha, Batalha Rápida e
 ## Sobrevivência (escala as ondas). Persistida no config.
@@ -62,10 +85,11 @@ const MAPAS := {
 	"mapa1": {"nome": "Planície", "tema": "planicie", "intervalo_ia": 9.0, "hp_mult_inimigo": 1.0, "proximo": "mapa2", "neutras": [Vector2(-20, 0), Vector2(20, 0)]},
 	"mapa2": {"nome": "Deserto", "tema": "deserto", "intervalo_ia": 8.0, "hp_mult_inimigo": 1.1, "proximo": "mapa3", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
 	"mapa3": {"nome": "Neve", "tema": "neve", "intervalo_ia": 7.0, "hp_mult_inimigo": 1.2, "proximo": "mapa4", "neutras": [Vector2(-20, -6), Vector2(20, 6)]},
-	"mapa4": {"nome": "Vulcão", "tema": "vulcao", "intervalo_ia": 6.0, "hp_mult_inimigo": 1.3, "proximo": "", "neutras": [Vector2(-22, -6), Vector2(22, 6)]},
+	"mapa4": {"nome": "Vulcão", "tema": "vulcao", "intervalo_ia": 6.0, "hp_mult_inimigo": 1.3, "proximo": "mapa5", "neutras": [Vector2(-22, -6), Vector2(22, 6)]},
+	"mapa5": {"nome": "Selva", "tema": "selva", "intervalo_ia": 5.0, "hp_mult_inimigo": 1.4, "proximo": "", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
 }
 
-const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3", "mapa4"]
+const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3", "mapa4", "mapa5"]
 
 ## Sobrevivência (v3): 10 ondas para vencer (depois, infinito).
 const SOBREVIVENCIA_ONDAS_VITORIA := 10

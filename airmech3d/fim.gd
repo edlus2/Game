@@ -15,14 +15,17 @@ func _ready() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(centro)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
+	# Compacto (separação 8, título 44): com desbloqueio + 2 missões +
+	# estatísticas a tela tem ~570 px e cabe em 648 px; antes o botão
+	# MENU PRINCIPAL caía para fora da janela (bug pego pela regressão v4).
+	v.add_theme_constant_override("separation", 8)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
 	var vitoria := Jogo.ultimo_resultado == "vitoria"
 	var titulo := Label.new()
 	titulo.text = "VITÓRIA!" if vitoria else "DERROTA"
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 56)
+	titulo.add_theme_font_size_override("font_size", 44)
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if vitoria else Color(1.0, 0.35, 0.25))
 	v.add_child(titulo)
 	var subt := Label.new()
@@ -45,6 +48,12 @@ func _ready() -> void:
 	]
 	if Jogo.modo == "sobrevivencia":
 		linhas.append("Ondas sobrevividas: %d" % Jogo.ondas_sobrevividas)
+	# Estatísticas locais (v5): números da carreira até aqui.
+	var e: Dictionary = Jogo.estatisticas
+	var partidas := int(e.get("partidas", 0))
+	var vitorias := int(e.get("vitorias", 0))
+	linhas.append("Partidas: %d  •  Vitórias: %d  •  Derrotas: %d" % [partidas, vitorias, int(e.get("derrotas", 0))])
+	linhas.append("Recorde: melhor onda %d  •  sequência de %d vitórias" % [int(e.get("melhor_onda", 0)), int(e.get("melhor_sequencia", 0))])
 	if Jogo.desbloqueou_mapa != "":
 		linhas.append("Novo mapa desbloqueado: %s!" % String(Dados.MAPAS[Jogo.desbloqueou_mapa]["nome"]))
 	# Missões diárias cumpridas nesta partida (recompensa já entrou).
@@ -63,25 +72,25 @@ func _ready() -> void:
 	if Jogo.modo == "sobrevivencia" and vitoria and Jogo.ondas_sobrevividas >= Dados.SOBREVIVENCIA_ONDAS_VITORIA and not Jogo.sobrevivencia_infinita:
 		var b_inf := Button.new()
 		b_inf.text = "CONTINUAR (INFINITO)"
-		b_inf.custom_minimum_size = Vector2(380, 54)
+		b_inf.custom_minimum_size = Vector2(380, 46)
 		b_inf.add_theme_font_size_override("font_size", 19)
 		b_inf.pressed.connect(_ao_continuar_infinito)
 		v.add_child(b_inf)
 	var b_novo := Button.new()
 	b_novo.text = "JOGAR NOVAMENTE"
-	b_novo.custom_minimum_size = Vector2(380, 54)
+	b_novo.custom_minimum_size = Vector2(380, 46)
 	b_novo.add_theme_font_size_override("font_size", 19)
 	b_novo.pressed.connect(_ao_jogar_novamente)
 	v.add_child(b_novo)
 	var b_loja := Button.new()
 	b_loja.text = "LOJA"
-	b_loja.custom_minimum_size = Vector2(380, 48)
+	b_loja.custom_minimum_size = Vector2(380, 42)
 	b_loja.add_theme_font_size_override("font_size", 18)
 	b_loja.pressed.connect(_ao_loja)
 	v.add_child(b_loja)
 	var b_menu := Button.new()
 	b_menu.text = "MENU PRINCIPAL"
-	b_menu.custom_minimum_size = Vector2(380, 48)
+	b_menu.custom_minimum_size = Vector2(380, 42)
 	b_menu.add_theme_font_size_override("font_size", 18)
 	b_menu.pressed.connect(_ao_menu)
 	v.add_child(b_menu)

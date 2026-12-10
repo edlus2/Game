@@ -25,6 +25,19 @@ var _intervalo_ia := 7.0
 var _idx_ia := 0
 var _pausado := false
 var _fim_agendado := false
+# Chefe do Sobrevivência (v5): "Destruidor" na onda 10 e a cada 5
+# ondas no infinito.
+var chefe: Nave = null
+# Dicas da primeira batalha (v5): 3 textos curtos no topo, 6 s cada.
+var _dicas_ativas := false
+var _dica_idx := 0
+var _tempo_dica := 0.0
+const DICAS := [
+	"Mova com A/D — W/S ajustam a altitude da nave",
+	"ESPAÇO transforma em MECH — só o mech captura bases",
+	"Teclas 1/2/3 lançam tropas — Q, E e F são os poderes",
+]
+const DICA_DURACAO := 6.0
 # Sobrevivência (v3).
 var onda_atual := 0
 var em_preparo := false
@@ -79,6 +92,8 @@ func _ready() -> void:
 		onda_atual = Jogo.onda_inicial_sobrevivencia - 1
 		em_preparo = true
 		tempo_preparo = Dados.SOBREVIVENCIA_PREPARO
+	# Dicas só na primeira batalha do jogador (partidas == 0).
+	_dicas_ativas = int(Jogo.estatisticas.get("partidas", 0)) == 0
 	pronto = true
 
 func _construir_terreno() -> void:
@@ -172,9 +187,16 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("transformar"):
 		if nave_jogador != null and is_instance_valid(nave_jogador):
 			nave_jogador.alternar_modo()
+	if Input.is_action_just_pressed("poder_missil"):
+		_usar_poder_jogador("missil")
+	if Input.is_action_just_pressed("poder_escudo"):
+		_usar_poder_jogador("escudo")
+	if Input.is_action_just_pressed("poder_reparo"):
+		_usar_poder_jogador("reparo")
 	if not pronto or _pausado or Jogo.estado != Jogo.Estado.JOGANDO:
 		return
 	Jogo.tick(delta)
+	_atualizar_dicas(delta)
 	if Jogo.modo == "sobrevivencia":
 		_atualizar_sobrevivencia(delta)
 	else:
@@ -193,6 +215,33 @@ func _process(delta: float) -> void:
 ## perto do meio do mapa. No modo mech a câmera aproxima ~13%
 ## (zoom 0.87 na v5, transição de ~0,4 s) e afasta ao voltar para nave —
 ## sem perder as bases de vista nem travar o movimento.
+## Poder do jogador (Q/E/F): sem energia ou em cooldown, som de erro.
+func _usar_poder_jogador(id: String) -> void:
+	if not pronto or _pausado or Jogo.estado != Jogo.Estado.JOGANDO:
+		return
+	if nave_jogador == null or not is_instance_valid(nave_jogador):
+		return
+	if not nave_jogador.usar_poder(id, true):
+		Sons.tocar("erro")
+
+## Dicas da primeira batalha: um texto por vez, 6 s cada, depois somem.
+func _atualizar_dicas(delta: float) -> void:
+	if not _dicas_ativas:
+		return
+	if _dica_idx >= DICAS.size():
+		_dicas_ativas = false
+		hud.ocultar_dica()
+		return
+	_tempo_dica += delta
+	if _tempo_dica >= DICA_DURACAO:
+		_tempo_dica = 0.0
+		_dica_idx += 1
+		if _dica_idx >= DICAS.size():
+			_dicas_ativas = false
+			hud.ocultar_dica()
+			return
+	hud.mostrar_dica(String(DICAS[_dica_idx]))
+
 func _atualizar_camera(delta: float) -> void:
 	if nave_jogador == null or not is_instance_valid(nave_jogador) or camera == null:
 		return
@@ -281,11 +330,56 @@ func _composicao_onda(n: int) -> Array[String]:
 
 func _iniciar_onda(n: int) -> void:
 	onda_atual = n
-	_fila_onda = _composicao_onda(n)
+	if _e_onda_chefe(n):
+		# Onda do chefe: Destruidor + escolta de 4 tropas.
+		_criar_chefe()
+		_fila_onda = []
+		for id in Dados.CHEFE_ESCOLTA:
+			_fila_onda.append(id)
+	else:
+		_fila_onda = _composicao_onda(n)
 	_tempo_spawn_onda = 0.0
 	em_preparo = false
 	Sons.tocar("onda")
 	print("[BATALHA] onda %d: %d inimigos" % [n, _fila_onda.size()])
+
+## Onda 10 é do chefe; no infinito, de novo a cada 5 ondas (15, 20...).
+func _e_onda_chefe(n: int) -> bool:
+	return n == Dados.SOBREVIVENCIA_ONDAS_VITORIA or (n > Dados.SOBREVIVENCIA_ONDAS_VITORIA and (n - Dados.SOBREVIVENCIA_ONDAS_VITORIA) % 5 == 0)
+
+## Cria o Destruidor: nave-chefe grande (HP 800), lenta, dano alto,
+## cor roxa distinta, que patrulha em direção à base do jogador.
+func _criar_chefe() -> void:
+	chefe = Nave.new()
+	chefe.dono = 1
+	chefe.e_jogador = false
+	chefe.e_chefe = true
+	chefe.velocidade = Dados.CHEFE_VELOCIDADE
+	chefe.hp_max = Dados.CHEFE_HP * Jogo.dif_hp_mult()
+	chefe.hp = chefe.hp_max
+	chefe.dano = Dados.CHEFE_DANO
+	chefe.dano_mult = Jogo.dif_dano_mult()
+	chefe.intervalo_ataque = 1.2
+	add_child(chefe)
+	chefe.global_position = Vector3(68, Terreno.altura(68, 0) + 7.0, 0)
+	chefe.definir_patrulha([Vector3(40, 0, 0), Vector3(-40, 0, 6), Vector3(-55, 0, -6)])
+	naves.append(chefe)
+	Sons.tocar("chefe")
+	print("[BATALHA] chefe Destruidor na onda %d (HP %.0f)" % [onda_atual, chefe.hp_max])
+
+## O chefe invoca 2 tropas a cada 20 s enquanto vive.
+func _invocar_tropas_chefe(origem: Nave) -> void:
+	for i in range(2):
+		var t := Tropa.new()
+		t.dono = 1
+		t.tipo = "soldado" if i == 0 else "tanque"
+		t.hp_mult = (1.0 + 0.08 * float(onda_atual - 1)) * Jogo.dif_hp_mult()
+		t.dano_mult = Jogo.dif_dano_mult()
+		add_child(t)
+		var pos := origem.global_position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
+		pos.y = Terreno.altura(pos.x, pos.z)
+		t.global_position = pos
+		tropas.append(t)
 
 func _spawn_onda_um() -> void:
 	if _fila_onda.is_empty():
@@ -307,6 +401,9 @@ func _inimigos_onda_vivos() -> int:
 	for t in tropas:
 		if is_instance_valid(t) and t.dono == 1:
 			qtd += 1
+	# O chefe conta como inimigo da onda: a onda 10 só termina morto.
+	if chefe != null and is_instance_valid(chefe) and not chefe.esta_morto():
+		qtd += 1
 	return qtd
 
 func _atualizar_sobrevivencia(delta: float) -> void:
@@ -423,6 +520,30 @@ func objetivo_para(dono: int, de_pos: Vector3) -> Node3D:
 	# Sobrevivência: tudo do inimigo mira a base do jogador.
 	if Jogo.modo == "sobrevivencia" and dono == 1:
 		return base_principal(0)
+	# IA mais esperta (v5): defende a própria base sob ataque;
+	# senão, marcha para a base inimiga mais fraca (no Fácil,
+	# metade das vezes vai para a mais próxima, como antes).
+	if dono == 1:
+		if base_sob_ataque(1):
+			return base_principal(1)
+		var fraca: Base = null
+		var fracao := 2.0
+		var perto: Base = null
+		var dist_p := 1e9
+		for b in bases:
+			if b.dono == dono or b.esta_morto():
+				continue
+			var f := b.hp / b.hp_max
+			if f < fracao:
+				fracao = f
+				fraca = b
+			var d := de_pos.distance_to(b.global_position)
+			if d < dist_p:
+				dist_p = d
+				perto = b
+		if Jogo.dificuldade == "facil" and randf() < 0.5:
+			return perto
+		return fraca
 	var melhor: Base = null
 	var melhor_dist := 1e9
 	for b in bases:
@@ -433,6 +554,33 @@ func objetivo_para(dono: int, de_pos: Vector3) -> Node3D:
 			melhor_dist = d
 			melhor = b
 	return melhor
+
+## Quantas bases um lado controla (a IA usa para priorizar captura).
+func bases_de(dono: int) -> int:
+	var qtd := 0
+	for b in bases:
+		if b != null and is_instance_valid(b) and b.dono == dono:
+			qtd += 1
+	return qtd
+
+## A base principal de um lado está sob ataque? Sim quando há
+## inimigos perto dela (14 m) ou quando ela já perdeu metade do HP.
+func base_sob_ataque(dono: int) -> bool:
+	var base := base_principal(dono)
+	if base == null or base.esta_morto():
+		return false
+	if base.hp < base.hp_max * 0.5:
+		return true
+	for u in todas_unidades():
+		if u == null or not is_instance_valid(u):
+			continue
+		if int(u.get("dono")) == dono:
+			continue
+		if u is Base:
+			continue
+		if (u as Node3D).global_position.distance_to(base.global_position) <= 14.0:
+			return true
+	return false
 
 func todas_unidades() -> Array:
 	var lista: Array = []

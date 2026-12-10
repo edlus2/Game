@@ -50,6 +50,11 @@ const TEMAS := {
 		"terra": Color(0.5, 0.3, 0.15), "chao": Color(0.2, 0.15, 0.14),
 		"claro_altura": Color(0.6, 0.35, 0.2), "amp": 1.8,
 	},
+	"selva": {
+		"grama": Color(0.1, 0.35, 0.14), "grama_clara": Color(0.16, 0.45, 0.2),
+		"terra": Color(0.4, 0.3, 0.18), "chao": Color(0.12, 0.3, 0.16),
+		"claro_altura": Color(0.3, 0.5, 0.25), "amp": 1.2,
+	},
 }
 
 static var tema_atual: String = "planicie"
@@ -209,6 +214,11 @@ static func decoracoes() -> Node3D:
 			continue
 		var y := altura(x, z)
 		match tema_atual:
+			"selva":
+				if colocadas % 3 == 2:
+					raiz.add_child(_ruina(Vector3(x, y, z), rng.randf_range(0.9, 1.5)))
+				else:
+					raiz.add_child(_pinheiro(Vector3(x, y, z), rng.randf_range(1.5, 2.4), false))
 			"vulcao":
 				if colocadas % 3 == 0:
 					raiz.add_child(_lava(Vector3(x, y, z), rng.randf_range(1.2, 2.4)))
@@ -325,6 +335,19 @@ static func _cristal(pos: Vector3, escala: float) -> Node3D:
 	mi.rotation.z = 0.25
 	mi.material_override = gelo
 	n.add_child(mi)
+	return n
+
+## Selva (v5): ruína de pedra antiga (blocos cinza-esverdeados).
+static func _ruina(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	var pedra := _mat(Color(0.45, 0.48, 0.42))
+	var musgo := _mat(Color(0.2, 0.4, 0.18))
+	_caixa_no(n, Vector3(2.2, 1.2, 0.8), Vector3(0, 0.6, 0), pedra)
+	_caixa_no(n, Vector3(0.8, 2.0, 0.8), Vector3(-0.9, 1.0, 0.2), pedra)
+	_caixa_no(n, Vector3(1.0, 0.5, 0.7), Vector3(0.6, 1.4, 0.1), pedra)
+	_caixa_no(n, Vector3(2.3, 0.25, 0.9), Vector3(0, 1.3, 0), musgo)
 	return n
 
 ## Vulcão (v4): poça de lava com brilho, pedra vulcânica escura e

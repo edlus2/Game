@@ -23,6 +23,7 @@ var _morto := false
 var _tempo_busca := 0.0
 var _tempo_caminho := 0.0
 var _tempo_cura := 0.0
+var _voa := false # Drone de Combate: voa 3 m acima do terreno.
 var _agente: NavigationAgent3D
 var _inimigos_perto: Array[Node3D] = []
 var _visual: Node3D
@@ -32,10 +33,21 @@ func _ready() -> void:
 	def = Dados.TROPAS[tipo]
 	hp_max = float(def["hp"]) * hp_mult
 	hp = hp_max
+	_voa = bool(def.get("voa", false))
 	collision_layer = 1 << dono
 	collision_mask = 0
 	floor_snap_length = 0.0
 	add_to_group("unidades")
+	# Corpo físico da tropa (só para ser DETECTADA: mask 0, então não
+	# colide com nada e o movimento não muda). Sem forma, o corpo não
+	# existe para a física e nenhuma Area3D de visão o enxergava — as
+	# tropas nunca se atacavam e o Míssil nunca achava alvo (bug v1).
+	var corpo := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.8
+	cap.height = 2.0
+	corpo.shape = cap
+	add_child(corpo)
 	_agente = NavigationAgent3D.new()
 	_agente.radius = 0.8
 	_agente.height = 2.0
@@ -178,6 +190,29 @@ func _construir_visual() -> void:
 			tubo.position = Vector3(lado, 1.6, -0.2)
 			tubo.material_override = mat_escuro
 			_visual.add_child(tubo)
+	elif tipo == "drone":
+		# Drone voador: corpo compacto com 4 rotores (discos finos).
+		var corpo_d := MeshInstance3D.new()
+		var esf_d := SphereMesh.new()
+		esf_d.radius = 0.55
+		esf_d.height = 1.1
+		corpo_d.mesh = esf_d
+		corpo_d.scale = Vector3(1.2, 0.6, 1.2)
+		corpo_d.position.y = 1.2
+		corpo_d.material_override = mat
+		_visual.add_child(corpo_d)
+		_adicionar_caixa(Vector3(0.3, 0.3, 0.3), Vector3(0, 1.2, -0.5), mat_escuro)
+		for px in [-0.8, 0.8]:
+			for pz in [-0.8, 0.8]:
+				var rotor := MeshInstance3D.new()
+				var cil_r := CylinderMesh.new()
+				cil_r.top_radius = 0.45
+				cil_r.bottom_radius = 0.45
+				cil_r.height = 0.06
+				rotor.mesh = cil_r
+				rotor.position = Vector3(px, 1.6, pz)
+				rotor.material_override = mat_escuro
+				_visual.add_child(rotor)
 	else: # artilharia
 		_adicionar_caixa(Vector3(1.3, 0.5, 1.7), Vector3(0, 0.55, 0), mat)
 		var cano := MeshInstance3D.new()
@@ -269,7 +304,8 @@ func _physics_process(delta: float) -> void:
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 
 func _fixar_altura() -> void:
-	global_position.y = Terreno.altura(global_position.x, global_position.z)
+	# Drone: voa 3 m acima do terreno; as outras andam no chão.
+	global_position.y = Terreno.altura(global_position.x, global_position.z) + (3.0 if _voa else 0.0)
 
 func _olhar_para(ponto: Vector3, delta: float) -> void:
 	var dir := ponto - global_position
