@@ -38,6 +38,7 @@ var _altura_extra := 0.0 # W/S ajustam a altitude de voo (hover + extra).
 var _transformando := 0.0 # > 0: animação de transformação em curso.
 var _modo_alvo := ""
 var _y_inicio_transformacao := 0.0
+var _regen := 0.0 # HP/s da nave equipada (Fênix regenera devagar).
 # IA de transformação: voa até a base neutra e vira mech para capturar.
 var _tempo_decisao := 2.0
 var _alvo_captura: Base = null
@@ -52,6 +53,7 @@ func _ready() -> void:
 		hp = hp_max
 		dano = 10.0 * float(nd["dano_mult"])
 		intervalo_ataque = 0.8 * float(nd["int_mult"])
+		_regen = float(nd.get("regen", 0.0))
 	collision_layer = 1 << dono
 	collision_mask = 0
 	floor_snap_length = 0.0
@@ -143,6 +145,9 @@ func _construir_visual() -> void:
 			"colosso":
 				corpo = Vector3(2.4, 0.8, 3.6)
 				asa = Vector3(6.0, 0.24, 1.8)
+			"fenix":
+				corpo = Vector3(1.3, 0.5, 3.6)
+				asa = Vector3(4.8, 0.16, 1.2)
 	_adicionar_caixa(_visual, corpo, Vector3(0, 0, 0), mat)
 	_adicionar_caixa(_visual, asa, Vector3(0, 0, 0.2), mat)
 	_adicionar_caixa(_visual, Vector3(1.8, 0.16, 0.9), Vector3(0, 0.1, 1.5), mat_escuro)
@@ -164,6 +169,15 @@ func _construir_visual() -> void:
 		motor.position = Vector3(lado, 0, 1.7)
 		motor.material_override = mat_brilho
 		_visual.add_child(motor)
+	# Fênix: pontas das asas com brasa laranja (tons de fogo).
+	if dono == 0 and Jogo.nave_equipada == "fenix":
+		var mat_fogo := StandardMaterial3D.new()
+		mat_fogo.albedo_color = Color(1.0, 0.45, 0.1)
+		mat_fogo.emission_enabled = true
+		mat_fogo.emission = Color(1.0, 0.4, 0.08)
+		mat_fogo.emission_energy_multiplier = 1.8
+		for lado in [-2.3, 2.3]:
+			_adicionar_caixa(_visual, Vector3(0.3, 0.2, 1.0), Vector3(lado, 0, 0.2), mat_fogo)
 	# Visual do mech (mesma cor/skin): pernas, torso, braços e cabeça.
 	_visual_mech = Node3D.new()
 	_visual_mech.visible = false
@@ -248,6 +262,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		global_position.y = Terreno.altura(global_position.x, global_position.z)
 		_tempo_mech += delta
+	# Regeneração (Fênix): recupera HP devagar enquanto vive.
+	if e_jogador and _regen > 0.0 and hp < hp_max:
+		hp = minf(hp_max, hp + _regen * delta)
 	# Ataque automático.
 	if _alvo != null:
 		if _cooldown_ataque <= 0.0:

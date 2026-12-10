@@ -1,5 +1,5 @@
 class_name Dados
-## Definições do AirMech 3D (v3). Tudo em código, sem binários.
+## Definições do AirMech 3D (v4). Tudo em código, sem binários.
 ## dono: 0 = jogador (azul), 1 = inimigo (vermelho), 2 = neutro (cinza).
 ## preco_moedas: 0 = já é sua; maior que 0 = precisa comprar na loja.
 ## Mapa de lado (v3): 160 de largura em X por 60 em Z; bases ao
@@ -13,11 +13,12 @@ const TROPAS := {
 	"fogueteiro": {"nome": "Fogueteiro", "custo": 45, "hp": 50, "dano": 30, "velocidade": 4.0, "alcance": 10.0, "visao": 14.0, "cooldown": 9.0, "preco_moedas": 350, "area": 4.0, "descricao": "Foguetes com dano em área. Lento."},
 	"cerco": {"nome": "Canhão de Cerco", "custo": 60, "hp": 70, "dano": 45, "velocidade": 3.0, "alcance": 20.0, "visao": 22.0, "cooldown": 12.0, "preco_moedas": 450, "area": 3.0, "descricao": "Canhão pesado. Demole bases de longe."},
 	"engenheiro": {"nome": "Engenheiro", "custo": 25, "hp": 35, "dano": 5, "velocidade": 5.0, "alcance": 3.0, "visao": 10.0, "cooldown": 5.0, "preco_moedas": 250, "area": 0.0, "cura": 4.0, "descricao": "Cura aliados próximos (4 HP/s). Atira pouco."},
+	"lanca_misseis": {"nome": "Lança-mísseis", "custo": 55, "hp": 40, "dano": 35, "velocidade": 4.0, "alcance": 16.0, "visao": 18.0, "cooldown": 10.0, "preco_moedas": 550, "area": 5.0, "descricao": "Mísseis com dano em área. Alcance longo."},
 }
 
 const ORDEM_TROPAS := ["soldado", "tanque", "artilharia"]
-const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro"]
-const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro"]
+const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis"]
+const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis"]
 
 ## Naves comandantes: multiplicadores sobre a base do Falcão
 ## (velocidade 20, HP 120, dano 10, intervalo de ataque 0,8 s).
@@ -27,9 +28,10 @@ const NAVES := {
 	"tita": {"nome": "Titã", "preco": 500, "vel_mult": 0.7, "hp_mult": 1.6, "dano_mult": 1.5, "int_mult": 1.15, "descricao": "Lenta e pesada, mas aguenta tudo e bate forte."},
 	"vespa": {"nome": "Vespa", "preco": 180, "vel_mult": 1.7, "hp_mult": 0.6, "dano_mult": 0.9, "int_mult": 1.0, "descricao": "Veloz demais, mas frágil e com dano menor."},
 	"colosso": {"nome": "Colosso", "preco": 700, "vel_mult": 0.5, "hp_mult": 2.2, "dano_mult": 1.8, "int_mult": 1.3, "descricao": "Uma fortaleza voadora. Lenta, ataca devagar, destrói tudo."},
+	"fenix": {"nome": "Fênix", "preco": 900, "vel_mult": 1.1, "hp_mult": 1.1, "dano_mult": 1.1, "int_mult": 1.0, "regen": 2.0, "descricao": "Regenera HP devagar. Equilibrada, com tons de fogo."},
 }
 
-const ORDEM_NAVES := ["falcao", "trovao", "tita", "vespa", "colosso"]
+const ORDEM_NAVES := ["falcao", "trovao", "tita", "vespa", "colosso", "fenix"]
 
 ## Skins: só mudam as cores (por código) da nave e das tropas do jogador.
 const SKINS := {
@@ -39,9 +41,10 @@ const SKINS := {
 	"esmeralda": {"nome": "Esmeralda", "preco": 150, "cor": Color(0.15, 0.8, 0.45)},
 	"sombra": {"nome": "Sombra", "preco": 200, "cor": Color(0.18, 0.12, 0.3)},
 	"oceano": {"nome": "Oceano", "preco": 200, "cor": Color(0.1, 0.6, 0.9)},
+	"vulcao": {"nome": "Vulcão", "preco": 250, "cor": Color(0.9, 0.25, 0.1)},
 }
 
-const ORDEM_SKINS := ["padrao", "dourada", "carmesim", "esmeralda", "sombra", "oceano"]
+const ORDEM_SKINS := ["padrao", "dourada", "carmesim", "esmeralda", "sombra", "oceano", "vulcao"]
 
 ## Dificuldade da IA (v3): vale para Campanha, Batalha Rápida e
 ## Sobrevivência (escala as ondas). Persistida no config.
@@ -58,16 +61,29 @@ const ORDEM_DIFICULDADES := ["facil", "normal", "dificil"]
 const MAPAS := {
 	"mapa1": {"nome": "Planície", "tema": "planicie", "intervalo_ia": 9.0, "hp_mult_inimigo": 1.0, "proximo": "mapa2", "neutras": [Vector2(-20, 0), Vector2(20, 0)]},
 	"mapa2": {"nome": "Deserto", "tema": "deserto", "intervalo_ia": 8.0, "hp_mult_inimigo": 1.1, "proximo": "mapa3", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
-	"mapa3": {"nome": "Neve", "tema": "neve", "intervalo_ia": 7.0, "hp_mult_inimigo": 1.2, "proximo": "", "neutras": [Vector2(-20, -6), Vector2(20, 6)]},
+	"mapa3": {"nome": "Neve", "tema": "neve", "intervalo_ia": 7.0, "hp_mult_inimigo": 1.2, "proximo": "mapa4", "neutras": [Vector2(-20, -6), Vector2(20, 6)]},
+	"mapa4": {"nome": "Vulcão", "tema": "vulcao", "intervalo_ia": 6.0, "hp_mult_inimigo": 1.3, "proximo": "", "neutras": [Vector2(-22, -6), Vector2(22, 6)]},
 }
 
-const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3"]
+const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3", "mapa4"]
 
 ## Sobrevivência (v3): 10 ondas para vencer (depois, infinito).
 const SOBREVIVENCIA_ONDAS_VITORIA := 10
 const SOBREVIVENCIA_PREPARO := 10.0
 const MOEDAS_POR_ONDA := 20
 const MOEDAS_VITORIA_SOBREVIVENCIA := 100
+
+## Missões diárias (v4): as mesmas 3 para todo mundo naquele dia,
+## resetadas à meia-noite (a data é a chave). tipo "soma" acumula
+## (vitórias); tipo "max" guarda o melhor da partida (neutras num
+## só jogo, maior onda sobrevivida).
+const MISSOES := {
+	"vencer_batalha": {"nome": "Vença 1 batalha", "descricao": "Vença qualquer partida.", "meta": 1, "recompensa": 50, "tipo": "soma"},
+	"capturar_neutras": {"nome": "Capture 2 bases neutras numa partida", "descricao": "Capture as 2 bases neutras no mesmo jogo.", "meta": 2, "recompensa": 75, "tipo": "max"},
+	"onda5": {"nome": "Sobreviva até a onda 5 no Sobrevivência", "descricao": "Chegue à onda 5 sem perder a base.", "meta": 5, "recompensa": 100, "tipo": "max"},
+}
+
+const ORDEM_MISSOES := ["vencer_batalha", "capturar_neutras", "onda5"]
 
 const CORES_DONO := {
 	0: Color(0.25, 0.55, 1.0),

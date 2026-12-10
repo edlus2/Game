@@ -4,6 +4,9 @@ extends Node
 
 var _jogadores: Array[AudioStreamPlayer] = []
 var _streams: Dictionary = {}
+## Último som tocado (o teste confere o som certo de cada evento;
+## ouvir de verdade só dá no computador do jogador).
+var ultimo_tocado: String = ""
 
 func _ready() -> void:
 	for i in range(6):
@@ -19,6 +22,12 @@ func _ready() -> void:
 	_streams["derrota"] = _gerar_tom([392.0, 330.0, 262.0], 0.7, 0.6, false)
 	_streams["moeda"] = _gerar_tom([988.0, 1319.0], 0.25, 0.6, false)
 	_streams["transformar"] = _gerar_tom([330.0, 660.0, 990.0], 0.4, 0.6, false)
+	# Sons novos da v4 (todos sintetizados por código, sem arquivos).
+	_streams["comprar"] = _gerar_tom([988.0, 1319.0, 1760.0], 0.35, 0.6, false)
+	_streams["equipar"] = _gerar_tom([660.0, 880.0], 0.2, 0.6, false)
+	_streams["erro"] = _gerar_tom([180.0, 140.0], 0.3, 0.6, true)
+	_streams["onda"] = _gerar_tom([330.0, 440.0, 550.0, 660.0], 0.5, 0.6, false)
+	_streams["desbloqueio"] = _gerar_tom([659.0, 784.0, 988.0, 1319.0], 0.55, 0.6, false)
 
 func _gerar_tom(freqs: Array, dur: float, volume: float, ruido: bool) -> AudioStreamWAV:
 	var taxa := 22050
@@ -45,6 +54,7 @@ func _gerar_tom(freqs: Array, dur: float, volume: float, ruido: bool) -> AudioSt
 func tocar(nome: String) -> void:
 	if not _streams.has(nome):
 		return
+	ultimo_tocado = nome
 	for p in _jogadores:
 		if not p.playing:
 			p.stream = _streams[nome]

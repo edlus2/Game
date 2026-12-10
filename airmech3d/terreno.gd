@@ -45,6 +45,11 @@ const TEMAS := {
 		"terra": Color(0.55, 0.5, 0.42), "chao": Color(0.85, 0.88, 0.94),
 		"claro_altura": Color(0.65, 0.75, 0.9), "amp": 1.5,
 	},
+	"vulcao": {
+		"grama": Color(0.22, 0.18, 0.18), "grama_clara": Color(0.35, 0.28, 0.24),
+		"terra": Color(0.5, 0.3, 0.15), "chao": Color(0.2, 0.15, 0.14),
+		"claro_altura": Color(0.6, 0.35, 0.2), "amp": 1.8,
+	},
 }
 
 static var tema_atual: String = "planicie"
@@ -204,6 +209,13 @@ static func decoracoes() -> Node3D:
 			continue
 		var y := altura(x, z)
 		match tema_atual:
+			"vulcao":
+				if colocadas % 3 == 0:
+					raiz.add_child(_lava(Vector3(x, y, z), rng.randf_range(1.2, 2.4)))
+				elif colocadas % 3 == 1:
+					raiz.add_child(_pedra_vulcanica(Vector3(x, y, z), rng.randf_range(0.8, 1.8)))
+				else:
+					raiz.add_child(_brasa(Vector3(x, y, z), rng.randf_range(0.8, 1.5)))
 			"deserto":
 				if colocadas % 2 == 0:
 					raiz.add_child(_cacto(Vector3(x, y, z), rng.randf_range(0.8, 1.4)))
@@ -312,5 +324,60 @@ static func _cristal(pos: Vector3, escala: float) -> Node3D:
 	mi.position.y = 1.2
 	mi.rotation.z = 0.25
 	mi.material_override = gelo
+	n.add_child(mi)
+	return n
+
+## Vulcão (v4): poça de lava com brilho, pedra vulcânica escura e
+## brasa (cristal laranja emissivo).
+static func _lava(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	var lava := _mat(Color(1.0, 0.35, 0.05), 0.4)
+	(lava as StandardMaterial3D).emission_enabled = true
+	(lava as StandardMaterial3D).emission = Color(1.0, 0.35, 0.05)
+	(lava as StandardMaterial3D).emission_energy_multiplier = 1.6
+	var mi := MeshInstance3D.new()
+	var cil := CylinderMesh.new()
+	cil.top_radius = 1.6
+	cil.bottom_radius = 1.6
+	cil.height = 0.15
+	mi.mesh = cil
+	mi.position.y = 0.1
+	mi.material_override = lava
+	n.add_child(mi)
+	return n
+
+static func _pedra_vulcanica(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	var escuro := _mat(Color(0.1, 0.09, 0.1))
+	var mi := MeshInstance3D.new()
+	var esf := SphereMesh.new()
+	esf.radius = 1.0
+	esf.height = 2.0
+	mi.mesh = esf
+	mi.scale = Vector3(1.4, 0.8, 1.1)
+	mi.position.y = 0.35
+	mi.material_override = escuro
+	n.add_child(mi)
+	return n
+
+static func _brasa(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	var fogo := _mat(Color(1.0, 0.45, 0.1), 0.3)
+	(fogo as StandardMaterial3D).emission_enabled = true
+	(fogo as StandardMaterial3D).emission = Color(1.0, 0.4, 0.08)
+	(fogo as StandardMaterial3D).emission_energy_multiplier = 1.4
+	var mi := MeshInstance3D.new()
+	var prisma := PrismMesh.new()
+	prisma.size = Vector3(0.8, 2.0, 0.8)
+	mi.mesh = prisma
+	mi.position.y = 1.0
+	mi.rotation.z = -0.2
+	mi.material_override = fogo
 	n.add_child(mi)
 	return n

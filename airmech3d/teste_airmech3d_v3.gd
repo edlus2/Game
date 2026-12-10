@@ -87,7 +87,7 @@ func _process(delta: float) -> bool:
 				_check(jogo.moedas == 150, "bônus de lançamento: +150 moedas (%d)" % jogo.moedas)
 				var menu = _cena("Menu")
 				_check(menu != null, "menu carregou")
-				_check(_achar_rotulo(menu, "v3") != null, "menu mostra v3")
+				_check(_achar_rotulo(menu, "v4") != null, "menu mostra v4")
 				_check(_achar_botao(menu, "LOJA") != null, "botao LOJA existe no menu")
 				_foto("menu-v3.png")
 				_clicar(_achar_botao(menu, "JOGAR"))
@@ -184,7 +184,9 @@ func _process(delta: float) -> bool:
 				_check(_achar_rotulo(fim, "VITÓRIA!") != null, "sobrevivência mostra VITÓRIA!")
 				_check(_achar_rotulo(fim, "Ondas sobrevividas: 10") != null, "fim mostra 10 ondas")
 				_check(_achar_rotulo(fim, "Moedas ganhas: +300") != null, "fim mostra +300 moedas (10 ondas + vitória)")
-				_check(jogo.moedas == 450, "moedas 150 -> 450 (%d)" % jogo.moedas)
+				# v4: vencer a Sobrevivência com 10 ondas completa as
+				# missões 1 (+50) e 3 (+100) -> 150 + 300 + 150 = 600.
+				_check(jogo.moedas == 600, "moedas 150 -> 600 (300 da partida + 150 de missões) (%d)" % jogo.moedas)
 				_check(_achar_botao(fim, "CONTINUAR (INFINITO)") != null, "botão CONTINUAR (INFINITO) existe")
 				_foto("fim-sobrevivencia-v3.png")
 				_clicar(_achar_botao(fim, "CONTINUAR (INFINITO)"))
@@ -208,7 +210,9 @@ func _process(delta: float) -> bool:
 				_check(_achar_rotulo(fim, "DERROTA") != null, "infinito mostra DERROTA")
 				_check(_achar_rotulo(fim, "Ondas sobrevividas: 10") != null, "fim do infinito mostra 10 ondas")
 				_check(_achar_rotulo(fim, "Moedas ganhas: +200") != null, "fim do infinito mostra +200 moedas")
-				_check(jogo.moedas == 650, "moedas 450 -> 650 (%d)" % jogo.moedas)
+				# v4: as missões 1 e 3 já foram resgatadas; só somam os
+				# +200 da derrota -> 600 + 200 = 800.
+				_check(jogo.moedas == 800, "moedas 600 -> 800 (%d)" % jogo.moedas)
 				_clicar(_achar_botao(fim, "MENU PRINCIPAL"))
 				_avancar()
 		13:

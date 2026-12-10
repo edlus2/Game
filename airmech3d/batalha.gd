@@ -32,6 +32,11 @@ var tempo_preparo := 0.0
 var _fila_onda: Array[String] = []
 var _tempo_spawn_onda := 0.0
 var _intervalo_spawn_onda := 0.4
+# Zoom da câmera no modo mech (v4): 1.0 na nave, 0.75 no mech
+# (~25% mais perto, transição de ~0,4 s).
+var _zoom_atual := 1.0
+const ZOOM_MECH := 0.75
+const TEMPO_ZOOM := 0.4
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -182,15 +187,26 @@ func _process(delta: float) -> void:
 ## Câmera de lado (v3): olha do sul (+Z) para o norte, com a base do
 ## jogador à ESQUERDA e a inimiga à DIREITA. Segue a nave do jogador
 ## (X travado nos limites) e mostra as duas bases quando ele está
-## perto do meio do mapa.
+## perto do meio do mapa. No modo mech (v4) a câmera aproxima ~25%
+## (zoom 0.75, transição de ~0,4 s) e afasta ao voltar para nave —
+## sem perder as bases de vista nem travar o movimento.
 func _atualizar_camera(delta: float) -> void:
 	if nave_jogador == null or not is_instance_valid(nave_jogador) or camera == null:
 		return
+	var alvo_zoom := ZOOM_MECH if nave_jogador.modo == "mech" else 1.0
+	_zoom_atual = move_toward(_zoom_atual, alvo_zoom, (1.0 - ZOOM_MECH) * delta / TEMPO_ZOOM)
 	var alvo := nave_jogador.global_position
 	var cam_x := clampf(alvo.x, -30.0, 30.0)
-	var desejada := Vector3(cam_x, 38.0, 66.0)
+	var desejada := Vector3(cam_x, 3.0 + 35.0 * _zoom_atual, 66.0 * _zoom_atual)
 	camera.global_position = camera.global_position.lerp(desejada, minf(1.0, delta * 3.0))
 	camera.look_at(Vector3(cam_x, 3.0, 0), Vector3.UP)
+
+## Distância atual da câmera até a unidade do jogador (o teste mede
+## o zoom por aqui: no mech fica ~25% mais perto que na nave).
+func distancia_camera() -> float:
+	if camera == null or nave_jogador == null or not is_instance_valid(nave_jogador):
+		return -1.0
+	return camera.global_position.distance_to(nave_jogador.global_position)
 
 func _atualizar_capturas() -> void:
 	for b in bases:
@@ -265,6 +281,7 @@ func _iniciar_onda(n: int) -> void:
 	_fila_onda = _composicao_onda(n)
 	_tempo_spawn_onda = 0.0
 	em_preparo = false
+	Sons.tocar("onda")
 	print("[BATALHA] onda %d: %d inimigos" % [n, _fila_onda.size()])
 
 func _spawn_onda_um() -> void:

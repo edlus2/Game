@@ -1,9 +1,27 @@
-# AirMech 3D — v3 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v4 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
+
+## Novidades da v4
+
+- **Zoom da câmera no modo mech**: ao transformar, a câmera aproxima
+  ~25% (transição de ~0,4 s) e afasta ao voltar para nave. Com o mech
+  no meio do mapa, o centro da base inimiga fica na borda da tela (a
+  plataforma segue visível e o minimapa mostra tudo).
+- **Sons distintos**: compra (arpejo), equipar, erro (sem moedas),
+  início de onda na Sobrevivência e desbloqueio de mapa — todos
+  sintetizados por código, sem arquivos de áudio.
+- **Missões diárias de moedas**: 3 por dia (vencer 1 batalha +50,
+  capturar 2 neutras numa partida +75, sobreviver à onda 5 +100),
+  com painel no menu e aviso na tela de fim; reset à meia-noite.
+- **Mapa 4 — Vulcão**: rocha escura, rios de lava, brasas, relevo mais
+  acidentado; desbloqueia ao vencer a Neve; IA mais forte (6 s, +30% HP).
+- **Mais conteúdo na loja**: nave Fênix (900, regenera HP), tropa
+  Lança-mísseis (550, dano 35 em área) e skin Vulcão (250). Total:
+  6 naves, 8 tropas, 7 skins, 4 mapas.
 
 ## Novidades da v3
 
@@ -57,23 +75,26 @@ completo sem copiar nada.
 | `teste_airmech3d.gd` | teste automatizado v1 (cliques reais + prints) |
 | `teste_airmech3d_v2.gd` | teste automatizado v2 (loja, mapas, desbloqueio) |
 | `teste_airmech3d_v3.gd` | teste automatizado v3 (lado, mech, sobrevivência, loja, dificuldade) |
+| `teste_airmech3d_v4.gd` | teste automatizado v4 (zoom do mech, sons, missões, Vulcão, Fênix) |
 
 ## Teste
 
 ```sh
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
-  --script res://teste_airmech3d_v3.gd -- --res=1152x648
+  --script res://teste_airmech3d_v4.gd -- --res=1152x648
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
-  --script res://teste_airmech3d_v3.gd -- --res=1600x900
+  --script res://teste_airmech3d_v4.gd -- --res=1600x900
+xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
+  --script res://teste_airmech3d_v3.gd -- --res=1152x648
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
   --script res://teste_airmech3d_v2.gd -- --res=1152x648
 ```
 
-Prints em `~/workspace/airmech3d-prints/` (os da v3 têm sufixo `-v3`).
+Prints em `~/workspace/airmech3d-prints/` (os da v4 têm sufixo `-v4`).
 
-## O que falta para a v4
+## Ideias para a v5
 
 - IA inimiga com estratégia de foco em base específica e uso do deck.
-- Mais naves/tropas/skins e mapas (ex.: pântano, vulcão).
+- Mais naves/tropas/skins e mapas (ex.: pântano).
 - Música de fundo e gravação de gameplay real.
-- Ranking ou missões diárias de moedas.
+- Ranking.

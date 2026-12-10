@@ -88,7 +88,7 @@ func _construir_ui() -> void:
 	moedas.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(moedas)
 	var rodape := Label.new()
-	rodape.text = "Godot 4.6  •  v3  •  RTS / Tower Offense 3D"
+	rodape.text = "Godot 4.6  •  v4  •  RTS / Tower Offense 3D"
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rodape.add_theme_font_size_override("font_size", 14)
 	rodape.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
@@ -96,6 +96,48 @@ func _construir_ui() -> void:
 	_painel_config = ConfigUI.construir()
 	_painel_config.visible = false
 	ui.add_child(_painel_config)
+	_construir_missoes(ui)
+
+## Painel de missões diárias (v4), no canto inferior esquerdo: as 3
+## missões do dia com progresso (ex.: 1/2), recompensa e o que já
+## foi resgatado (✓).
+func _construir_missoes(ui: CanvasLayer) -> void:
+	Jogo.verificar_missoes_dia()
+	var painel := PanelContainer.new()
+	painel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	painel.offset_left = 12
+	painel.offset_top = -140
+	painel.offset_right = 400
+	painel.offset_bottom = -12
+	ui.add_child(painel)
+	var margem := MarginContainer.new()
+	margem.add_theme_constant_override("margin_left", 12)
+	margem.add_theme_constant_override("margin_right", 12)
+	margem.add_theme_constant_override("margin_top", 8)
+	margem.add_theme_constant_override("margin_bottom", 8)
+	painel.add_child(margem)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	margem.add_child(v)
+	var titulo := Label.new()
+	titulo.name = "TituloMissoes"
+	titulo.text = "MISSÕES DIÁRIAS"
+	titulo.add_theme_font_size_override("font_size", 16)
+	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(titulo)
+	for id in Dados.ORDEM_MISSOES:
+		var d: Dictionary = Dados.MISSOES[id]
+		var prog := Jogo.progresso_missao(id)
+		var meta := int(d["meta"])
+		var feita := Jogo.missao_resgatada(id)
+		var l := Label.new()
+		l.name = "Missao_" + id
+		l.text = "%s — %d/%d  (+%d)%s" % [String(d["nome"]), mini(prog, meta), meta, int(d["recompensa"]), "  ✓" if feita else ""]
+		l.add_theme_font_size_override("font_size", 14)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if feita:
+			l.add_theme_color_override("font_color", Color(0.5, 0.95, 0.5))
+		v.add_child(l)
 
 func _ao_jogar() -> void:
 	Sons.tocar("clique")

@@ -163,6 +163,21 @@ func _construir_visual() -> void:
 		mat_verde.emission_energy_multiplier = 0.8
 		_adicionar_caixa(Vector3(0.6, 0.5, 0.3), Vector3(0, 1.1, 0.4), mat_verde)
 		_adicionar_caixa(Vector3(0.12, 0.12, 0.7), Vector3(0.3, 1.1, -0.5), mat_verde)
+	elif tipo == "lanca_misseis":
+		# Infantaria com dois tubos de mísseis nas costas.
+		_adicionar_caixa(Vector3(0.85, 1.0, 0.55), Vector3(0, 1.0, 0), mat)
+		_adicionar_caixa(Vector3(0.45, 0.45, 0.45), Vector3(0, 1.75, 0), mat_escuro)
+		for lado in [-0.3, 0.3]:
+			var tubo := MeshInstance3D.new()
+			var cil_m := CylinderMesh.new()
+			cil_m.top_radius = 0.18
+			cil_m.bottom_radius = 0.18
+			cil_m.height = 1.5
+			tubo.mesh = cil_m
+			tubo.rotation.x = PI * 0.5 - 0.35
+			tubo.position = Vector3(lado, 1.6, -0.2)
+			tubo.material_override = mat_escuro
+			_visual.add_child(tubo)
 	else: # artilharia
 		_adicionar_caixa(Vector3(1.3, 0.5, 1.7), Vector3(0, 0.55, 0), mat)
 		var cano := MeshInstance3D.new()

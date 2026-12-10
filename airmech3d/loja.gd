@@ -1,8 +1,11 @@
 extends Control
-## Loja (v2): 3 abas — Naves, Soldados e Skins. Tudo com moedas do
+## Loja (v4): 3 abas — Naves, Soldados e Skins. Tudo com moedas do
 ## jogo (ganhas em batalha + bônus de lançamento da v2); nada de
 ## dinheiro real. Comprar desbloqueia; Equipar escolhe o que vai
-## para a batalha. Sem saldo, o botão mostra "Sem moedas".
+## para a batalha. Sem saldo, o botão mostra "Sem moedas" e é
+## clicável de propósito: clicar toca o som de erro (v4). Textos
+## curtos ("COMPRAR — 900") para as 6 naves e 7 skins caberem
+## numa só linha em 1152x648 sem cortar a última carta.
 
 var _aba: String = "nave"
 var _linha: HBoxContainer
@@ -78,7 +81,7 @@ func _atualizar() -> void:
 	for f in _linha.get_children():
 		f.queue_free()
 	_botoes_item.clear()
-	# Largura adaptativa: tudo cabe numa só linha (5 naves, 4 tropas, 6 skins).
+	# Largura adaptativa: tudo cabe numa só linha (6 naves, 5 tropas, 7 skins).
 	var qtd := 0
 	match _aba:
 		"nave":
@@ -87,7 +90,7 @@ func _atualizar() -> void:
 			qtd = Dados.ORDEM_TROPAS_LOJA.size()
 		"skin":
 			qtd = Dados.ORDEM_SKINS.size()
-	var largura := clampi(int(1060 / maxi(1, qtd)) - 14, 150, 280)
+	var largura := clampi(int(1060 / maxi(1, qtd)) - 14, 140, 280)
 	match _aba:
 		"nave":
 			for id in Dados.ORDEM_NAVES:
@@ -147,14 +150,16 @@ func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, ti
 		l.add_theme_font_size_override("font_size", 16)
 		v.add_child(l)
 	var rot_preco := Label.new()
-	rot_preco.text = "Já é sua" if preco <= 0 else "Preço: %d moedas" % preco
+	rot_preco.text = "Já é sua" if preco <= 0 else "%d moedas" % preco
 	rot_preco.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rot_preco.add_theme_font_size_override("font_size", 16)
 	rot_preco.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(rot_preco)
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 44)
-	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_font_size_override("font_size", 15)
+	b.clip_text = true # Não deixa o texto do botão alargar a carta
+	# e estourar a linha em 1152x648 (v4: 6 naves e 7 skins).
 	var t := tipo
 	var i: String = id
 	b.pressed.connect(func() -> void: _acao_item(t, i))
@@ -177,7 +182,7 @@ func _atualizar_botao(tipo: String, id: String, b: Button) -> void:
 		return
 	if Jogo.possui(tipo, id):
 		if tipo == "tropa":
-			b.text = "COMPRADA ✓  —  ver no Hangar"
+			b.text = "COMPRADA ✓"
 			b.disabled = true
 		else:
 			b.text = "EQUIPAR"
@@ -185,24 +190,27 @@ func _atualizar_botao(tipo: String, id: String, b: Button) -> void:
 		return
 	var preco := Jogo.preco_de(tipo, id)
 	if Jogo.moedas >= preco:
-		b.text = "COMPRAR — %d moedas" % preco
+		b.text = "COMPRAR — %d" % preco
 		b.disabled = false
 	else:
+		# Clicável de propósito (v4): clicar sem saldo toca o som de erro.
 		b.text = "Sem moedas"
-		b.disabled = true
+		b.disabled = false
 
 func _acao_item(tipo: String, id: String) -> void:
 	if Jogo.possui(tipo, id):
 		if tipo == "nave":
 			Jogo.equipar_nave(id)
-			Sons.tocar("clique")
+			Sons.tocar("equipar")
 		elif tipo == "skin":
 			Jogo.equipar_skin(id)
-			Sons.tocar("clique")
+			Sons.tocar("equipar")
 		_atualizar()
 		return
 	if Jogo.comprar(tipo, id):
-		Sons.tocar("moeda")
+		Sons.tocar("comprar")
+	else:
+		Sons.tocar("erro")
 	_atualizar()
 
 func _cartao_nave(id: String, largura: int = 280) -> PanelContainer:

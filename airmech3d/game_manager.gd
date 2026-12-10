@@ -57,6 +57,15 @@ var dificuldade: String = "normal"
 var ondas_sobrevividas: int = 0
 var sobrevivencia_infinita: bool = false
 var onda_inicial_sobrevivencia: int = 1
+# Missões diárias (v4): progresso do dia, o que já foi resgatado e
+# o que foi cumprido na partida atual (para a tela de fim mostrar).
+# A data é a chave: à meia-noite tudo reseta.
+var missoes_data: String = ""
+var missoes_progresso: Dictionary = {}
+var missoes_resgatadas: Array[String] = []
+var missoes_cumpridas_partida: Array[String] = []
+# Teste: força a data de hoje ("" = data real do sistema).
+var data_forcada: String = ""
 
 func _ready() -> void:
 	_definir_acoes()
@@ -100,7 +109,11 @@ func _carregar_config() -> void:
 		dificuldade = String(cfg.get_value("progresso", "dificuldade", "normal"))
 		if not Dados.DIFICULDADES.has(dificuldade):
 			dificuldade = "normal"
+		missoes_data = String(cfg.get_value("missoes", "data", ""))
+		missoes_progresso = Dictionary(cfg.get_value("missoes", "progresso", {}))
+		missoes_resgatadas = Array(cfg.get_value("missoes", "resgatadas", []), TYPE_STRING, "", null)
 	_validar_progresso()
+	verificar_missoes_dia()
 	# Bônus de lançamento da v2: 150 moedas uma única vez, na primeira
 	# abertura após a atualização (não inventa moedas de partidas antigas).
 	if not bonus_v2_recebido:
@@ -144,7 +157,53 @@ func salvar_config() -> void:
 	cfg.set_value("progresso", "bonus_v2", bonus_v2_recebido)
 	cfg.set_value("progresso", "deck", deck)
 	cfg.set_value("progresso", "dificuldade", dificuldade)
+	cfg.set_value("missoes", "data", missoes_data)
+	cfg.set_value("missoes", "progresso", missoes_progresso)
+	cfg.set_value("missoes", "resgatadas", missoes_resgatadas)
 	cfg.save(CONFIG_PATH)
+
+## --- Missões diárias (v4) ---
+
+## Data de hoje (AAAA-MM-DD); o teste pode forçar outra data.
+func _data_hoje() -> String:
+	return data_forcada if data_forcada != "" else Time.get_date_string_from_system()
+
+## Se virou o dia, reseta o progresso e as recompensas do dia.
+func verificar_missoes_dia() -> void:
+	var hoje := _data_hoje()
+	if missoes_data == hoje:
+		return
+	missoes_data = hoje
+	missoes_progresso = {"vencer_batalha": 0, "capturar_neutras": 0, "onda5": 0}
+	missoes_resgatadas = []
+	salvar_config()
+
+func progresso_missao(id: String) -> int:
+	return int(missoes_progresso.get(id, 0))
+
+func missao_resgatada(id: String) -> bool:
+	return missoes_resgatadas.has(id)
+
+## Soma (vitórias) ou guarda o melhor (neutras numa partida, onda):
+## ao bater a meta, a recompensa entra sozinha e a missão vai para
+## missoes_cumpridas_partida (a tela de fim mostra o aviso).
+func _progredir_missao(id: String, valor: int) -> void:
+	verificar_missoes_dia()
+	if not Dados.MISSOES.has(id) or missoes_resgatadas.has(id):
+		return
+	var def: Dictionary = Dados.MISSOES[id]
+	var atual := int(missoes_progresso.get(id, 0))
+	if String(def["tipo"]) == "max":
+		atual = maxi(atual, valor)
+	else:
+		atual += valor
+	missoes_progresso[id] = atual
+	if atual >= int(def["meta"]):
+		missoes_resgatadas.append(id)
+		moedas += int(def["recompensa"])
+		missoes_cumpridas_partida.append(id)
+		moedas_mudaram.emit(moedas)
+	salvar_config()
 
 ## Multiplicadores da dificuldade ativa (spawn, HP e dano da IA).
 func dif_spawn_mult() -> float:
@@ -201,6 +260,11 @@ func redefinir_progresso() -> void:
 	ondas_sobrevividas = 0
 	sobrevivencia_infinita = false
 	onda_inicial_sobrevivencia = 1
+	missoes_data = ""
+	missoes_progresso = {}
+	missoes_resgatadas = []
+	missoes_cumpridas_partida = []
+	data_forcada = ""
 
 func preco_de(tipo: String, id: String) -> int:
 	match tipo:
@@ -273,6 +337,7 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = f
 	neutras_capturadas = 0
 	moedas_ganhas = 0
 	desbloqueou_mapa = ""
+	missoes_cumpridas_partida = []
 	sobrevivencia_infinita = infinito
 	onda_inicial_sobrevivencia = Dados.SOBREVIVENCIA_ONDAS_VITORIA + 1 if infinito else 1
 	ondas_sobrevividas = Dados.SOBREVIVENCIA_ONDAS_VITORIA if infinito else 0
@@ -331,6 +396,13 @@ func terminar(resultado: String) -> void:
 		# neutra capturada na partida.
 		moedas_ganhas = (MOEDAS_VITORIA if vitoria else MOEDAS_DERROTA) + MOEDAS_POR_NEUTRA * neutras_capturadas
 	moedas += moedas_ganhas
+	# Missões diárias: vitória conta em qualquer modo; neutras contam
+	# o melhor de uma só partida; onda conta a maior onda da partida.
+	if vitoria:
+		_progredir_missao("vencer_batalha", 1)
+	_progredir_missao("capturar_neutras", neutras_capturadas)
+	if modo == "sobrevivencia":
+		_progredir_missao("onda5", ondas_sobrevividas)
 	# Desbloqueio sequencial da campanha.
 	desbloqueou_mapa = ""
 	if vitoria and modo == "campanha" and Dados.MAPAS.has(mapa_id):

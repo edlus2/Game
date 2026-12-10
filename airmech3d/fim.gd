@@ -2,6 +2,11 @@ extends Control
 ## Tela de fim de partida: vitória ou derrota + estatísticas.
 
 func _ready() -> void:
+	# Som de desbloqueio (mapa novo) ou de recompensa (missão cumprida).
+	if Jogo.desbloqueou_mapa != "":
+		Sons.tocar("desbloqueio")
+	elif not Jogo.missoes_cumpridas_partida.is_empty():
+		Sons.tocar("moeda")
 	var fundo := ColorRect.new()
 	fundo.color = Color(0.06, 0.08, 0.14)
 	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -42,12 +47,16 @@ func _ready() -> void:
 		linhas.append("Ondas sobrevividas: %d" % Jogo.ondas_sobrevividas)
 	if Jogo.desbloqueou_mapa != "":
 		linhas.append("Novo mapa desbloqueado: %s!" % String(Dados.MAPAS[Jogo.desbloqueou_mapa]["nome"]))
+	# Missões diárias cumpridas nesta partida (recompensa já entrou).
+	for id in Jogo.missoes_cumpridas_partida:
+		var d: Dictionary = Dados.MISSOES[id]
+		linhas.append("Missão cumprida: %s +%d moedas" % [String(d["nome"]), int(d["recompensa"])])
 	for linha in linhas:
 		var l := Label.new()
 		l.text = String(linha)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 17)
-		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas"):
+		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas") or String(linha).begins_with("Missão"):
 			l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		v.add_child(l)
 	# Sobrevivência vencida (10 ondas): continuar no infinito.
