@@ -160,12 +160,13 @@ func _trocar_dono(novo_dono: int) -> void:
 	Sons.tocar("captura")
 	capturada.emit(self, novo_dono)
 
-func sofrer_dano(qtd: float) -> void:
+func sofrer_dano(qtd: float, fonte: Node3D = null) -> void:
 	if _morta:
 		return
 	if dono == 2:
 		return # Base neutra é invulnerável: só muda por captura.
 	hp -= qtd
+	Jogo.registrar_dano(fonte, qtd)
 	_atualizar_barra()
 	# Feedback de acerto (v5): número de dano + faísca no núcleo.
 	var pai := get_parent()

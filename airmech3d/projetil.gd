@@ -10,6 +10,7 @@ var raio_area: float = 0.0 # > 0: dano em área ao atingir o alvo.
 var cor: Color = Color(1.0, 0.8, 0.3)
 var raio: float = 0.25
 var rastro := false # Míssil teleguiado: deixa rastro por código.
+var fonte: Node3D = null # Quem atirou (v7: para contar o dano causado).
 var _tempo_rastro := 0.0
 
 func _ready() -> void:
@@ -43,7 +44,7 @@ func _process(delta: float) -> void:
 		if raio_area > 0.0:
 			_dano_area(alvo.global_position)
 		elif alvo.has_method("sofrer_dano"):
-			alvo.sofrer_dano(dano)
+			alvo.sofrer_dano(dano, fonte)
 		queue_free()
 		return
 	global_position += dir.normalized() * velocidade * delta
@@ -86,4 +87,4 @@ func _dano_area(centro: Vector3) -> void:
 			if int(n.get("dono")) != dono_alvo:
 				continue
 			if (n as Node3D).global_position.distance_to(centro) <= raio_area:
-				(n as Node3D).sofrer_dano(dano)
+				(n as Node3D).sofrer_dano(dano, fonte)

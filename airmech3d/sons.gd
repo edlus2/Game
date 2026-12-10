@@ -45,6 +45,15 @@ func _ready() -> void:
 	# Sons novos da v6 (todos sintetizados por código, sem arquivos).
 	_streams["conquista"] = _gerar_tom([523.0, 659.0, 784.0, 1046.0, 1319.0], 0.6, 0.6, false)
 	_streams["construir"] = _gerar_tom([220.0, 330.0, 440.0], 0.3, 0.6, false)
+	aplicar_volumes()
+
+## Volumes separados (v7): música e efeitos com volume próprio
+## (0–100%). O volume geral (bus Master) continua em Jogo.volume.
+func aplicar_volumes() -> void:
+	if _tocador_musica != null:
+		_tocador_musica.volume_db = -80.0 if Jogo.volume_musica <= 0.01 else -16.0 + linear_to_db(Jogo.volume_musica)
+	for p in _jogadores:
+		p.volume_db = -80.0 if Jogo.volume_efeitos <= 0.01 else linear_to_db(Jogo.volume_efeitos)
 
 func _gerar_tom(freqs: Array, dur: float, volume: float, ruido: bool) -> AudioStreamWAV:
 	var taxa := 22050

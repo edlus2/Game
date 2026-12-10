@@ -1,10 +1,12 @@
 ; Engine configuration file.
-; AirMech 3D — RTS / Tower Offense 3D no Godot 4.6 (v6).
+; AirMech 3D — RTS / Tower Offense 3D no Godot 4.6 (v7).
 ; Batalha de lado com zoom no mech, sons da loja e de eventos,
 ; missões diárias de moedas, Mapa 5 - Selva, poderes especiais,
 ; chefe Destruidor no Sobrevivência, tutorial e estatísticas,
 ; conquistas, melhorias permanentes, torretas, modo 2 jogadores
-; cooperativo, clima e música por mapa.
+; cooperativo, clima e música por mapa, modo versus 2 jogadores,
+; campanha com história, desafios semanais, opções com
+; remapeamento de teclas e 2 tropas voadoras (Bombardeiro, Caça).
 ; Tudo desenhado por código: nenhum arquivo binário no projeto.
 
 config_version=5

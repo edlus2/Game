@@ -106,7 +106,7 @@ func _physics_process(delta: float) -> void:
 			_olhar_para(_alvo.global_position, delta)
 			if _cooldown_ataque <= 0.0:
 				_cooldown_ataque = 1.0
-				_alvo.sofrer_dano(dano)
+				_alvo.sofrer_dano(dano, self)
 				Sons.tocar("tiro")
 			velocity = Vector3.ZERO
 		else:
@@ -154,10 +154,11 @@ func _escolher_alvo() -> void:
 			melhor = inimigo
 	_alvo = melhor
 
-func sofrer_dano(qtd: float) -> void:
+func sofrer_dano(qtd: float, fonte: Node3D = null) -> void:
 	if _morto:
 		return
 	hp -= qtd
+	Jogo.registrar_dano(fonte, qtd)
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 	# Feedback de acerto (v5): número de dano + faísca no impacto.
 	var pai := get_parent()

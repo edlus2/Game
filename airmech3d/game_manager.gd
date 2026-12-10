@@ -22,6 +22,14 @@ const MOEDAS_VITORIA := 100
 const MOEDAS_DERROTA := 25
 const MOEDAS_POR_NEUTRA := 15
 
+## Controles do Jogador 1 (v7, remapeáveis): tecla por ação.
+const CONTROLES_PADRAO := {"cima": KEY_W, "baixo": KEY_S, "esquerda": KEY_A, "direita": KEY_D, "transformar": KEY_SPACE, "tropa1": KEY_1, "tropa2": KEY_2, "tropa3": KEY_3, "missil": KEY_Q, "escudo": KEY_E, "reparo": KEY_F}
+const ORDEM_CONTROLES := ["cima", "baixo", "esquerda", "direita", "transformar", "tropa1", "tropa2", "tropa3", "missil", "escudo", "reparo"]
+const ROTULOS_CONTROLES := {"cima": "Mover para cima", "baixo": "Mover para baixo", "esquerda": "Mover para a esquerda", "direita": "Mover para a direita", "transformar": "Transformar (nave/mech)", "tropa1": "Lançar tropa 1", "tropa2": "Lançar tropa 2", "tropa3": "Lançar tropa 3", "missil": "Poder: Míssil", "escudo": "Poder: Escudo", "reparo": "Poder: Reparo"}
+## Teclas fixas do Jogador 2 (setas/ENTER/7/8/9/,/./) e de pausa:
+## o P1 não pode remapear para nenhuma delas.
+const TECLAS_RESERVADAS: Array = [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_KP_ENTER, KEY_7, KEY_8, KEY_9, KEY_COMMA, KEY_PERIOD, KEY_SLASH, KEY_ESCAPE, KEY_P]
+
 var estado: int = Estado.MENU
 var energia: float = ENERGIA_INICIAL
 var deck: Array[String] = ["soldado", "tanque", "artilharia"]
@@ -84,6 +92,30 @@ var melhorias: Dictionary = {"blindagem": 0, "canhoes": 0, "reator": 0}
 var dois_jogadores: bool = false
 var capturas_p1: int = 0
 var capturas_p2: int = 0
+# Versus (v7): P1 (esquerda, dono 0) contra P2 (direita, dono 1),
+# no mesmo PC. Cada um com sua energia; o vencedor leva as moedas.
+var versus: bool = false
+var energia_p2: float = ENERGIA_INICIAL
+var versus_vencedor: int = 0 # 1 = Jogador 1, 2 = Jogador 2
+var tropas_p1: int = 0
+var tropas_p2: int = 0
+var dano_p1: float = 0.0
+var dano_p2: float = 0.0
+# História da campanha (v7): "intro" (antes do mapa) ou "final"
+# (ao vencer o Mapa 5); historia_mapa é o mapa da introdução.
+var historia_modo: String = "intro"
+var historia_mapa: String = "mapa1"
+# Desafio semanal (v7): 1 por semana, rotação pela semana do ano.
+var desafio_semana: String = ""
+var desafio_id: String = ""
+var desafio_progresso: int = 0
+var desafio_resgatado: bool = false
+# Teste: força a semana atual ("" = semana real do sistema).
+var semana_forcada: String = ""
+# Opções (v7): volumes separados e teclas do P1 (remapeáveis).
+var volume_musica: float = 0.8
+var volume_efeitos: float = 0.8
+var controles_p1: Dictionary = CONTROLES_PADRAO.duplicate()
 # Fila de avisos dourados (conquistas): um por vez, 4 s cada.
 var _fila_avisos: Array[String] = []
 var _aviso_no: CanvasLayer = null
@@ -91,37 +123,20 @@ var _aviso_tempo := 0.0
 const AVISO_DURACAO := 4.0
 
 func _ready() -> void:
-	_definir_acoes()
+	# O config vem antes das ações: os controles do P1 (remapeáveis)
+	# já nascem com as teclas salvas, não com o padrão.
 	_carregar_config()
+	_definir_acoes()
 	aplicar_volume()
 	aplicar_qualidade()
 
+## Ações de entrada. As do P1 vêm de controles_p1 (remapeáveis, v7);
+## as do P2 são fixas (setas/ENTER/7/8/9/,/./). As ações "mover_*"
+## do 1P mantêm as setas como segunda tecla (atalho no 1P).
 func _definir_acoes() -> void:
-	_adicionar_acao("mover_cima", [KEY_W, KEY_UP])
-	_adicionar_acao("mover_baixo", [KEY_S, KEY_DOWN])
-	_adicionar_acao("mover_esquerda", [KEY_A, KEY_LEFT])
-	_adicionar_acao("mover_direita", [KEY_D, KEY_RIGHT])
-	_adicionar_acao("invocar_1", [KEY_1])
-	_adicionar_acao("invocar_2", [KEY_2])
-	_adicionar_acao("invocar_3", [KEY_3])
 	_adicionar_acao("pausar", [KEY_ESCAPE, KEY_P])
-	_adicionar_acao("transformar", [KEY_SPACE])
-	_adicionar_acao("poder_missil", [KEY_Q])
-	_adicionar_acao("poder_escudo", [KEY_E])
-	_adicionar_acao("poder_reparo", [KEY_F])
-	# Controles do modo 2 jogadores (v6, cooperativo): P1 usa WASD +
-	# ESPAÇO + 1/2/3 + Q/E/F; P2 usa setas + ENTER + 7/8/9 + , . /
-	_adicionar_acao("p1_cima", [KEY_W])
-	_adicionar_acao("p1_baixo", [KEY_S])
-	_adicionar_acao("p1_esquerda", [KEY_A])
-	_adicionar_acao("p1_direita", [KEY_D])
-	_adicionar_acao("p1_transformar", [KEY_SPACE])
-	_adicionar_acao("p1_invocar_1", [KEY_1])
-	_adicionar_acao("p1_invocar_2", [KEY_2])
-	_adicionar_acao("p1_invocar_3", [KEY_3])
-	_adicionar_acao("p1_poder_missil", [KEY_Q])
-	_adicionar_acao("p1_poder_escudo", [KEY_E])
-	_adicionar_acao("p1_poder_reparo", [KEY_F])
+	# Controles do modo 2 jogadores (v6/v7): P1 usa WASD + ESPAÇO +
+	# 1/2/3 + Q/E/F (remapeáveis); P2 usa setas + ENTER + 7/8/9 + , . /
 	_adicionar_acao("p2_cima", [KEY_UP])
 	_adicionar_acao("p2_baixo", [KEY_DOWN])
 	_adicionar_acao("p2_esquerda", [KEY_LEFT])
@@ -133,6 +148,93 @@ func _definir_acoes() -> void:
 	_adicionar_acao("p2_poder_missil", [KEY_COMMA])
 	_adicionar_acao("p2_poder_escudo", [KEY_PERIOD])
 	_adicionar_acao("p2_poder_reparo", [KEY_SLASH])
+	aplicar_controles()
+
+## Reconstrói os eventos das ações do P1 a partir de controles_p1
+## (chamado na inicialização e a cada remapeamento).
+func aplicar_controles() -> void:
+	var mapa := {
+		"mover_cima": [int(controles_p1["cima"]), KEY_UP],
+		"mover_baixo": [int(controles_p1["baixo"]), KEY_DOWN],
+		"mover_esquerda": [int(controles_p1["esquerda"]), KEY_LEFT],
+		"mover_direita": [int(controles_p1["direita"]), KEY_RIGHT],
+		"transformar": [int(controles_p1["transformar"])],
+		"invocar_1": [int(controles_p1["tropa1"])],
+		"invocar_2": [int(controles_p1["tropa2"])],
+		"invocar_3": [int(controles_p1["tropa3"])],
+		"poder_missil": [int(controles_p1["missil"])],
+		"poder_escudo": [int(controles_p1["escudo"])],
+		"poder_reparo": [int(controles_p1["reparo"])],
+		"p1_cima": [int(controles_p1["cima"])],
+		"p1_baixo": [int(controles_p1["baixo"])],
+		"p1_esquerda": [int(controles_p1["esquerda"])],
+		"p1_direita": [int(controles_p1["direita"])],
+		"p1_transformar": [int(controles_p1["transformar"])],
+		"p1_invocar_1": [int(controles_p1["tropa1"])],
+		"p1_invocar_2": [int(controles_p1["tropa2"])],
+		"p1_invocar_3": [int(controles_p1["tropa3"])],
+		"p1_poder_missil": [int(controles_p1["missil"])],
+		"p1_poder_escudo": [int(controles_p1["escudo"])],
+		"p1_poder_reparo": [int(controles_p1["reparo"])],
+	}
+	for nome in mapa.keys():
+		if not InputMap.has_action(nome):
+			InputMap.add_action(nome)
+		InputMap.action_erase_events(nome)
+		for tecla in mapa[nome]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = int(tecla)
+			InputMap.action_add_event(nome, ev)
+
+## Nome legível de uma tecla (para HUD, tutorial e opções).
+func nome_tecla(codigo: int) -> String:
+	match codigo:
+		KEY_SPACE:
+			return "ESPAÇO"
+		KEY_ENTER, KEY_KP_ENTER:
+			return "ENTER"
+		KEY_UP:
+			return "↑"
+		KEY_DOWN:
+			return "↓"
+		KEY_LEFT:
+			return "←"
+		KEY_RIGHT:
+			return "→"
+		KEY_COMMA:
+			return ","
+		KEY_PERIOD:
+			return "."
+		KEY_SLASH:
+			return "/"
+		_:
+			return OS.get_keycode_string(codigo)
+
+## Nome da tecla atual de uma ação do P1 (ex.: "transformar" -> "ESPAÇO").
+func tecla_nome_p1(chave: String) -> String:
+	return nome_tecla(int(controles_p1.get(chave, KEY_W)))
+
+## Remapeia uma tecla do P1. Recusa teclas reservadas (P2, pausa,
+## ESC); se a tecla já é de outra ação do P1, as duas trocam.
+## Devolve false quando recusou.
+func definir_tecla_p1(chave: String, codigo: int) -> bool:
+	if not CONTROLES_PADRAO.has(chave):
+		return false
+	if TECLAS_RESERVADAS.has(codigo):
+		return false
+	for outra in controles_p1.keys():
+		if outra != chave and int(controles_p1[outra]) == codigo:
+			controles_p1[outra] = int(controles_p1[chave])
+	controles_p1[chave] = codigo
+	aplicar_controles()
+	salvar_config()
+	return true
+
+## Volta todas as teclas do P1 ao padrão.
+func restaurar_controles() -> void:
+	controles_p1 = CONTROLES_PADRAO.duplicate()
+	aplicar_controles()
+	salvar_config()
 
 func _adicionar_acao(nome: String, teclas: Array) -> void:
 	if not InputMap.has_action(nome):
@@ -146,6 +248,13 @@ func _carregar_config() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(CONFIG_PATH) == OK:
 		volume = float(cfg.get_value("audio", "volume", 0.8))
+		volume_musica = float(cfg.get_value("audio", "volume_musica", 0.8))
+		volume_efeitos = float(cfg.get_value("audio", "volume_efeitos", 0.8))
+		controles_p1 = Dictionary(cfg.get_value("controles", "p1", CONTROLES_PADRAO.duplicate()))
+		for chave in CONTROLES_PADRAO.keys():
+			if not controles_p1.has(chave):
+				controles_p1[chave] = CONTROLES_PADRAO[chave]
+			controles_p1[chave] = int(controles_p1[chave])
 		qualidade = int(cfg.get_value("video", "qualidade", 1))
 		moedas = int(cfg.get_value("progresso", "moedas", 0))
 		mapas_desbloqueados = Array(cfg.get_value("progresso", "mapas", ["mapa1"]), TYPE_STRING, "", null)
@@ -174,8 +283,14 @@ func _carregar_config() -> void:
 			if not melhorias.has(chave):
 				melhorias[chave] = 0
 			melhorias[chave] = clampi(int(melhorias[chave]), 0, Dados.MELHORIA_NIVEIS)
+		# Desafio semanal (v7): semana, id, progresso e resgate.
+		desafio_semana = String(cfg.get_value("desafio", "semana", ""))
+		desafio_id = String(cfg.get_value("desafio", "id", ""))
+		desafio_progresso = int(cfg.get_value("desafio", "progresso", 0))
+		desafio_resgatado = bool(cfg.get_value("desafio", "resgatado", false))
 	_validar_progresso()
 	verificar_missoes_dia()
+	verificar_desafio_semana()
 	# Conquistas retroativas: quem já jogou pode ter cumprido alguma
 	# antes da v6 (ex.: 10 vitórias) — desbloqueia na primeira abertura.
 	verificar_conquistas()
@@ -211,6 +326,9 @@ func _validar_progresso() -> void:
 func salvar_config() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "volume", volume)
+	cfg.set_value("audio", "volume_musica", volume_musica)
+	cfg.set_value("audio", "volume_efeitos", volume_efeitos)
+	cfg.set_value("controles", "p1", controles_p1)
 	cfg.set_value("video", "qualidade", qualidade)
 	cfg.set_value("progresso", "moedas", moedas)
 	cfg.set_value("progresso", "mapas", mapas_desbloqueados)
@@ -230,6 +348,10 @@ func salvar_config() -> void:
 	cfg.set_value("conquistas", "chefes_derrotados", chefes_derrotados)
 	cfg.set_value("conquistas", "vitorias_dificil", vitorias_dificil)
 	cfg.set_value("melhorias", "niveis", melhorias)
+	cfg.set_value("desafio", "semana", desafio_semana)
+	cfg.set_value("desafio", "id", desafio_id)
+	cfg.set_value("desafio", "progresso", desafio_progresso)
+	cfg.set_value("desafio", "resgatado", desafio_resgatado)
 	cfg.save(CONFIG_PATH)
 
 ## --- Avisos dourados (conquistas) ---
@@ -318,8 +440,76 @@ func _desbloquear_conquista(id: String) -> void:
 
 func registrar_chefe_derrotado() -> void:
 	chefes_derrotados += 1
+	_progredir_desafio("derrotar_destruidor", 1)
 	salvar_config()
 	verificar_conquistas()
+
+## --- Desafio semanal (v7) ---
+
+## Semana atual (número de semanas desde a época Unix; a semana
+## troca na segunda-feira). O teste pode forçar outra semana.
+func _semana_atual() -> String:
+	return semana_forcada if semana_forcada != "" else str(int(Time.get_unix_time_from_system() / 604800.0))
+
+func _semana_numero() -> int:
+	return int(_semana_atual())
+
+## Se virou a semana, troca o desafio e zera o progresso dele.
+## A rotação é pela semana: o mesmo desafio para todo mundo.
+func verificar_desafio_semana() -> void:
+	var sem := _semana_atual()
+	if desafio_semana == sem and desafio_id != "":
+		return
+	desafio_semana = sem
+	desafio_id = String(Dados.ORDEM_DESAFIOS[_semana_numero() % Dados.ORDEM_DESAFIOS.size()])
+	desafio_progresso = 0
+	desafio_resgatado = false
+	salvar_config()
+
+## Definição do desafio da semana (ou {} se ainda não foi sorteado).
+func desafio_info() -> Dictionary:
+	verificar_desafio_semana()
+	if not Dados.DESAFIOS_SEMANAIS.has(desafio_id):
+		return {}
+	return Dados.DESAFIOS_SEMANAIS[desafio_id]
+
+## Progresso do desafio da semana (soma ou melhor valor). Ao bater a
+## meta, a recompensa entra sozinha com o aviso dourado.
+func _progredir_desafio(id: String, valor: int) -> void:
+	verificar_desafio_semana()
+	if desafio_id != id or desafio_resgatado:
+		return
+	if not Dados.DESAFIOS_SEMANAIS.has(id):
+		return
+	var def: Dictionary = Dados.DESAFIOS_SEMANAIS[id]
+	if String(def["tipo"]) == "max":
+		desafio_progresso = maxi(desafio_progresso, valor)
+	else:
+		desafio_progresso += valor
+	if desafio_progresso >= int(def["meta"]):
+		desafio_resgatado = true
+		moedas += int(def["recompensa"])
+		_fila_avisos.append("🏆 Desafio semanal: %s  +%d moedas" % [String(def["nome"]), int(def["recompensa"])])
+		Sons.tocar("moeda")
+		moedas_mudaram.emit(moedas)
+	verificar_conquistas()
+	salvar_config()
+
+## --- Dano causado (v7, tela de fim do versus) ---
+
+## Soma o dano que uma unidade causou: no versus, dono 0 é o P1 e
+## dono 1 é o P2; fora do versus, só o dano do jogador conta.
+func registrar_dano(fonte: Node3D, qtd: float) -> void:
+	if estado != Estado.JOGANDO or fonte == null or not is_instance_valid(fonte):
+		return
+	var dono_f := int(fonte.get("dono"))
+	if versus:
+		if dono_f == 0:
+			dano_p1 += qtd
+		elif dono_f == 1:
+			dano_p2 += qtd
+	elif dono_f == 0:
+		dano_p1 += qtd
 
 ## --- Upgrades permanentes da nave (v6) ---
 
@@ -426,6 +616,12 @@ func aplicar_volume() -> void:
 		AudioServer.set_bus_volume_db(0, -80.0)
 	else:
 		AudioServer.set_bus_volume_db(0, linear_to_db(volume))
+	# Volumes separados (v7): o nó de sons pode ainda não existir
+	# quando o Jogo inicia (ordem dos autoloads) — o Sons aplica
+	# sozinho no próprio _ready.
+	var sons := get_node_or_null("/root/Sons")
+	if sons != null:
+		sons.aplicar_volumes()
 
 func aplicar_qualidade() -> void:
 	var vp := get_viewport()
@@ -476,6 +672,18 @@ func redefinir_progresso() -> void:
 	dois_jogadores = false
 	capturas_p1 = 0
 	capturas_p2 = 0
+	versus = false
+	energia_p2 = ENERGIA_INICIAL
+	versus_vencedor = 0
+	tropas_p1 = 0
+	tropas_p2 = 0
+	dano_p1 = 0.0
+	dano_p2 = 0.0
+	desafio_semana = ""
+	desafio_id = ""
+	desafio_progresso = 0
+	desafio_resgatado = false
+	semana_forcada = ""
 	_fila_avisos.clear()
 	data_forcada = ""
 
@@ -539,10 +747,17 @@ func mapa_desbloqueado(id: String) -> bool:
 
 func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = false) -> void:
 	modo = novo_modo
+	versus = novo_modo == "versus"
 	dois_jogadores = novo_modo == "cooperativo"
 	mapa_id = novo_mapa_id
 	mapa = String(Dados.MAPAS[mapa_id]["nome"]) if Dados.MAPAS.has(mapa_id) else "Planície"
 	energia = ENERGIA_INICIAL
+	energia_p2 = ENERGIA_INICIAL
+	versus_vencedor = 0
+	tropas_p1 = 0
+	tropas_p2 = 0
+	dano_p1 = 0.0
+	dano_p2 = 0.0
 	cooldowns.clear()
 	tempo_partida = 0.0
 	tropas_invocadas = 0
@@ -567,6 +782,10 @@ func tick(delta: float) -> void:
 	tempo_partida += delta
 	var regen := (REGEN_BASE + REGEN_POR_BASE * float(maxi(0, bases_jogador - 1))) * regen_mult()
 	adicionar_energia(regen * delta)
+	# Versus (v7): a energia do P2 regenera com as bases dele.
+	if versus:
+		var regen2 := (REGEN_BASE + REGEN_POR_BASE * float(maxi(0, bases_inimigo - 1))) * regen_mult()
+		energia_p2 = clampf(energia_p2 + regen2 * delta, 0.0, energia_max())
 	for id in cooldowns.keys():
 		cooldowns[id] = maxf(0.0, float(cooldowns[id]) - delta)
 
@@ -589,7 +808,25 @@ func invocar(id: String) -> bool:
 	energia = clampf(energia - float(Dados.TROPAS[id]["custo"]), 0.0, ENERGIA_MAX)
 	cooldowns[id] = float(Dados.TROPAS[id]["cooldown"])
 	tropas_invocadas += 1
+	tropas_p1 += 1
 	energia_mudou.emit(energia)
+	return true
+
+## Invocar do Jogador 2 no versus (v7): usa a energia do P2 e o
+## mesmo cooldown compartilhado do deck.
+func invocar_p2(id: String) -> bool:
+	if estado != Estado.JOGANDO:
+		return false
+	if not Dados.TROPAS.has(id):
+		return false
+	if float(cooldowns.get(id, 0.0)) > 0.0:
+		return false
+	if energia_p2 < float(Dados.TROPAS[id]["custo"]):
+		return false
+	energia_p2 = clampf(energia_p2 - float(Dados.TROPAS[id]["custo"]), 0.0, energia_max())
+	cooldowns[id] = float(Dados.TROPAS[id]["cooldown"])
+	tropas_invocadas += 1
+	tropas_p2 += 1
 	return true
 
 func registrar_bases(jogador: int, inimigo: int) -> void:
@@ -643,6 +880,13 @@ func terminar(resultado: String) -> void:
 	# Conquista "Difícil é Fácil": vencer qualquer modo no Difícil.
 	if vitoria and dificuldade == "dificil":
 		vitorias_dificil += 1
+		_progredir_desafio("vencer_dificil", 1)
+	# Desafio semanal (v7): neutras da partida e melhor sequência.
+	_progredir_desafio("capturar_neutras_total", neutras_capturadas)
+	_progredir_desafio("vencer_seguidas", int(estatisticas.get("sequencia_atual", 0)))
+	# Versus (v7): o vencedor é quem destruiu a base do outro.
+	if versus:
+		versus_vencedor = 1 if vitoria else 2
 	verificar_conquistas()
 	salvar_config()
 	moedas_mudaram.emit(moedas)

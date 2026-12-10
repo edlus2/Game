@@ -187,14 +187,15 @@ static func construir() -> Dictionary:
 ## Decorações do tema (cactos e pedras no deserto, pinheiros com neve
 ## e cristais na neve, árvores na planície). Posições determinísticas
 ## (mesma semente por tema), longe das bases e das estradas.
-static func decoracoes() -> Node3D:
+## Na qualidade Baixa (v7), a batalha pede menos decorações.
+static func decoracoes(quantidade: int = 26) -> Node3D:
 	var raiz := Node3D.new()
 	raiz.name = "Decoracoes"
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1234 + tema_atual.hash()
 	var colocadas := 0
 	var tentativas := 0
-	while colocadas < 26 and tentativas < 300:
+	while colocadas < quantidade and tentativas < 300:
 		tentativas += 1
 		var x := rng.randf_range(-76.0, 76.0)
 		var z := rng.randf_range(-26.0, 26.0)

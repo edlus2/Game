@@ -66,6 +66,9 @@ func _ready() -> void:
 	# no Mapa 1 - Planície. P1: WASD + ESPAÇO + 1/2/3 + Q/E/F;
 	# P2: setas + ENTER + 7/8/9 + , . /
 	v.add_child(_botao("2 JOGADORES  —  CO-OP (P1: WASD  •  P2: SETAS)", true, _ao_cooperativo))
+	# Versus (v7): P1 (base da esquerda) contra P2 (base da direita),
+	# um contra o outro no mesmo PC. Mesmos controles do co-op.
+	v.add_child(_botao("VERSUS  —  2 JOGADORES (P1: WASD  •  P2: SETAS)", true, _ao_versus))
 	v.add_child(_botao("VOLTAR", true, _ao_voltar))
 
 func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
@@ -86,7 +89,10 @@ func _ao_dificuldade(id: String) -> void:
 func _ao_campanha(id: String) -> void:
 	Sons.tocar("clique")
 	Jogo.iniciar_partida("campanha", id)
-	get_tree().change_scene_to_file("res://batalha.tscn")
+	# História (v7): a introdução do mapa aparece antes da batalha.
+	Jogo.historia_modo = "intro"
+	Jogo.historia_mapa = id
+	get_tree().change_scene_to_file("res://historia.tscn")
 
 func _ao_rapida(id: String) -> void:
 	Sons.tocar("clique")
@@ -101,6 +107,11 @@ func _ao_sobrevivencia() -> void:
 func _ao_cooperativo() -> void:
 	Sons.tocar("clique")
 	Jogo.iniciar_partida("cooperativo", "mapa1")
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_versus() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_partida("versus", "mapa1")
 	get_tree().change_scene_to_file("res://batalha.tscn")
 
 func _ao_voltar() -> void:

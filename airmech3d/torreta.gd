@@ -154,14 +154,16 @@ func _atirar() -> void:
 	p.dano = Dados.TORRETA_DANO
 	p.velocidade = 34.0
 	p.cor = Dados.CORES_DONO[dono]
+	p.fonte = self
 	get_parent().add_child(p)
 	p.global_position = global_position + Vector3(0, 2.8, 0)
 	Sons.tocar("tiro")
 
-func sofrer_dano(qtd: float) -> void:
+func sofrer_dano(qtd: float, fonte: Node3D = null) -> void:
 	if _morta:
 		return
 	hp -= qtd
+	Jogo.registrar_dano(fonte, qtd)
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 	var pai := get_parent()
 	if pai != null and is_instance_valid(pai):

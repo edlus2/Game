@@ -9,7 +9,7 @@ extends Control
 ## a última carta.
 
 var _aba: String = "nave"
-var _linha: HBoxContainer
+var _linha: GridContainer
 var _rotulo_moedas: Label
 var _botoes_aba: Dictionary = {}
 var _botoes_item: Dictionary = {}
@@ -19,29 +19,40 @@ func _ready() -> void:
 	fundo.color = Color(0.06, 0.08, 0.14)
 	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(fundo)
-	var centro := CenterContainer.new()
-	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(centro)
+	# Estrutura igual à do tutorial/opções (v7): área de rolagem com
+	# o conteúdo e o VOLTAR fixo embaixo — com 8 tropas na grade,
+	# tudo cabe em 1152x648.
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	centro.add_child(v)
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.add_theme_constant_override("separation", 8)
+	add_child(v)
+	var rolagem := ScrollContainer.new()
+	rolagem.name = "RolagemLoja"
+	rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(rolagem)
+	var centro := CenterContainer.new()
+	rolagem.add_child(centro)
+	var conteudo := VBoxContainer.new()
+	conteudo.add_theme_constant_override("separation", 12)
+	conteudo.alignment = BoxContainer.ALIGNMENT_CENTER
+	centro.add_child(conteudo)
 	var titulo := Label.new()
 	titulo.text = "LOJA"
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	titulo.add_theme_font_size_override("font_size", 36)
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	v.add_child(titulo)
+	conteudo.add_child(titulo)
 	_rotulo_moedas = Label.new()
 	_rotulo_moedas.name = "RotuloMoedas"
 	_rotulo_moedas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_rotulo_moedas.add_theme_font_size_override("font_size", 20)
 	_rotulo_moedas.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	v.add_child(_rotulo_moedas)
+	conteudo.add_child(_rotulo_moedas)
 	var abas := HBoxContainer.new()
 	abas.alignment = BoxContainer.ALIGNMENT_CENTER
 	abas.add_theme_constant_override("separation", 10)
-	v.add_child(abas)
+	conteudo.add_child(abas)
 	var grupo := ButtonGroup.new()
 	for par in [["nave", "NAVES"], ["tropa", "SOLDADOS"], ["skin", "SKINS"], ["melhoria", "MELHORIAS"]]:
 		var b := Button.new()
@@ -56,20 +67,23 @@ func _ready() -> void:
 		abas.add_child(b)
 		_botoes_aba[tipo] = b
 	var centro_linha := CenterContainer.new()
-	v.add_child(centro_linha)
-	# Uma só linha: cartas mais estreitas quando há 4 itens (skins),
-	# para nada ficar cortado embaixo (o grid de 3 colunas cortava a
-	# 2ª linha na janela 1152x648).
-	_linha = HBoxContainer.new()
-	_linha.add_theme_constant_override("separation", 14)
-	_linha.alignment = BoxContainer.ALIGNMENT_CENTER
+	conteudo.add_child(centro_linha)
+	# Grade de até 4 colunas (v7): com 8 tropas, 2 fileiras de 4 —
+	# os nomes cabem (antes, 8 cartas de 118 px cortavam o nome e
+	# o VOLTAR caía fora da tela em 1152x648).
+	_linha = GridContainer.new()
+	_linha.columns = 4
+	_linha.add_theme_constant_override("h_separation", 14)
+	_linha.add_theme_constant_override("v_separation", 14)
 	centro_linha.add_child(_linha)
+	var centro_botao := CenterContainer.new()
+	v.add_child(centro_botao)
 	var b_voltar := Button.new()
 	b_voltar.text = "VOLTAR"
 	b_voltar.custom_minimum_size = Vector2(460, 48)
 	b_voltar.add_theme_font_size_override("font_size", 18)
 	b_voltar.pressed.connect(_ao_voltar)
-	v.add_child(b_voltar)
+	centro_botao.add_child(b_voltar)
 	_atualizar()
 
 func _trocar_aba(tipo: String) -> void:
@@ -82,7 +96,8 @@ func _atualizar() -> void:
 	for f in _linha.get_children():
 		f.queue_free()
 	_botoes_item.clear()
-	# Largura adaptativa: tudo cabe numa só linha (7 naves, 6 tropas, 8 skins).
+	# Largura adaptativa para a grade de até 4 colunas (v7): 4 cartas
+	# de ~250 px por fileira, com o nome legível.
 	var qtd := 0
 	match _aba:
 		"nave":
@@ -93,7 +108,9 @@ func _atualizar() -> void:
 			qtd = Dados.ORDEM_SKINS.size()
 		"melhoria":
 			qtd = Dados.ORDEM_MELHORIAS.size()
-	var largura := clampi(int(1060 / maxi(1, qtd)) - 14, 110, 280)
+	var colunas := mini(qtd, 4)
+	_linha.columns = colunas
+	var largura := clampi(int((1060 - (colunas - 1) * 14) / colunas), 110, 280)
 	match _aba:
 		"nave":
 			for id in Dados.ORDEM_NAVES:

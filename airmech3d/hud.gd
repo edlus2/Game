@@ -26,6 +26,7 @@ class Minimapa extends Control:
 var batalha: Batalha = null
 var _barra_energia: ProgressBar
 var _rotulo_energia: Label
+var _rotulo_energia_p2: Label = null # Energia do P2 no versus (v7).
 var _rotulo_bases: Label
 var _cartoes: Array[Button] = []
 var _rotulo_captura: Label
@@ -90,6 +91,14 @@ func _construir_topo() -> void:
 	_rotulo_energia.text = str(int(Jogo.energia))
 	_rotulo_energia.add_theme_font_size_override("font_size", 18)
 	h.add_child(_rotulo_energia)
+	# Versus (v7): a energia do P2 aparece ao lado da do P1.
+	if Jogo.versus:
+		_rotulo_energia_p2 = Label.new()
+		_rotulo_energia_p2.name = "RotuloEnergiaP2"
+		_rotulo_energia_p2.text = "P2: %d" % int(Jogo.energia_p2)
+		_rotulo_energia_p2.add_theme_font_size_override("font_size", 18)
+		_rotulo_energia_p2.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
+		h.add_child(_rotulo_energia_p2)
 	_rotulo_bases = Label.new()
 	_rotulo_bases.text = "BASES  1 x 1"
 	_rotulo_bases.add_theme_font_size_override("font_size", 18)
@@ -126,14 +135,14 @@ func _construir_deck() -> void:
 		b.pressed.connect(func() -> void: _ao_clicar_carta(idx))
 		h.add_child(b)
 		_cartoes.append(b)
-	# Transformação nave <-> mech (ESPAÇO) — também clicável.
+	# Transformação nave <-> mech (tecla remapeável do P1) — também clicável.
 	_botao_transformar = Button.new()
 	_botao_transformar.custom_minimum_size = Vector2(170, 86)
 	_botao_transformar.add_theme_font_size_override("font_size", 15)
 	_botao_transformar.pressed.connect(_ao_clicar_transformar)
 	h.add_child(_botao_transformar)
-	# Cooperativo (v6): segundo botão de transformar, para o P2.
-	if Jogo.dois_jogadores:
+	# Cooperativo e versus (v6/v7): segundo botão de transformar, para o P2.
+	if Jogo.dois_jogadores or Jogo.versus:
 		_botao_transformar2 = Button.new()
 		_botao_transformar2.custom_minimum_size = Vector2(170, 86)
 		_botao_transformar2.add_theme_font_size_override("font_size", 15)
@@ -321,6 +330,8 @@ func atualizar() -> void:
 		return
 	_barra_energia.value = Jogo.energia
 	_rotulo_energia.text = str(int(Jogo.energia))
+	if _rotulo_energia_p2 != null:
+		_rotulo_energia_p2.text = "P2: %d" % int(Jogo.energia_p2)
 	_rotulo_bases.text = "BASES  %d x %d" % [Jogo.bases_jogador, Jogo.bases_inimigo]
 	for i in range(_cartoes.size()):
 		if i >= Jogo.deck.size():
@@ -335,7 +346,9 @@ func atualizar() -> void:
 			estado = "(%ds)" % int(ceil(cd))
 		elif Jogo.energia < custo:
 			estado = "Sem energia"
-		b.text = "%s\n$%d  -  tecla %d\n%s" % [String(d["nome"]).to_upper(), custo, i + 1, estado]
+		# Tecla do deck segue o remapeamento do P1 (v7).
+		var tecla_carta := Jogo.tecla_nome_p1("tropa%d" % (i + 1))
+		b.text = "%s\n$%d  -  tecla %s\n%s" % [String(d["nome"]).to_upper(), custo, tecla_carta, estado]
 		b.disabled = cd > 0.0 or Jogo.energia < custo
 	var mostrando := false
 	for base in batalha.bases:
@@ -347,11 +360,12 @@ func atualizar() -> void:
 	_rotulo_captura.visible = mostrando
 	if _minimapa != null:
 		_minimapa.queue_redraw()
-	# Botão de transformar: mostra o modo atual (NAVE/MECH).
+	# Botão de transformar: mostra o modo atual (NAVE/MECH) e a tecla
+	# atual do P1 (remapeável, v7).
 	if _botao_transformar != null and batalha.nave_jogador != null and is_instance_valid(batalha.nave_jogador):
 		var n: Nave = batalha.nave_jogador
-		_botao_transformar.text = "TRANSFORMAR\nESPAÇO  •  %s" % ("MECH" if n.modo == "mech" else "NAVE")
-		# Cooperativo (v6): botão de transformar do P2.
+		_botao_transformar.text = "TRANSFORMAR\n%s  •  %s" % [Jogo.tecla_nome_p1("transformar"), ("MECH" if n.modo == "mech" else "NAVE")]
+		# Cooperativo e versus (v6/v7): botão de transformar do P2.
 		if _botao_transformar2 != null and batalha.nave_jogador2 != null and is_instance_valid(batalha.nave_jogador2):
 			var n2: Nave = batalha.nave_jogador2
 			_botao_transformar2.text = "TRANSFORMAR P2\nENTER  •  %s" % ("MECH" if n2.modo == "mech" else "NAVE")
@@ -377,7 +391,9 @@ func atualizar() -> void:
 				estado_poder = "(%ds)" % int(ceil(cd))
 			elif Jogo.energia < custo:
 				estado_poder = "Sem energia"
-			b_poder.text = "%s (%s)\n-%d energia\n%s" % [String(d_poder["nome"]).to_upper(), String(d_poder["tecla"]), custo, estado_poder]
+			# Tecla do poder segue o remapeamento do P1 (v7).
+			var tecla_poder := Jogo.tecla_nome_p1(id)
+			b_poder.text = "%s (%s)\n-%d energia\n%s" % [String(d_poder["nome"]).to_upper(), tecla_poder, custo, estado_poder]
 			b_poder.disabled = cd > 0.0 or Jogo.energia < custo
 	# Barra do chefe (v5): visível enquanto o Destruidor vive.
 	if _painel_chefe != null:

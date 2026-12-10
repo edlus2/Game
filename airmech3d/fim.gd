@@ -23,13 +23,20 @@ func _ready() -> void:
 	centro.add_child(v)
 	var vitoria := Jogo.ultimo_resultado == "vitoria"
 	var titulo := Label.new()
-	titulo.text = "VITÓRIA!" if vitoria else "DERROTA"
+	if Jogo.versus:
+		# Versus (v7): o título é o vencedor, não "vitória/derrota".
+		titulo.text = "JOGADOR 1 VENCEU!" if Jogo.versus_vencedor == 1 else "JOGADOR 2 VENCEU!"
+		titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if Jogo.versus_vencedor == 1 else Color(1.0, 0.35, 0.25))
+	else:
+		titulo.text = "VITÓRIA!" if vitoria else "DERROTA"
+		titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if vitoria else Color(1.0, 0.35, 0.25))
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	titulo.add_theme_font_size_override("font_size", 44)
-	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if vitoria else Color(1.0, 0.35, 0.25))
 	v.add_child(titulo)
 	var subt := Label.new()
-	if Jogo.modo == "sobrevivencia":
+	if Jogo.versus:
+		subt.text = "A base do Jogador 2 foi destruída." if Jogo.versus_vencedor == 1 else "A base do Jogador 1 foi destruída."
+	elif Jogo.modo == "sobrevivencia":
 		subt.text = "Você sobreviveu a %d ondas." % Jogo.ondas_sobrevividas if vitoria else "Sua base foi destruída na onda %d." % maxi(1, Jogo.ondas_sobrevividas + 1)
 	else:
 		subt.text = "A base inimiga foi destruída." if vitoria else "Sua base foi destruída."
@@ -38,14 +45,17 @@ func _ready() -> void:
 	v.add_child(subt)
 	var minutos := int(Jogo.tempo_partida) / 60
 	var segundos := int(Jogo.tempo_partida) % 60
-	var modo_txt := "Campanha" if Jogo.modo == "campanha" else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else "Batalha Rápida"))
+	var modo_txt := "Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else "Batalha Rápida")))
 	var linhas: Array = [
 		"Modo: %s  •  Mapa: %s  •  Dificuldade: %s" % [modo_txt, Jogo.mapa, Jogo.nome_dificuldade()],
 		"Tempo de partida: %02d:%02d" % [minutos, segundos],
 		"Tropas invocadas: %d" % Jogo.tropas_invocadas,
 		"Bases no fim: %d x %d" % [Jogo.bases_jogador, Jogo.bases_inimigo],
-		"Moedas ganhas: +%d  (saldo: %d)" % [Jogo.moedas_ganhas, Jogo.moedas],
 	]
+	# Versus (v7): sem moedas por vitória — a recompensa da partida
+	# é a vitória sobre o outro jogador.
+	if not Jogo.versus:
+		linhas.append("Moedas ganhas: +%d  (saldo: %d)" % [Jogo.moedas_ganhas, Jogo.moedas])
 	if Jogo.modo == "sobrevivencia":
 		linhas.append("Ondas sobrevividas: %d" % Jogo.ondas_sobrevividas)
 	# Estatísticas locais (v5): números da carreira até aqui.
@@ -64,6 +74,10 @@ func _ready() -> void:
 	for id in Jogo.conquistas_novas_partida:
 		var dc: Dictionary = Dados.CONQUISTAS[id]
 		linhas.append("🏆 Conquista: %s +%d moedas" % [String(dc["nome"]), int(dc["recompensa"])])
+	# Versus (v7): estatísticas dos dois jogadores (bases, tropas, dano).
+	if Jogo.versus:
+		linhas.append("Jogador 1 — %d base(s) • %d tropas • %d dano" % [Jogo.capturas_p1, Jogo.tropas_p1, int(Jogo.dano_p1)])
+		linhas.append("Jogador 2 — %d base(s) • %d tropas • %d dano" % [Jogo.capturas_p2, Jogo.tropas_p2, int(Jogo.dano_p2)])
 	# Cooperativo (v6): quem capturou mais bases neutras.
 	if Jogo.dois_jogadores:
 		linhas.append("Jogador 1 capturou %d bases  •  Jogador 2 capturou %d bases" % [Jogo.capturas_p1, Jogo.capturas_p2])

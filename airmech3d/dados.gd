@@ -15,11 +15,13 @@ const TROPAS := {
 	"engenheiro": {"nome": "Engenheiro", "custo": 25, "hp": 35, "dano": 5, "velocidade": 5.0, "alcance": 3.0, "visao": 10.0, "cooldown": 5.0, "preco_moedas": 250, "area": 0.0, "cura": 4.0, "descricao": "Cura aliados próximos (4 HP/s). Atira pouco."},
 	"lanca_misseis": {"nome": "Lança-mísseis", "custo": 55, "hp": 40, "dano": 35, "velocidade": 4.0, "alcance": 16.0, "visao": 18.0, "cooldown": 10.0, "preco_moedas": 550, "area": 5.0, "descricao": "Mísseis com dano em área. Alcance longo."},
 	"drone": {"nome": "Drone de Combate", "custo": 35, "hp": 15, "dano": 10, "velocidade": 9.0, "alcance": 8.0, "visao": 14.0, "cooldown": 2.0, "preco_moedas": 300, "area": 0.0, "voa": true, "descricao": "Drone voador, muito rápido e frágil."},
+	"bombardeiro": {"nome": "Bombardeiro", "custo": 60, "hp": 50, "dano": 50, "velocidade": 3.0, "alcance": 12.0, "visao": 16.0, "cooldown": 12.0, "preco_moedas": 600, "area": 5.0, "voa": true, "descricao": "Bombardeio pesado em área. Lento e voa."},
+	"caca": {"nome": "Caça", "custo": 40, "hp": 20, "dano": 12, "velocidade": 10.0, "alcance": 10.0, "visao": 16.0, "cooldown": 2.0, "preco_moedas": 450, "area": 0.0, "voa": true, "descricao": "Muito rápido; +50% de dano contra naves no ar."},
 }
 
 const ORDEM_TROPAS := ["soldado", "tanque", "artilharia"]
-const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone"]
-const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone"]
+const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca"]
+const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca"]
 
 ## Naves comandantes: multiplicadores sobre a base do Falcão
 ## (velocidade 20, HP 120, dano 10, intervalo de ataque 0,8 s).
@@ -170,3 +172,69 @@ const CORES_DONO := {
 }
 
 const NOMES_DONO := {0: "Jogador", 1: "Inimigo", 2: "Neutro"}
+
+## Desafios semanais (v7): 1 por semana, gerado pela semana do ano
+## (o mesmo para todo mundo naquela semana, troca na segunda-feira).
+## "tipo" igual ao das missões diárias: "soma" acumula, "max" guarda
+## o melhor da semana (maior sequência de vitórias).
+const DESAFIOS_SEMANAIS := {
+	"vencer_dificil": {"nome": "Vença 5 batalhas no Difícil", "descricao": "Vença 5 partidas no modo Difícil.", "meta": 5, "recompensa": 300, "tipo": "soma"},
+	"derrotar_destruidor": {"nome": "Derrote o Destruidor 2 vezes", "descricao": "Derrote o chefe do Sobrevivência 2 vezes.", "meta": 2, "recompensa": 250, "tipo": "soma"},
+	"capturar_neutras_total": {"nome": "Capture 15 bases neutras", "descricao": "Capture 15 bases neutras no total.", "meta": 15, "recompensa": 200, "tipo": "soma"},
+	"vencer_seguidas": {"nome": "Vença 3 batalhas seguidas", "descricao": "Ganhe 3 partidas em sequência.", "meta": 3, "recompensa": 250, "tipo": "max"},
+}
+
+const ORDEM_DESAFIOS := ["vencer_dificil", "derrotar_destruidor", "capturar_neutras_total", "vencer_seguidas"]
+
+## História da campanha (v7): diálogos curtos antes de cada mapa,
+## entre o Comandante Azul (jogador) e a General Vermelha (inimiga).
+## Cada fala é ["azul"|"vermelha", texto].
+const HISTORIA := {
+	"mapa1": [
+		["azul", "A General Vermelha tomou as cinco terras. Começamos aqui, na Planície — a primeira batalha da reconquista."],
+		["vermelha", "Você acha mesmo que vai me parar, Comandante? Minhas bases cobrem todo o mapa."],
+		["azul", "Cada base neutra que eu capturar me deixa mais forte. Vamos lá."],
+	],
+	"mapa2": [
+		["vermelha", "O Deserto é meu. O calor e a areia vão engolir a sua nave."],
+		["azul", "Já venci a Planície. O Deserto é só o próximo passo."],
+	],
+	"mapa3": [
+		["azul", "A Neve congela tudo, mas não congela a minha vontade."],
+		["vermelha", "Meus guardas não sentem frio. Boa sorte, Comandante."],
+	],
+	"mapa4": [
+		["vermelha", "Você chegou longe demais... O Vulcão esconde o meu Destruidor. Ele vai esmagar a sua frota!"],
+		["azul", "Então é aqui que a guerra vira. Vou destruir o Destruidor."],
+	],
+	"mapa5": [
+		["azul", "A última terra. A Selva esconde a base final da General."],
+		["vermelha", "Tudo ou nada, Comandante. Vença e as cinco terras são suas. Perca e acabou."],
+	],
+}
+
+## Final da campanha (v7): ao vencer o Mapa 5 - Selva.
+const HISTORIA_FINAL := [
+	["azul", "A guerra acabou. As cinco terras estão livres!"],
+	["vermelha", "Você venceu, Comandante... desta vez. Mas eu voltarei."],
+	["azul", "Que venha. O AirMech 3D estará pronto."],
+]
+
+## Falas de um mapa da campanha como Array de {"quem", "texto"}
+## ("Comandante Azul" ou "General Vermelha"). Mapa desconhecido = [].
+static func historia_mapa(id: String) -> Array:
+	return _converter_falas(HISTORIA.get(id, []))
+
+## Falas do final da campanha, no mesmo formato.
+static func historia_final() -> Array:
+	return _converter_falas(HISTORIA_FINAL)
+
+static func _converter_falas(pares: Array) -> Array:
+	var out: Array = []
+	for par in pares:
+		var lado := String(par[0])
+		out.append({
+			"quem": "Comandante Azul" if lado == "azul" else "General Vermelha",
+			"texto": String(par[1]),
+		})
+	return out

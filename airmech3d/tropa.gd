@@ -213,6 +213,42 @@ func _construir_visual() -> void:
 				rotor.position = Vector3(px, 1.6, pz)
 				rotor.material_override = mat_escuro
 				_visual.add_child(rotor)
+	elif tipo == "bombardeiro":
+		# Bombardeiro voador: fuselagem grande, asas largas, baía de
+		# bombas escura embaixo e 2 motores com brasa laranja.
+		var fuselagem := MeshInstance3D.new()
+		var esf_b := SphereMesh.new()
+		esf_b.radius = 0.8
+		esf_b.height = 1.6
+		fuselagem.mesh = esf_b
+		fuselagem.scale = Vector3(1.0, 0.7, 1.8)
+		fuselagem.position.y = 1.4
+		fuselagem.material_override = mat
+		_visual.add_child(fuselagem)
+		_adicionar_caixa(Vector3(4.6, 0.18, 1.1), Vector3(0, 1.5, 0.2), mat)
+		_adicionar_caixa(Vector3(1.1, 0.5, 1.2), Vector3(0, 0.85, 0), mat_escuro)
+		var mat_fogo := StandardMaterial3D.new()
+		mat_fogo.albedo_color = Color(1.0, 0.45, 0.1)
+		mat_fogo.emission_enabled = true
+		mat_fogo.emission = Color(1.0, 0.4, 0.08)
+		mat_fogo.emission_energy_multiplier = 1.8
+		for lado in [-1.1, 1.1]:
+			_adicionar_caixa(Vector3(0.35, 0.35, 0.7), Vector3(lado, 1.3, 0.9), mat_fogo)
+	elif tipo == "caca":
+		# Caça voador: fuselagem fina e comprida, asas em seta e
+		# estabilizador vertical — o mais rápido do jogo.
+		_adicionar_caixa(Vector3(0.55, 0.4, 2.6), Vector3(0, 1.3, 0), mat)
+		_adicionar_caixa(Vector3(2.6, 0.12, 0.9), Vector3(0, 1.3, 0.5), mat)
+		_adicionar_caixa(Vector3(0.12, 0.9, 0.8), Vector3(0, 1.8, 1.0), mat_escuro)
+		var cabine_c := MeshInstance3D.new()
+		var esf_c := SphereMesh.new()
+		esf_c.radius = 0.3
+		esf_c.height = 0.6
+		cabine_c.mesh = esf_c
+		cabine_c.scale = Vector3(1.0, 0.6, 1.6)
+		cabine_c.position = Vector3(0, 1.55, -0.6)
+		cabine_c.material_override = mat_escuro
+		_visual.add_child(cabine_c)
 	else: # artilharia
 		_adicionar_caixa(Vector3(1.3, 0.5, 1.7), Vector3(0, 0.55, 0), mat)
 		var cano := MeshInstance3D.new()
@@ -343,15 +379,20 @@ func _atacar() -> void:
 	cooldown_ataque = INTERVALO_ATAQUE
 	if alvo == null:
 		return
+	# Caça (v7): +50% de dano contra naves no ar.
+	var mult := 1.0
+	if tipo == "caca" and alvo is Nave:
+		mult = 1.5
 	if float(def["alcance"]) <= 4.0:
 		if alvo.has_method("sofrer_dano"):
-			alvo.sofrer_dano(float(def["dano"]) * dano_mult)
+			alvo.sofrer_dano(float(def["dano"]) * dano_mult * mult, self)
 		Sons.tocar("tiro")
 	else:
 		var p := Projetil.new()
 		p.alvo = alvo
-		p.dano = float(def["dano"]) * dano_mult
+		p.dano = float(def["dano"]) * dano_mult * mult
 		p.raio_area = float(def.get("area", 0.0))
+		p.fonte = self
 		get_parent().add_child(p)
 		p.global_position = global_position + Vector3(0, 1.4, 0)
 		Sons.tocar("tiro")
@@ -384,10 +425,19 @@ func _curar_aliados() -> void:
 				# Faísca verde no aliado curado (a barra de HP já mostra a cura).
 				Efeitos.explosao(get_parent(), (u as Node3D).global_position + Vector3(0, 1.5, 0), Color(0.2, 0.9, 0.35))
 
-func sofrer_dano(qtd: float) -> void:
+func sofrer_dano(qtd: float, fonte: Node3D = null) -> void:
 	if _morto:
 		return
+	# Unidades voadoras (v7): 20% de chance de desviar de tiros de
+	# tropas terrestres. Naves e torretas acertam sempre.
+	if _voa and fonte != null and is_instance_valid(fonte) and fonte is Tropa and not (fonte as Tropa)._voa:
+		if randf() < 0.2:
+			var pai0 := get_parent()
+			if pai0 != null and is_instance_valid(pai0):
+				Efeitos.impacto(pai0, global_position + Vector3(0, 1, 0), Color(0.7, 0.9, 1.0))
+			return
 	hp -= qtd
+	Jogo.registrar_dano(fonte, qtd)
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 	# Feedback de acerto (v5): número de dano + faísca no impacto.
 	var pai := get_parent()

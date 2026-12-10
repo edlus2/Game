@@ -149,9 +149,15 @@ func usar_poder(id: String, e_do_jogador: bool) -> bool:
 		return false
 	if e_do_jogador:
 		var custo := float(Dados.PODERES[id]["energia"])
-		if Jogo.energia < custo:
-			return false
-		Jogo.adicionar_energia(-custo)
+		# Versus (v7): o P2 paga com a própria energia.
+		if Jogo.versus and jogador_num == 2:
+			if Jogo.energia_p2 < custo:
+				return false
+			Jogo.energia_p2 = clampf(Jogo.energia_p2 - custo, 0.0, Jogo.energia_max())
+		else:
+			if Jogo.energia < custo:
+				return false
+			Jogo.adicionar_energia(-custo)
 	_cd_poderes[id] = float(Dados.PODERES[id]["cd"])
 	match id:
 		"missil":
@@ -190,6 +196,7 @@ func _poder_missil() -> void:
 	p.cor = Color(1.0, 0.4, 0.1)
 	p.raio = 0.5
 	p.rastro = true
+	p.fonte = self
 	get_parent().add_child(p)
 	p.global_position = global_position + Vector3(0, 0.5, 0)
 	Efeitos.impacto(get_parent(), global_position, Color(1.0, 0.5, 0.1))
@@ -272,10 +279,11 @@ func _construir_visual() -> void:
 	mat_brilho.emission_enabled = true
 	mat_brilho.emission = Color(1.0, 0.6, 0.15)
 	mat_brilho.emission_energy_multiplier = 2.0
-	# Formato varia um pouco com a nave equipada (jogador).
+	# Formato varia um pouco com a nave equipada (jogador). No versus
+	# (v7), o P2 também usa a forma da nave dele (dono 1, mas jogador).
 	var corpo := Vector3(1.2, 0.5, 3.4)
 	var asa := Vector3(4.4, 0.16, 1.3)
-	if dono == 0:
+	if e_jogador:
 		match _nave_id():
 			"trovao":
 				corpo = Vector3(1.0, 0.4, 4.0)
@@ -317,7 +325,7 @@ func _construir_visual() -> void:
 		motor.material_override = mat_brilho
 		_visual.add_child(motor)
 	# Sentinela: anel de escudo passivo ao redor da nave.
-	if dono == 0 and _nave_id() == "sentinela":
+	if e_jogador and _nave_id() == "sentinela":
 		var mat_anel := StandardMaterial3D.new()
 		mat_anel.albedo_color = Color(0.4, 0.8, 1.0, 0.6)
 		mat_anel.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -345,7 +353,7 @@ func _construir_visual() -> void:
 		# (O mech do chefe é escalado junto quando for construído abaixo;
 		# aqui _visual_mech ainda não existe — escalar agora daria Nil.)
 	# Fênix: pontas das asas com brasa laranja (tons de fogo).
-	if dono == 0 and _nave_id() == "fenix":
+	if e_jogador and _nave_id() == "fenix":
 		var mat_fogo := StandardMaterial3D.new()
 		mat_fogo.albedo_color = Color(1.0, 0.45, 0.1)
 		mat_fogo.emission_enabled = true
@@ -424,10 +432,10 @@ func _physics_process(delta: float) -> void:
 		return
 	var dir := Vector3.ZERO
 	if e_jogador:
-		# No cooperativo (v6), P1 usa WASD e P2 usa as setas; no 1P,
-		# as ações antigas aceitam WASD e setas juntas.
+		# No cooperativo e no versus (v6/v7), P1 usa WASD e P2 usa as
+		# setas; no 1P, as ações antigas aceitam WASD e setas juntas.
 		var entrada: Vector2
-		if Jogo.dois_jogadores:
+		if Jogo.dois_jogadores or Jogo.versus:
 			if jogador_num == 2:
 				entrada = Input.get_vector("p2_esquerda", "p2_direita", "p2_cima", "p2_baixo")
 			else:
@@ -667,11 +675,12 @@ func _atirar() -> void:
 	var p := Projetil.new()
 	p.alvo = _alvo
 	p.dano = dano * dano_mult
+	p.fonte = self
 	get_parent().add_child(p)
 	p.global_position = global_position + Vector3(0, -0.5, 0)
 	Sons.tocar("tiro")
 
-func sofrer_dano(qtd: float) -> void:
+func sofrer_dano(qtd: float, fonte: Node3D = null) -> void:
 	if _morto:
 		return
 	# Escudo ativo (poder E): bloqueia o dano por inteiro.
@@ -682,6 +691,7 @@ func sofrer_dano(qtd: float) -> void:
 	if _escudo_passivo > 0.0:
 		qtd *= 1.0 - _escudo_passivo
 	hp -= qtd
+	Jogo.registrar_dano(fonte, qtd)
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 	# Feedback de acerto (v5): número de dano + faísca no impacto.
 	var pai := get_parent()

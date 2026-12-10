@@ -4,7 +4,6 @@ extends Node3D
 
 var _camera: Camera3D
 var _angulo := 0.0
-var _painel_config: PanelContainer
 var _clima_menu: Node3D = null
 
 func _ready() -> void:
@@ -85,7 +84,7 @@ func _construir_ui() -> void:
 		["COMO JOGAR", _ao_tutorial],
 		["ESTATÍSTICAS", _ao_estatisticas],
 		["CONQUISTAS", _ao_conquistas],
-		["CONFIGURAÇÕES", _ao_config],
+		["OPÇÕES", _ao_opcoes],
 		["SAIR", _ao_sair],
 	]
 	for par in botoes:
@@ -104,15 +103,13 @@ func _construir_ui() -> void:
 	moedas.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(moedas)
 	var rodape := Label.new()
-	rodape.text = "Godot 4.6  •  v6  •  RTS / Tower Offense 3D"
+	rodape.text = "Godot 4.6  •  v7  •  RTS / Tower Offense 3D"
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rodape.add_theme_font_size_override("font_size", 14)
 	rodape.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
 	v.add_child(rodape)
-	_painel_config = ConfigUI.construir()
-	_painel_config.visible = false
-	ui.add_child(_painel_config)
 	_construir_missoes(ui)
+	_construir_desafio(ui)
 
 ## Painel de missões diárias (v4), no canto inferior esquerdo: as 3
 ## missões do dia com progresso (ex.: 1/2), recompensa e o que já
@@ -155,6 +152,45 @@ func _construir_missoes(ui: CanvasLayer) -> void:
 			l.add_theme_color_override("font_color", Color(0.5, 0.95, 0.5))
 		v.add_child(l)
 
+## Desafio semanal (v7), no canto inferior direito: o desafio da
+## semana com progresso (ex.: 2/5), recompensa e o que já foi
+## resgatado (✓). Fica do lado oposto ao painel de missões.
+func _construir_desafio(ui: CanvasLayer) -> void:
+	var info := Jogo.desafio_info()
+	if info.is_empty():
+		return
+	var painel := PanelContainer.new()
+	painel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	painel.offset_left = -412
+	painel.offset_right = -12
+	painel.offset_top = -96
+	painel.offset_bottom = -12
+	ui.add_child(painel)
+	var margem := MarginContainer.new()
+	margem.add_theme_constant_override("margin_left", 12)
+	margem.add_theme_constant_override("margin_right", 12)
+	margem.add_theme_constant_override("margin_top", 8)
+	margem.add_theme_constant_override("margin_bottom", 8)
+	painel.add_child(margem)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	margem.add_child(v)
+	var titulo := Label.new()
+	titulo.name = "TituloDesafio"
+	titulo.text = "DESAFIO SEMANAL"
+	titulo.add_theme_font_size_override("font_size", 16)
+	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(titulo)
+	var l := Label.new()
+	l.name = "DesafioSemanal"
+	var meta := int(info["meta"])
+	l.text = "%s — %d/%d  (+%d)%s" % [String(info["nome"]), mini(Jogo.desafio_progresso, meta), meta, int(info["recompensa"]), "  ✓" if Jogo.desafio_resgatado else ""]
+	l.add_theme_font_size_override("font_size", 14)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if Jogo.desafio_resgatado:
+		l.add_theme_color_override("font_color", Color(0.5, 0.95, 0.5))
+	v.add_child(l)
+
 func _ao_jogar() -> void:
 	Sons.tocar("clique")
 	get_tree().change_scene_to_file("res://modos.tscn")
@@ -179,9 +215,9 @@ func _ao_conquistas() -> void:
 	Sons.tocar("clique")
 	get_tree().change_scene_to_file("res://conquistas.tscn")
 
-func _ao_config() -> void:
+func _ao_opcoes() -> void:
 	Sons.tocar("clique")
-	_painel_config.visible = true
+	get_tree().change_scene_to_file("res://opcoes.tscn")
 
 func _ao_sair() -> void:
 	get_tree().quit()

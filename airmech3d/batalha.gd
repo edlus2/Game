@@ -33,14 +33,11 @@ var _fim_agendado := false
 var chefe: Nave = null
 var _chefe_contado := false # Já contou este chefe para a conquista.
 # Dicas da primeira batalha (v5): 3 textos curtos no topo, 6 s cada.
+# Os nomes das teclas seguem o remapeamento do P1 (v7).
 var _dicas_ativas := false
 var _dica_idx := 0
 var _tempo_dica := 0.0
-const DICAS := [
-	"Mova com A/D — W/S ajustam a altitude da nave",
-	"ESPAÇO transforma em MECH — só o mech captura bases",
-	"Teclas 1/2/3 lançam tropas — Q, E e F são os poderes",
-]
+var _dicas_textos: Array[String] = []
 const DICA_DURACAO := 6.0
 # Sobrevivência (v3).
 var onda_atual := 0
@@ -103,7 +100,13 @@ func _ready() -> void:
 		onda_atual = Jogo.onda_inicial_sobrevivencia - 1
 		em_preparo = true
 		tempo_preparo = Dados.SOBREVIVENCIA_PREPARO
-	# Dicas só na primeira batalha do jogador (partidas == 0).
+	# Dicas só na primeira batalha do jogador (partidas == 0), com
+	# os nomes das teclas atuais do P1 (remapeáveis, v7).
+	_dicas_textos = [
+		"Mova com %s/%s — %s/%s ajustam a altitude da nave" % [Jogo.tecla_nome_p1("esquerda"), Jogo.tecla_nome_p1("direita"), Jogo.tecla_nome_p1("cima"), Jogo.tecla_nome_p1("baixo")],
+		"%s transforma em MECH — só o mech captura bases" % Jogo.tecla_nome_p1("transformar"),
+		"Teclas %s/%s/%s lançam tropas — %s, %s e %s são os poderes" % [Jogo.tecla_nome_p1("tropa1"), Jogo.tecla_nome_p1("tropa2"), Jogo.tecla_nome_p1("tropa3"), Jogo.tecla_nome_p1("missil"), Jogo.tecla_nome_p1("escudo"), Jogo.tecla_nome_p1("reparo")],
+	]
 	_dicas_ativas = int(Jogo.estatisticas.get("partidas", 0)) == 0
 	pronto = true
 
@@ -125,7 +128,8 @@ func _construir_terreno() -> void:
 	_regiao.add_child(t["malha"])
 	add_child(t["corpo"])
 	add_child(t["chao"])
-	add_child(Terreno.decoracoes())
+	# Decorações: na qualidade Baixa (v7), menos objetos no terreno.
+	add_child(Terreno.decoracoes(12 if Jogo.qualidade == 0 else 26))
 
 func _criar_bases() -> void:
 	if Jogo.modo == "sobrevivencia":
@@ -137,6 +141,10 @@ func _criar_bases() -> void:
 	_adicionar_base(1, true, Terreno.POS_BASE_INIMIGO)
 	_adicionar_base(2, false, neutras[0])
 	_adicionar_base(2, false, neutras[1])
+	# Versus (v7): as neutras começam vazias, sem guardas, para os
+	# dois jogadores disputarem desde o início.
+	if Jogo.versus:
+		return
 	for b in bases:
 		if b.e_principal:
 			continue
@@ -181,6 +189,18 @@ func _criar_naves() -> void:
 		add_child(nave_jogador2)
 		nave_jogador2.global_position = Vector3(-48, Terreno.altura(-48, -8) + 7.0, -8)
 		naves.append(nave_jogador2)
+	# Versus (v7): jogador 2 com a base da direita (dono 1, vermelho),
+	# usando a segunda nave possuída (ou o Falcão). Sem nave da IA.
+	if Jogo.versus:
+		nave_jogador2 = Nave.new()
+		nave_jogador2.dono = 1
+		nave_jogador2.e_jogador = true
+		nave_jogador2.jogador_num = 2
+		nave_jogador2.velocidade = 20.0
+		add_child(nave_jogador2)
+		nave_jogador2.global_position = Vector3(56, Terreno.altura(56, 0) + 7.0, 0)
+		naves.append(nave_jogador2)
+		return
 	if Jogo.modo == "sobrevivencia":
 		return # Sobrevivência: sem nave inimiga; só as ondas.
 	var def_mapa: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
@@ -200,39 +220,74 @@ func _criar_naves() -> void:
 func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("pausar"):
 		alternar_pausa()
-	if Input.is_action_just_pressed("invocar_1"):
-		invocar_tropa(0)
-	if Input.is_action_just_pressed("invocar_2"):
-		invocar_tropa(1)
-	if Input.is_action_just_pressed("invocar_3"):
-		invocar_tropa(2)
-	if Input.is_action_just_pressed("transformar"):
-		if nave_jogador != null and is_instance_valid(nave_jogador):
-			nave_jogador.alternar_modo()
-	if Input.is_action_just_pressed("poder_missil"):
-		_usar_poder_jogador("missil")
-	if Input.is_action_just_pressed("poder_escudo"):
-		_usar_poder_jogador("escudo")
-	if Input.is_action_just_pressed("poder_reparo"):
-		_usar_poder_jogador("reparo")
-	# Controles do jogador 2 no cooperativo (v6): setas + ENTER +
-	# 7/8/9 (tropas) + , . / (poderes). Energia e deck compartilhados.
-	if Jogo.dois_jogadores:
+	# Versus (v7): P1 com as ações p1_* (remapeáveis) e P2 com as
+	# p2_* (fixas). As ações genéricas (1/2/3, ESPAÇO, Q/E/F) ficam
+	# desligadas aqui: a tecla 1 está nas duas e lançaria 2 tropas.
+	if Jogo.versus:
+		if Input.is_action_just_pressed("p1_transformar"):
+			if nave_jogador != null and is_instance_valid(nave_jogador):
+				nave_jogador.alternar_modo()
+		if Input.is_action_just_pressed("p1_invocar_1"):
+			invocar_tropa(0)
+		if Input.is_action_just_pressed("p1_invocar_2"):
+			invocar_tropa(1)
+		if Input.is_action_just_pressed("p1_invocar_3"):
+			invocar_tropa(2)
+		if Input.is_action_just_pressed("p1_poder_missil"):
+			_usar_poder_jogador("missil")
+		if Input.is_action_just_pressed("p1_poder_escudo"):
+			_usar_poder_jogador("escudo")
+		if Input.is_action_just_pressed("p1_poder_reparo"):
+			_usar_poder_jogador("reparo")
 		if Input.is_action_just_pressed("p2_transformar"):
 			if nave_jogador2 != null and is_instance_valid(nave_jogador2):
 				nave_jogador2.alternar_modo()
 		if Input.is_action_just_pressed("p2_invocar_1"):
-			invocar_tropa(0)
+			invocar_tropa_p2(0)
 		if Input.is_action_just_pressed("p2_invocar_2"):
-			invocar_tropa(1)
+			invocar_tropa_p2(1)
 		if Input.is_action_just_pressed("p2_invocar_3"):
-			invocar_tropa(2)
+			invocar_tropa_p2(2)
 		if Input.is_action_just_pressed("p2_poder_missil"):
 			_usar_poder_jogador2("missil")
 		if Input.is_action_just_pressed("p2_poder_escudo"):
 			_usar_poder_jogador2("escudo")
 		if Input.is_action_just_pressed("p2_poder_reparo"):
 			_usar_poder_jogador2("reparo")
+	else:
+		if Input.is_action_just_pressed("invocar_1"):
+			invocar_tropa(0)
+		if Input.is_action_just_pressed("invocar_2"):
+			invocar_tropa(1)
+		if Input.is_action_just_pressed("invocar_3"):
+			invocar_tropa(2)
+		if Input.is_action_just_pressed("transformar"):
+			if nave_jogador != null and is_instance_valid(nave_jogador):
+				nave_jogador.alternar_modo()
+		if Input.is_action_just_pressed("poder_missil"):
+			_usar_poder_jogador("missil")
+		if Input.is_action_just_pressed("poder_escudo"):
+			_usar_poder_jogador("escudo")
+		if Input.is_action_just_pressed("poder_reparo"):
+			_usar_poder_jogador("reparo")
+		# Controles do jogador 2 no cooperativo (v6): setas + ENTER +
+		# 7/8/9 (tropas) + , . / (poderes). Energia e deck compartilhados.
+		if Jogo.dois_jogadores:
+			if Input.is_action_just_pressed("p2_transformar"):
+				if nave_jogador2 != null and is_instance_valid(nave_jogador2):
+					nave_jogador2.alternar_modo()
+			if Input.is_action_just_pressed("p2_invocar_1"):
+				invocar_tropa(0)
+			if Input.is_action_just_pressed("p2_invocar_2"):
+				invocar_tropa(1)
+			if Input.is_action_just_pressed("p2_invocar_3"):
+				invocar_tropa(2)
+			if Input.is_action_just_pressed("p2_poder_missil"):
+				_usar_poder_jogador2("missil")
+			if Input.is_action_just_pressed("p2_poder_escudo"):
+				_usar_poder_jogador2("escudo")
+			if Input.is_action_just_pressed("p2_poder_reparo"):
+				_usar_poder_jogador2("reparo")
 	if not pronto or _pausado or Jogo.estado != Jogo.Estado.JOGANDO:
 		return
 	Jogo.tick(delta)
@@ -241,7 +296,7 @@ func _process(delta: float) -> void:
 		_atualizar_sobrevivencia(delta)
 	else:
 		_tempo_ia += delta
-		if _tempo_ia >= _intervalo_ia:
+		if _tempo_ia >= _intervalo_ia and not Jogo.versus:
 			_tempo_ia = 0.0
 			_spawn_ia()
 		_atualizar_capturas()
@@ -281,7 +336,7 @@ func _usar_poder_jogador(id: String) -> void:
 func _atualizar_dicas(delta: float) -> void:
 	if not _dicas_ativas:
 		return
-	if _dica_idx >= DICAS.size():
+	if _dica_idx >= _dicas_textos.size():
 		_dicas_ativas = false
 		hud.ocultar_dica()
 		return
@@ -289,21 +344,21 @@ func _atualizar_dicas(delta: float) -> void:
 	if _tempo_dica >= DICA_DURACAO:
 		_tempo_dica = 0.0
 		_dica_idx += 1
-		if _dica_idx >= DICAS.size():
+		if _dica_idx >= _dicas_textos.size():
 			_dicas_ativas = false
 			hud.ocultar_dica()
 			return
-	hud.mostrar_dica(String(DICAS[_dica_idx]))
+	hud.mostrar_dica(String(_dicas_textos[_dica_idx]))
 
 func _atualizar_camera(delta: float) -> void:
 	if nave_jogador == null or not is_instance_valid(nave_jogador) or camera == null:
 		return
 	var alvo_zoom := ZOOM_MECH if nave_jogador.modo == "mech" else 1.0
 	var centro_x := nave_jogador.global_position.x
-	if Jogo.dois_jogadores and nave_jogador2 != null and is_instance_valid(nave_jogador2):
-		# Cooperativo (v6): a câmera fica no meio dos dois e afasta
-		# quando eles se separam (até 1,33x de distância, para caber
-		# os dois na tela). O zoom do mech continua valendo.
+	if (Jogo.dois_jogadores or Jogo.versus) and nave_jogador2 != null and is_instance_valid(nave_jogador2):
+		# Cooperativo e versus (v6/v7): a câmera fica no meio dos dois
+		# e afasta quando eles se separam (até 1,33x de distância,
+		# para caber os dois na tela). O zoom do mech continua valendo.
 		centro_x = (nave_jogador.global_position.x + nave_jogador2.global_position.x) * 0.5
 		if nave_jogador2.modo == "mech":
 			alvo_zoom = ZOOM_MECH
@@ -342,21 +397,29 @@ func _atualizar_capturas() -> void:
 		b.definir_presenca(qj, qi)
 
 func _ao_base_capturada(_base: Base, _novo_dono: int) -> void:
-	if _novo_dono == 0 and not _base.e_principal:
-		Jogo.neutras_capturadas += 1
-		# Cooperativo (v6): quem capturou — o mech de P1 ou de P2
-		# que está por perto (se nenhum, ou se foi tropa, vai para o P1).
-		if Jogo.dois_jogadores:
-			var d1 := 1e9
-			var d2 := 1e9
-			if nave_jogador != null and is_instance_valid(nave_jogador) and nave_jogador.modo == "mech":
-				d1 = nave_jogador.global_position.distance_to(_base.global_position)
-			if nave_jogador2 != null and is_instance_valid(nave_jogador2) and nave_jogador2.modo == "mech":
-				d2 = nave_jogador2.global_position.distance_to(_base.global_position)
-			if d2 < d1:
-				Jogo.capturas_p2 += 1
-			else:
+	if not _base.e_principal:
+		# Versus (v7): a captura conta para quem capturou (P1 ou P2).
+		if Jogo.versus:
+			if _novo_dono == 0:
+				Jogo.neutras_capturadas += 1
 				Jogo.capturas_p1 += 1
+			elif _novo_dono == 1:
+				Jogo.capturas_p2 += 1
+		elif _novo_dono == 0:
+			Jogo.neutras_capturadas += 1
+			# Cooperativo (v6): quem capturou — o mech de P1 ou de P2
+			# que está por perto (se nenhum, ou se foi tropa, vai para o P1).
+			if Jogo.dois_jogadores:
+				var d1 := 1e9
+				var d2 := 1e9
+				if nave_jogador != null and is_instance_valid(nave_jogador) and nave_jogador.modo == "mech":
+					d1 = nave_jogador.global_position.distance_to(_base.global_position)
+				if nave_jogador2 != null and is_instance_valid(nave_jogador2) and nave_jogador2.modo == "mech":
+					d2 = nave_jogador2.global_position.distance_to(_base.global_position)
+				if d2 < d1:
+					Jogo.capturas_p2 += 1
+				else:
+					Jogo.capturas_p1 += 1
 	# A torreta some se a base trocar de dono (v6).
 	_remover_torretas_da_base(_base)
 	var j := 0
@@ -451,6 +514,13 @@ func _ao_base_destruida(base: Base) -> void:
 
 func _ir_para_fim() -> void:
 	get_tree().paused = false
+	# Final da campanha (v7): ao vencer o Mapa 5, a tela de história
+	# do final aparece antes da tela de fim de partida.
+	if Jogo.modo == "campanha" and Jogo.mapa_id == "mapa5" and Jogo.ultimo_resultado == "vitoria":
+		Jogo.historia_modo = "final"
+		Jogo.historia_mapa = "mapa5"
+		get_tree().change_scene_to_file("res://historia.tscn")
+		return
 	get_tree().change_scene_to_file("res://fim.tscn")
 
 # --- Sobrevivência (v3): ondas da direita contra a base da esquerda ---
@@ -627,6 +697,29 @@ func invocar_tropa(idx: int) -> void:
 		return
 	var t := Tropa.new()
 	t.dono = 0
+	t.tipo = id
+	add_child(t)
+	var pos := origem.global_position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
+	pos.y = Terreno.altura(pos.x, pos.z)
+	t.global_position = pos
+	tropas.append(t)
+	Sons.tocar("clique")
+
+## Invocar do Jogador 2 no versus (v7): energia do P2, tropa do
+## lado dele (dono 1), nascendo na base dele.
+func invocar_tropa_p2(idx: int) -> void:
+	if not pronto or _pausado or Jogo.estado != Jogo.Estado.JOGANDO:
+		return
+	if idx < 0 or idx >= Jogo.deck.size():
+		return
+	var id: String = Jogo.deck[idx]
+	if not Jogo.invocar_p2(id):
+		return
+	var origem := _base_spawn(1)
+	if origem == null:
+		return
+	var t := Tropa.new()
+	t.dono = 1
 	t.tipo = id
 	add_child(t)
 	var pos := origem.global_position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
