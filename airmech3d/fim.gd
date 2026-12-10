@@ -1,0 +1,62 @@
+extends Control
+## Tela de fim de partida: vitória ou derrota + estatísticas.
+
+func _ready() -> void:
+	var fundo := ColorRect.new()
+	fundo.color = Color(0.06, 0.08, 0.14)
+	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(fundo)
+	var centro := CenterContainer.new()
+	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(centro)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	centro.add_child(v)
+	var vitoria := Jogo.ultimo_resultado == "vitoria"
+	var titulo := Label.new()
+	titulo.text = "VITÓRIA!" if vitoria else "DERROTA"
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titulo.add_theme_font_size_override("font_size", 56)
+	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if vitoria else Color(1.0, 0.35, 0.25))
+	v.add_child(titulo)
+	var subt := Label.new()
+	subt.text = "A base inimiga foi destruída." if vitoria else "Sua base foi destruída."
+	subt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subt.add_theme_font_size_override("font_size", 19)
+	v.add_child(subt)
+	var minutos := int(Jogo.tempo_partida) / 60
+	var segundos := int(Jogo.tempo_partida) % 60
+	for linha in [
+		"Modo: %s  •  Mapa: %s" % [Jogo.modo, Jogo.mapa],
+		"Tempo de partida: %02d:%02d" % [minutos, segundos],
+		"Tropas invocadas: %d" % Jogo.tropas_invocadas,
+		"Bases no fim: %d x %d" % [Jogo.bases_jogador, Jogo.bases_inimigo],
+	]:
+		var l := Label.new()
+		l.text = linha
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", 17)
+		v.add_child(l)
+	var b_novo := Button.new()
+	b_novo.text = "JOGAR NOVAMENTE"
+	b_novo.custom_minimum_size = Vector2(380, 54)
+	b_novo.add_theme_font_size_override("font_size", 19)
+	b_novo.pressed.connect(_ao_jogar_novamente)
+	v.add_child(b_novo)
+	var b_menu := Button.new()
+	b_menu.text = "MENU PRINCIPAL"
+	b_menu.custom_minimum_size = Vector2(380, 48)
+	b_menu.add_theme_font_size_override("font_size", 18)
+	b_menu.pressed.connect(_ao_menu)
+	v.add_child(b_menu)
+
+func _ao_jogar_novamente() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_partida(Jogo.modo, Jogo.mapa)
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_menu() -> void:
+	Sons.tocar("clique")
+	Jogo.estado = Jogo.Estado.MENU
+	get_tree().change_scene_to_file("res://menu.tscn")

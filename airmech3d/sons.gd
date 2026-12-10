@@ -1,0 +1,52 @@
+extends Node
+## Sons sintetizados por código (AudioStreamWAV gerado, sem arquivos).
+## O volume vem de Jogo.volume (bus Master).
+
+var _jogadores: Array[AudioStreamPlayer] = []
+var _streams: Dictionary = {}
+
+func _ready() -> void:
+	for i in range(6):
+		var p := AudioStreamPlayer.new()
+		p.bus = "Master"
+		add_child(p)
+		_jogadores.append(p)
+	_streams["clique"] = _gerar_tom([880.0], 0.07, 0.5, false)
+	_streams["tiro"] = _gerar_tom([220.0], 0.12, 0.6, true)
+	_streams["explosao"] = _gerar_tom([90.0], 0.45, 0.9, true)
+	_streams["captura"] = _gerar_tom([523.0, 659.0, 784.0], 0.35, 0.6, false)
+	_streams["vitoria"] = _gerar_tom([523.0, 659.0, 784.0, 1046.0], 0.7, 0.6, false)
+	_streams["derrota"] = _gerar_tom([392.0, 330.0, 262.0], 0.7, 0.6, false)
+
+func _gerar_tom(freqs: Array, dur: float, volume: float, ruido: bool) -> AudioStreamWAV:
+	var taxa := 22050
+	var n := int(taxa * dur)
+	var dados := PackedByteArray()
+	dados.resize(n * 2)
+	var por_nota := maxi(1, n / freqs.size())
+	for i in range(n):
+		var f: float = freqs[clampi(i / por_nota, 0, freqs.size() - 1)]
+		var t := float(i) / taxa
+		var s := sin(TAU * f * t)
+		if ruido:
+			s = s * 0.5 + randf_range(-0.5, 0.5)
+		var env := 1.0 - float(i) / float(n)
+		var v := int(clampf(s * env * volume, -1.0, 1.0) * 32767.0)
+		dados.encode_s16(i * 2, v)
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = taxa
+	wav.stereo = false
+	wav.data = dados
+	return wav
+
+func tocar(nome: String) -> void:
+	if not _streams.has(nome):
+		return
+	for p in _jogadores:
+		if not p.playing:
+			p.stream = _streams[nome]
+			p.play()
+			return
+	_jogadores[0].stream = _streams[nome]
+	_jogadores[0].play()

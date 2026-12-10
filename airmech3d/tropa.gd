@@ -1,0 +1,256 @@
+class_name Tropa
+extends CharacterBody3D
+## Tropa terrestre: segue NavigationAgent3D até a base inimiga/neutra
+## mais próxima, detecta inimigos por Area3D, para para atacar e
+## retoma a marcha. A altura Y sempre acompanha Terreno.altura().
+
+signal morreu(tropa: Tropa)
+
+const INTERVALO_ATAQUE := 0.9
+
+var dono: int = 0
+var tipo: String = "soldado"
+var def: Dictionary = {}
+var hp: float = 40.0
+var cooldown_ataque: float = 0.0
+var alvo: Node3D = null
+var objetivo: Node3D = null
+
+var _morto := false
+var _tempo_busca := 0.0
+var _tempo_caminho := 0.0
+var _agente: NavigationAgent3D
+var _inimigos_perto: Array[Node3D] = []
+var _visual: Node3D
+var _barra: Dictionary = {}
+
+func _ready() -> void:
+	def = Dados.TROPAS[tipo]
+	hp = float(def["hp"])
+	collision_layer = 1 << dono
+	collision_mask = 0
+	floor_snap_length = 0.0
+	add_to_group("unidades")
+	_agente = NavigationAgent3D.new()
+	_agente.radius = 0.8
+	_agente.height = 2.0
+	_agente.target_desired_distance = 1.5
+	_agente.path_desired_distance = 1.0
+	_agente.avoidance_enabled = false
+	add_child(_agente)
+	var area := Area3D.new()
+	area.collision_layer = 0
+	area.collision_mask = 7
+	area.monitoring = true
+	area.monitorable = false
+	var forma := CollisionShape3D.new()
+	var esfera := SphereShape3D.new()
+	esfera.radius = float(def["visao"])
+	forma.shape = esfera
+	area.add_child(forma)
+	area.body_entered.connect(_ao_entrar)
+	area.body_exited.connect(_ao_sair)
+	add_child(area)
+	_construir_visual()
+	_barra = Efeitos.criar_barra_hp(self, 2.6, 2.2)
+	global_position.y = Terreno.altura(global_position.x, global_position.z)
+
+func esta_morto() -> bool:
+	return _morto
+
+func _ao_entrar(corpo: Node3D) -> void:
+	if corpo == self:
+		return
+	if not corpo.has_method("sofrer_dano"):
+		return
+	if int(corpo.get("dono")) == dono:
+		return
+	if not _inimigos_perto.has(corpo):
+		_inimigos_perto.append(corpo)
+
+func _ao_sair(corpo: Node3D) -> void:
+	_inimigos_perto.erase(corpo)
+
+func _construir_visual() -> void:
+	_visual = Node3D.new()
+	add_child(_visual)
+	var cor: Color = Dados.CORES_DONO[dono]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = cor
+	mat.roughness = 0.8
+	var mat_escuro := StandardMaterial3D.new()
+	mat_escuro.albedo_color = Color(0.12, 0.12, 0.14)
+	mat_escuro.roughness = 0.9
+	var anel := MeshInstance3D.new()
+	var cil_anel := CylinderMesh.new()
+	cil_anel.top_radius = 1.0
+	cil_anel.bottom_radius = 1.0
+	cil_anel.height = 0.08
+	anel.mesh = cil_anel
+	anel.position.y = 0.06
+	anel.material_override = mat
+	_visual.add_child(anel)
+	if tipo == "soldado":
+		_adicionar_caixa(Vector3(0.8, 1.0, 0.5), Vector3(0, 1.0, 0), mat)
+		_adicionar_caixa(Vector3(0.45, 0.45, 0.45), Vector3(0, 1.75, 0), mat_escuro)
+		_adicionar_caixa(Vector3(0.14, 0.14, 1.0), Vector3(0.2, 1.1, -0.6), mat_escuro)
+	elif tipo == "tanque":
+		_adicionar_caixa(Vector3(1.7, 0.7, 2.3), Vector3(0, 0.6, 0), mat)
+		var torre := MeshInstance3D.new()
+		var cil := CylinderMesh.new()
+		cil.top_radius = 0.55
+		cil.bottom_radius = 0.55
+		cil.height = 0.45
+		torre.mesh = cil
+		torre.position.y = 1.15
+		torre.material_override = mat_escuro
+		_visual.add_child(torre)
+		_adicionar_caixa(Vector3(0.2, 0.2, 1.6), Vector3(0, 1.15, -1.3), mat_escuro)
+	else: # artilharia
+		_adicionar_caixa(Vector3(1.3, 0.5, 1.7), Vector3(0, 0.55, 0), mat)
+		var cano := MeshInstance3D.new()
+		var caixa := BoxMesh.new()
+		caixa.size = Vector3(0.22, 0.22, 2.4)
+		cano.mesh = caixa
+		cano.position = Vector3(0, 1.2, -0.6)
+		cano.rotation.x = -0.5
+		cano.material_override = mat_escuro
+		_visual.add_child(cano)
+		for lado in [-0.75, 0.75]:
+			var roda := MeshInstance3D.new()
+			var cil2 := CylinderMesh.new()
+			cil2.top_radius = 0.4
+			cil2.bottom_radius = 0.4
+			cil2.height = 0.2
+			roda.mesh = cil2
+			roda.rotation.z = PI * 0.5
+			roda.position = Vector3(lado, 0.4, 0)
+			roda.material_override = mat_escuro
+			_visual.add_child(roda)
+
+func _adicionar_caixa(tamanho: Vector3, pos: Vector3, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var caixa := BoxMesh.new()
+	caixa.size = tamanho
+	mi.mesh = caixa
+	mi.position = pos
+	mi.material_override = mat
+	_visual.add_child(mi)
+
+func _physics_process(delta: float) -> void:
+	if _morto:
+		return
+	cooldown_ataque = maxf(0.0, cooldown_ataque - delta)
+	_tempo_busca -= delta
+	_tempo_caminho -= delta
+	if alvo != null and (not is_instance_valid(alvo) or (alvo.has_method("esta_morto") and alvo.esta_morto())):
+		alvo = null
+	if _tempo_busca <= 0.0:
+		_tempo_busca = 0.4
+		_escolher_alvo()
+	# Atacar se o alvo estiver ao alcance.
+	if alvo != null and int(alvo.get("dono")) == dono:
+		alvo = null # Virou aliado (ex.: base capturada); volta a marchar.
+	if alvo != null:
+		var alcance_total := float(def["alcance"]) + (Base.RAIO if alvo is Base else 0.0)
+		if global_position.distance_to(alvo.global_position) <= alcance_total:
+			_olhar_para(alvo.global_position, delta)
+			if cooldown_ataque <= 0.0:
+				_atacar()
+			velocity = Vector3.ZERO
+			move_and_slide()
+			_fixar_altura()
+			return
+	# Sem alvo ao alcance: marchar até o objetivo.
+	if objetivo == null or not is_instance_valid(objetivo) or (objetivo.has_method("esta_morto") and objetivo.esta_morto()):
+		objetivo = _pedir_objetivo()
+	if objetivo == null:
+		velocity = Vector3.ZERO
+		move_and_slide()
+		_fixar_altura()
+		return
+	# Chegou na base neutra sem guardas: fica parado (presença p/ captura).
+	if objetivo is Base and (objetivo as Base).dono == 2 and (objetivo as Base).guardas_vivos == 0:
+		if global_position.distance_to(objetivo.global_position) <= Base.RAIO + 2.0:
+			velocity = Vector3.ZERO
+			move_and_slide()
+			_fixar_altura()
+			return
+	if _tempo_caminho <= 0.0:
+		_tempo_caminho = 1.0
+		_agente.target_position = objetivo.global_position
+	var proximo: Vector3 = _agente.get_next_path_position()
+	var dir := proximo - global_position
+	dir.y = 0.0
+	if dir.length() > 0.3:
+		dir = dir.normalized()
+		velocity = dir * float(def["velocidade"])
+		_olhar_para(global_position + dir, delta)
+	else:
+		velocity = Vector3.ZERO
+	move_and_slide()
+	_fixar_altura()
+	Efeitos.atualizar_barra_hp(_barra, hp / float(def["hp"]))
+
+func _fixar_altura() -> void:
+	global_position.y = Terreno.altura(global_position.x, global_position.z)
+
+func _olhar_para(ponto: Vector3, delta: float) -> void:
+	var dir := ponto - global_position
+	dir.y = 0.0
+	if dir.length() < 0.1:
+		return
+	var alvo_yaw := atan2(dir.x, dir.z)
+	_visual.rotation.y = lerp_angle(_visual.rotation.y, alvo_yaw, minf(1.0, delta * 8.0))
+
+func _escolher_alvo() -> void:
+	var melhor: Node3D = null
+	var melhor_dist := 1e9
+	for inimigo in _inimigos_perto:
+		if inimigo == null or not is_instance_valid(inimigo):
+			continue
+		if inimigo.has_method("esta_morto") and inimigo.esta_morto():
+			continue
+		if int(inimigo.get("dono")) == dono:
+			continue # Virou aliada (ex.: base capturada pelo próprio lado).
+		if inimigo is Base and (inimigo as Base).dono == 2:
+			continue # Base neutra não é alvo de ataque (só captura).
+		var d := global_position.distance_to(inimigo.global_position)
+		if d < melhor_dist:
+			melhor_dist = d
+			melhor = inimigo
+	alvo = melhor
+
+func _pedir_objetivo() -> Node3D:
+	var pai := get_parent()
+	if pai != null and pai.has_method("objetivo_para"):
+		return pai.objetivo_para(dono, global_position)
+	return null
+
+func _atacar() -> void:
+	cooldown_ataque = INTERVALO_ATAQUE
+	if alvo == null:
+		return
+	if float(def["alcance"]) <= 4.0:
+		if alvo.has_method("sofrer_dano"):
+			alvo.sofrer_dano(float(def["dano"]))
+		Sons.tocar("tiro")
+	else:
+		var p := Projetil.new()
+		p.alvo = alvo
+		p.dano = float(def["dano"])
+		get_parent().add_child(p)
+		p.global_position = global_position + Vector3(0, 1.4, 0)
+		Sons.tocar("tiro")
+
+func sofrer_dano(qtd: float) -> void:
+	if _morto:
+		return
+	hp -= qtd
+	Efeitos.atualizar_barra_hp(_barra, hp / float(def["hp"]))
+	if hp <= 0.0:
+		_morto = true
+		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono])
+		Sons.tocar("explosao")
+		morreu.emit(self)
+		queue_free()
