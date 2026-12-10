@@ -7,7 +7,9 @@ var _angulo := 0.0
 var _painel_config: PanelContainer
 
 func _ready() -> void:
-	add_child(Efeitos.criar_ambiente())
+	Terreno.definir_tema("planicie")
+	Terreno.definir_bases(Terreno.POS_BASES)
+	add_child(Efeitos.criar_ambiente("planicie"))
 	var luz := Efeitos.criar_luz()
 	luz.shadow_enabled = Jogo.qualidade > 0
 	add_child(luz)
@@ -65,6 +67,7 @@ func _construir_ui() -> void:
 	var botoes: Array = [
 		["JOGAR", _ao_jogar],
 		["HANGAR / TROPAS", _ao_hangar],
+		["LOJA", _ao_loja],
 		["CONFIGURAÇÕES", _ao_config],
 		["SAIR", _ao_sair],
 	]
@@ -76,8 +79,15 @@ func _construir_ui() -> void:
 		var acao: Callable = par[1]
 		b.pressed.connect(acao)
 		v.add_child(b)
+	var moedas := Label.new()
+	moedas.name = "RotuloMoedas"
+	moedas.text = "MOEDAS: %d" % Jogo.moedas
+	moedas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	moedas.add_theme_font_size_override("font_size", 20)
+	moedas.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(moedas)
 	var rodape := Label.new()
-	rodape.text = "Godot 4.6  •  v1  •  RTS / Tower Offense 3D"
+	rodape.text = "Godot 4.6  •  v2  •  RTS / Tower Offense 3D"
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rodape.add_theme_font_size_override("font_size", 14)
 	rodape.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
@@ -93,6 +103,10 @@ func _ao_jogar() -> void:
 func _ao_hangar() -> void:
 	Sons.tocar("clique")
 	get_tree().change_scene_to_file("res://hangar.tscn")
+
+func _ao_loja() -> void:
+	Sons.tocar("clique")
+	get_tree().change_scene_to_file("res://loja.tscn")
 
 func _ao_config() -> void:
 	Sons.tocar("clique")

@@ -40,12 +40,25 @@ static func atualizar_barra_hp(barra: Dictionary, fracao: float) -> void:
 	(barra["tex"] as ImageTexture).update(img)
 
 ## Cria o ambiente (céu procedural + luz ambiente) da cena.
-static func criar_ambiente() -> WorldEnvironment:
+## O tema muda as cores do céu (deserto mais quente, neve mais pálida).
+static func criar_ambiente(tema: String = "planicie") -> WorldEnvironment:
 	var ceu := ProceduralSkyMaterial.new()
-	ceu.sky_top_color = Color(0.25, 0.5, 0.9)
-	ceu.sky_horizon_color = Color(0.6, 0.75, 0.9)
-	ceu.ground_bottom_color = Color(0.15, 0.25, 0.15)
-	ceu.ground_horizon_color = Color(0.6, 0.7, 0.6)
+	match tema:
+		"deserto":
+			ceu.sky_top_color = Color(0.35, 0.55, 0.85)
+			ceu.sky_horizon_color = Color(0.95, 0.8, 0.55)
+			ceu.ground_bottom_color = Color(0.35, 0.28, 0.15)
+			ceu.ground_horizon_color = Color(0.85, 0.7, 0.45)
+		"neve":
+			ceu.sky_top_color = Color(0.45, 0.6, 0.85)
+			ceu.sky_horizon_color = Color(0.85, 0.88, 0.95)
+			ceu.ground_bottom_color = Color(0.6, 0.65, 0.75)
+			ceu.ground_horizon_color = Color(0.85, 0.88, 0.95)
+		_:
+			ceu.sky_top_color = Color(0.25, 0.5, 0.9)
+			ceu.sky_horizon_color = Color(0.6, 0.75, 0.9)
+			ceu.ground_bottom_color = Color(0.15, 0.25, 0.15)
+			ceu.ground_horizon_color = Color(0.6, 0.7, 0.6)
 	var sky := Sky.new()
 	sky.sky_material = ceu
 	var amb := Environment.new()

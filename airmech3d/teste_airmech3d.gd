@@ -150,10 +150,12 @@ func _process(delta: float) -> bool:
 				_check(_achar_botao(modos, "CAMPANHA  —  MAPA 1: PLANÍCIE") != null, "botao campanha mapa 1 existe")
 				var sob := _achar_botao(modos, "SOBREVIVÊNCIA  (Em breve)")
 				_check(sob != null and sob.disabled, "sobrevivência desativada com 'Em breve'")
-				var m2 := _achar_botao(modos, "CAMPANHA  —  MAPA 2: DESERTO  (Em breve)")
-				_check(m2 != null and m2.disabled, "mapa 2 desativado com 'Em breve'")
+				var m2 := _achar_botao(modos, "🔒  MAPA 2: DESERTO  —  Vença o mapa Planície")
+				_check(m2 != null and m2.disabled, "mapa 2 trancado com cadeado")
+				var m3 := _achar_botao(modos, "🔒  MAPA 3: NEVE  —  Vença o mapa Deserto")
+				_check(m3 != null and m3.disabled, "mapa 3 trancado com cadeado")
 				_foto("modos.png")
-				_clicar(_achar_botao(modos, "BATALHA RÁPIDA"))
+				_clicar(_achar_botao(modos, "BATALHA RÁPIDA  —  MAPA 1: PLANÍCIE"))
 				_avancar()
 		10:
 			var batalha = _cena("Batalha")
@@ -331,7 +333,7 @@ func _process(delta: float) -> bool:
 		27:
 			var batalha = _cena("Batalha")
 			if batalha != null and batalha.get("pronto"):
-				_check(jogo.modo == "campanha_mapa1", "modo campanha mapa 1 ativo")
+				_check(jogo.modo == "campanha", "modo campanha ativo")
 				_foto("batalha-campanha.png")
 				_resumo()
 			elif tempo_etapa >= 40.0:

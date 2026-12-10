@@ -13,6 +13,7 @@ var alcance: float = 16.0
 var dano: float = 10.0
 var intervalo_ataque: float = 0.8
 var e_jogador: bool = false
+var cor_principal: Color = Color(0.25, 0.55, 1.0) # Cor visível da nave (skin, se jogador).
 
 var _morto := false
 var _cooldown_ataque := 0.0
@@ -25,6 +26,14 @@ var _visual: Node3D
 var _barra: Dictionary = {}
 
 func _ready() -> void:
+	# A nave do jogador usa os atributos da nave equipada na loja.
+	if e_jogador and Dados.NAVES.has(Jogo.nave_equipada):
+		var nd: Dictionary = Dados.NAVES[Jogo.nave_equipada]
+		velocidade = 20.0 * float(nd["vel_mult"])
+		hp_max = 120.0 * float(nd["hp_mult"])
+		hp = hp_max
+		dano = 10.0 * float(nd["dano_mult"])
+		intervalo_ataque = 0.8 * float(nd["int_mult"])
 	collision_layer = 1 << dono
 	collision_mask = 0
 	floor_snap_length = 0.0
@@ -69,7 +78,12 @@ func _ao_sair(corpo: Node3D) -> void:
 func _construir_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
-	var cor: Color = Dados.CORES_DONO[dono]
+	# Nave do jogador: cor da skin equipada; inimigo: vermelho.
+	if dono == 0 and Dados.SKINS.has(Jogo.skin_equipada):
+		cor_principal = Color(Dados.SKINS[Jogo.skin_equipada]["cor"])
+	else:
+		cor_principal = Dados.CORES_DONO[dono]
+	var cor: Color = cor_principal
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = cor
 	mat.roughness = 0.5
@@ -81,8 +95,17 @@ func _construir_visual() -> void:
 	mat_brilho.emission_enabled = true
 	mat_brilho.emission = Color(1.0, 0.6, 0.15)
 	mat_brilho.emission_energy_multiplier = 2.0
-	_adicionar_caixa(Vector3(1.2, 0.5, 3.4), Vector3(0, 0, 0), mat)
-	_adicionar_caixa(Vector3(4.4, 0.16, 1.3), Vector3(0, 0, 0.2), mat)
+	# Formato varia um pouco com a nave equipada (jogador).
+	var corpo := Vector3(1.2, 0.5, 3.4)
+	var asa := Vector3(4.4, 0.16, 1.3)
+	if dono == 0 and Jogo.nave_equipada == "trovao":
+		corpo = Vector3(1.0, 0.4, 4.0)
+		asa = Vector3(3.6, 0.14, 1.0)
+	elif dono == 0 and Jogo.nave_equipada == "tita":
+		corpo = Vector3(1.8, 0.6, 3.2)
+		asa = Vector3(5.2, 0.2, 1.5)
+	_adicionar_caixa(corpo, Vector3(0, 0, 0), mat)
+	_adicionar_caixa(asa, Vector3(0, 0, 0.2), mat)
 	_adicionar_caixa(Vector3(1.8, 0.16, 0.9), Vector3(0, 0.1, 1.5), mat_escuro)
 	var cabine := MeshInstance3D.new()
 	var esf := SphereMesh.new()

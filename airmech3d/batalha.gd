@@ -25,7 +25,11 @@ var _fim_agendado := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(Efeitos.criar_ambiente())
+	var def_mapa: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
+	Terreno.definir_tema(String(def_mapa["tema"]))
+	var neutras: Array = def_mapa["neutras"]
+	Terreno.definir_bases([Terreno.POS_BASE_JOGADOR, Terreno.POS_BASE_INIMIGO, neutras[0], neutras[1]])
+	add_child(Efeitos.criar_ambiente(String(def_mapa["tema"])))
 	luz = Efeitos.criar_luz()
 	luz.shadow_enabled = Jogo.qualidade > 0
 	add_child(luz)
@@ -44,7 +48,8 @@ func _ready() -> void:
 	_criar_bases()
 	_criar_naves()
 	Jogo.registrar_bases(1, 1)
-	_intervalo_ia = 9.0 if Jogo.modo == "campanha_mapa1" else 6.0
+	var def_mapa2: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
+	_intervalo_ia = float(def_mapa2["intervalo_ia"]) if Jogo.modo == "campanha" else 6.0
 	pronto = true
 
 func _construir_terreno() -> void:
@@ -65,12 +70,15 @@ func _construir_terreno() -> void:
 	_regiao.add_child(t["malha"])
 	add_child(t["corpo"])
 	add_child(t["chao"])
+	add_child(Terreno.decoracoes())
 
 func _criar_bases() -> void:
+	var def_mapa: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
+	var neutras: Array = def_mapa["neutras"]
 	_adicionar_base(0, true, Terreno.POS_BASE_JOGADOR)
 	_adicionar_base(1, true, Terreno.POS_BASE_INIMIGO)
-	_adicionar_base(2, false, Terreno.POS_NEUTRA_ESQ)
-	_adicionar_base(2, false, Terreno.POS_NEUTRA_DIR)
+	_adicionar_base(2, false, neutras[0])
+	_adicionar_base(2, false, neutras[1])
 	for b in bases:
 		if b.e_principal:
 			continue
@@ -104,10 +112,14 @@ func _criar_naves() -> void:
 	add_child(nave_jogador)
 	nave_jogador.global_position = Vector3(0, Terreno.altura(0, -36) + 7.0, -36)
 	naves.append(nave_jogador)
+	var def_mapa: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
+	var mult_hp: float = float(def_mapa["hp_mult_inimigo"])
 	nave_inimiga = Nave.new()
 	nave_inimiga.dono = 1
 	nave_inimiga.e_jogador = false
 	nave_inimiga.velocidade = 16.0
+	nave_inimiga.hp_max = 120.0 * mult_hp
+	nave_inimiga.hp = nave_inimiga.hp_max
 	add_child(nave_inimiga)
 	nave_inimiga.global_position = Vector3(0, Terreno.altura(0, 36) + 7.0, 36)
 	nave_inimiga.definir_patrulha([Vector3(-25, 0, 20), Vector3(25, 0, 20), Vector3(0, 0, 0)])
@@ -159,6 +171,8 @@ func _atualizar_capturas() -> void:
 		b.definir_presenca(qj, qi)
 
 func _ao_base_capturada(_base: Base, _novo_dono: int) -> void:
+	if _novo_dono == 0 and not _base.e_principal:
+		Jogo.neutras_capturadas += 1
 	var j := 0
 	var i := 0
 	for b in bases:
@@ -201,6 +215,8 @@ func _spawn_ia() -> void:
 	var t := Tropa.new()
 	t.dono = 1
 	t.tipo = id
+	var def_mapa3: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
+	t.hp_mult = float(def_mapa3["hp_mult_inimigo"])
 	add_child(t)
 	var pos := origem.global_position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
 	pos.y = Terreno.altura(pos.x, pos.z)

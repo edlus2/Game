@@ -12,6 +12,8 @@ var dono: int = 0
 var tipo: String = "soldado"
 var def: Dictionary = {}
 var hp: float = 40.0
+var hp_max: float = 40.0
+var hp_mult: float = 1.0 # Multiplicador de HP (dificuldade do mapa, IA).
 var cooldown_ataque: float = 0.0
 var alvo: Node3D = null
 var objetivo: Node3D = null
@@ -26,7 +28,8 @@ var _barra: Dictionary = {}
 
 func _ready() -> void:
 	def = Dados.TROPAS[tipo]
-	hp = float(def["hp"])
+	hp_max = float(def["hp"]) * hp_mult
+	hp = hp_max
 	collision_layer = 1 << dono
 	collision_mask = 0
 	floor_snap_length = 0.0
@@ -81,6 +84,12 @@ func _construir_visual() -> void:
 	var mat_escuro := StandardMaterial3D.new()
 	mat_escuro.albedo_color = Color(0.12, 0.12, 0.14)
 	mat_escuro.roughness = 0.9
+	# Anel no chão: cor da skin equipada (tropas do jogador).
+	var mat_anel := mat
+	if dono == 0 and Dados.SKINS.has(Jogo.skin_equipada):
+		mat_anel = StandardMaterial3D.new()
+		mat_anel.albedo_color = Color(Dados.SKINS[Jogo.skin_equipada]["cor"])
+		mat_anel.roughness = 0.8
 	var anel := MeshInstance3D.new()
 	var cil_anel := CylinderMesh.new()
 	cil_anel.top_radius = 1.0
@@ -88,7 +97,7 @@ func _construir_visual() -> void:
 	cil_anel.height = 0.08
 	anel.mesh = cil_anel
 	anel.position.y = 0.06
-	anel.material_override = mat
+	anel.material_override = mat_anel
 	_visual.add_child(anel)
 	if tipo == "soldado":
 		_adicionar_caixa(Vector3(0.8, 1.0, 0.5), Vector3(0, 1.0, 0), mat)
@@ -106,6 +115,27 @@ func _construir_visual() -> void:
 		torre.material_override = mat_escuro
 		_visual.add_child(torre)
 		_adicionar_caixa(Vector3(0.2, 0.2, 1.6), Vector3(0, 1.15, -1.3), mat_escuro)
+	elif tipo == "atirador":
+		_adicionar_caixa(Vector3(0.7, 1.0, 0.45), Vector3(0, 1.0, 0), mat)
+		_adicionar_caixa(Vector3(0.45, 0.45, 0.45), Vector3(0, 1.75, 0), mat_escuro)
+		# Rifle longo com mira.
+		_adicionar_caixa(Vector3(0.1, 0.1, 1.8), Vector3(0.25, 1.2, -0.8), mat_escuro)
+		_adicionar_caixa(Vector3(0.08, 0.3, 0.08), Vector3(0.25, 1.45, -0.4), mat_escuro)
+	elif tipo == "fogueteiro":
+		_adicionar_caixa(Vector3(0.85, 1.0, 0.55), Vector3(0, 1.0, 0), mat)
+		_adicionar_caixa(Vector3(0.45, 0.45, 0.45), Vector3(0, 1.75, 0), mat_escuro)
+		# Mochila + tubo lança-foguetes no ombro.
+		_adicionar_caixa(Vector3(0.6, 0.8, 0.3), Vector3(0, 1.1, 0.4), mat_escuro)
+		var tubo := MeshInstance3D.new()
+		var cil_t := CylinderMesh.new()
+		cil_t.top_radius = 0.22
+		cil_t.bottom_radius = 0.22
+		cil_t.height = 1.6
+		tubo.mesh = cil_t
+		tubo.rotation.x = PI * 0.5
+		tubo.position = Vector3(-0.35, 1.5, -0.3)
+		tubo.material_override = mat_escuro
+		_visual.add_child(tubo)
 	else: # artilharia
 		_adicionar_caixa(Vector3(1.3, 0.5, 1.7), Vector3(0, 0.55, 0), mat)
 		var cano := MeshInstance3D.new()
@@ -190,7 +220,7 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 	move_and_slide()
 	_fixar_altura()
-	Efeitos.atualizar_barra_hp(_barra, hp / float(def["hp"]))
+	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 
 func _fixar_altura() -> void:
 	global_position.y = Terreno.altura(global_position.x, global_position.z)
@@ -239,6 +269,7 @@ func _atacar() -> void:
 		var p := Projetil.new()
 		p.alvo = alvo
 		p.dano = float(def["dano"])
+		p.raio_area = float(def.get("area", 0.0))
 		get_parent().add_child(p)
 		p.global_position = global_position + Vector3(0, 1.4, 0)
 		Sons.tocar("tiro")
@@ -247,7 +278,7 @@ func sofrer_dano(qtd: float) -> void:
 	if _morto:
 		return
 	hp -= qtd
-	Efeitos.atualizar_barra_hp(_barra, hp / float(def["hp"]))
+	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 	if hp <= 0.0:
 		_morto = true
 		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono])

@@ -1,0 +1,225 @@
+extends Control
+## Loja (v2): 3 abas — Naves, Soldados e Skins. Tudo com moedas do
+## jogo (ganhas em batalha + bônus de lançamento da v2); nada de
+## dinheiro real. Comprar desbloqueia; Equipar escolhe o que vai
+## para a batalha. Sem saldo, o botão mostra "Sem moedas".
+
+var _aba: String = "nave"
+var _linha: HBoxContainer
+var _rotulo_moedas: Label
+var _botoes_aba: Dictionary = {}
+var _botoes_item: Dictionary = {}
+
+func _ready() -> void:
+	var fundo := ColorRect.new()
+	fundo.color = Color(0.06, 0.08, 0.14)
+	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(fundo)
+	var centro := CenterContainer.new()
+	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(centro)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	centro.add_child(v)
+	var titulo := Label.new()
+	titulo.text = "LOJA"
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titulo.add_theme_font_size_override("font_size", 36)
+	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(titulo)
+	_rotulo_moedas = Label.new()
+	_rotulo_moedas.name = "RotuloMoedas"
+	_rotulo_moedas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_moedas.add_theme_font_size_override("font_size", 20)
+	_rotulo_moedas.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(_rotulo_moedas)
+	var abas := HBoxContainer.new()
+	abas.alignment = BoxContainer.ALIGNMENT_CENTER
+	abas.add_theme_constant_override("separation", 10)
+	v.add_child(abas)
+	var grupo := ButtonGroup.new()
+	for par in [["nave", "NAVES"], ["tropa", "SOLDADOS"], ["skin", "SKINS"]]:
+		var b := Button.new()
+		b.text = String(par[1])
+		b.toggle_mode = true
+		b.button_group = grupo
+		b.button_pressed = String(par[0]) == _aba
+		b.custom_minimum_size = Vector2(180, 46)
+		b.add_theme_font_size_override("font_size", 18)
+		var tipo := String(par[0])
+		b.pressed.connect(func() -> void: _trocar_aba(tipo))
+		abas.add_child(b)
+		_botoes_aba[tipo] = b
+	var centro_linha := CenterContainer.new()
+	v.add_child(centro_linha)
+	# Uma só linha: cartas mais estreitas quando há 4 itens (skins),
+	# para nada ficar cortado embaixo (o grid de 3 colunas cortava a
+	# 2ª linha na janela 1152x648).
+	_linha = HBoxContainer.new()
+	_linha.add_theme_constant_override("separation", 14)
+	_linha.alignment = BoxContainer.ALIGNMENT_CENTER
+	centro_linha.add_child(_linha)
+	var b_voltar := Button.new()
+	b_voltar.text = "VOLTAR"
+	b_voltar.custom_minimum_size = Vector2(460, 48)
+	b_voltar.add_theme_font_size_override("font_size", 18)
+	b_voltar.pressed.connect(_ao_voltar)
+	v.add_child(b_voltar)
+	_atualizar()
+
+func _trocar_aba(tipo: String) -> void:
+	Sons.tocar("clique")
+	_aba = tipo
+	_atualizar()
+
+func _atualizar() -> void:
+	_rotulo_moedas.text = "MOEDAS: %d" % Jogo.moedas
+	for f in _linha.get_children():
+		f.queue_free()
+	_botoes_item.clear()
+	var largura := 280
+	match _aba:
+		"nave":
+			for id in Dados.ORDEM_NAVES:
+				_linha.add_child(_cartao_nave(id, largura))
+		"tropa":
+			for id in ["atirador", "fogueteiro"]:
+				_linha.add_child(_cartao_tropa(id, largura))
+		"skin":
+			largura = 260
+			for id in Dados.ORDEM_SKINS:
+				_linha.add_child(_cartao_skin(id, largura))
+
+func _linhas_nave(id: String) -> Array:
+	var d: Dictionary = Dados.NAVES[id]
+	var linhas: Array = []
+	linhas.append("Velocidade: %s" % _pct(float(d["vel_mult"])))
+	linhas.append("Vida: %s" % _pct(float(d["hp_mult"])))
+	linhas.append("Dano: %s" % _pct(float(d["dano_mult"])))
+	linhas.append("Ataque: %s" % _pct(1.0 / float(d["int_mult"])))
+	return linhas
+
+func _pct(mult: float) -> String:
+	if mult > 1.0:
+		return "+%d%%" % int(round((mult - 1.0) * 100.0))
+	if mult < 1.0:
+		return "-%d%%" % int(round((1.0 - mult) * 100.0))
+	return "normal"
+
+func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, tipo: String, id: String, largura: int = 280, amostra_cor: Color = Color(-1, -1, -1)) -> PanelContainer:
+	var painel := PanelContainer.new()
+	painel.custom_minimum_size = Vector2(largura, 310)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	painel.add_child(v)
+	var rot := Label.new()
+	rot.text = nome.to_upper()
+	rot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rot.add_theme_font_size_override("font_size", 22)
+	rot.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(rot)
+	if amostra_cor.r >= 0.0:
+		var centro_amostra := CenterContainer.new()
+		var amostra := ColorRect.new()
+		amostra.color = amostra_cor
+		amostra.custom_minimum_size = Vector2(90, 40)
+		centro_amostra.add_child(amostra)
+		v.add_child(centro_amostra)
+	var desc := Label.new()
+	desc.text = descricao
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(desc)
+	for linha in linhas:
+		var l := Label.new()
+		l.text = String(linha)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_font_size_override("font_size", 16)
+		v.add_child(l)
+	var rot_preco := Label.new()
+	rot_preco.text = "Já é sua" if preco <= 0 else "Preço: %d moedas" % preco
+	rot_preco.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rot_preco.add_theme_font_size_override("font_size", 16)
+	rot_preco.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(rot_preco)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 44)
+	b.add_theme_font_size_override("font_size", 17)
+	var t := tipo
+	var i := id
+	b.pressed.connect(func() -> void: _acao_item(t, i))
+	v.add_child(b)
+	_botoes_item[id] = b
+	_atualizar_botao(tipo, id, b)
+	return painel
+
+func _atualizar_botao(tipo: String, id: String, b: Button) -> void:
+	var equipado := false
+	if tipo == "nave":
+		equipado = Jogo.nave_equipada == id
+	elif tipo == "skin":
+		equipado = Jogo.skin_equipada == id
+	elif tipo == "tropa":
+		equipado = false # Tropas não têm "equipar": vão para o Hangar.
+	if equipado:
+		b.text = "EQUIPADA ✓"
+		b.disabled = true
+		return
+	if Jogo.possui(tipo, id):
+		if tipo == "tropa":
+			b.text = "COMPRADA ✓  —  ver no Hangar"
+			b.disabled = true
+		else:
+			b.text = "EQUIPAR"
+			b.disabled = false
+		return
+	var preco := Jogo.preco_de(tipo, id)
+	if Jogo.moedas >= preco:
+		b.text = "COMPRAR — %d moedas" % preco
+		b.disabled = false
+	else:
+		b.text = "Sem moedas"
+		b.disabled = true
+
+func _acao_item(tipo: String, id: String) -> void:
+	if Jogo.possui(tipo, id):
+		if tipo == "nave":
+			Jogo.equipar_nave(id)
+			Sons.tocar("clique")
+		elif tipo == "skin":
+			Jogo.equipar_skin(id)
+			Sons.tocar("clique")
+		_atualizar()
+		return
+	if Jogo.comprar(tipo, id):
+		Sons.tocar("moeda")
+	_atualizar()
+
+func _cartao_nave(id: String, largura: int = 280) -> PanelContainer:
+	var d: Dictionary = Dados.NAVES[id]
+	return _cartao_base(String(d["nome"]), String(d["descricao"]), _linhas_nave(id), int(d["preco"]), "nave", id, largura)
+
+func _cartao_tropa(id: String, largura: int = 280) -> PanelContainer:
+	var d: Dictionary = Dados.TROPAS[id]
+	var linhas: Array = [
+		"Custo: $%d de energia" % int(d["custo"]),
+		"Vida: %d" % int(d["hp"]),
+		"Dano: %d" % int(d["dano"]),
+		"Velocidade: %.0f" % float(d["velocidade"]),
+		"Alcance: %.0f" % float(d["alcance"]),
+		"Recarga: %.0fs" % float(d["cooldown"]),
+	]
+	if float(d.get("area", 0.0)) > 0.0:
+		linhas.append("Dano em área: %.0f m" % float(d["area"]))
+	return _cartao_base(String(d["nome"]), String(d["descricao"]), linhas, int(d["preco_moedas"]), "tropa", id, largura)
+
+func _cartao_skin(id: String, largura: int = 280) -> PanelContainer:
+	var d: Dictionary = Dados.SKINS[id]
+	var linhas: Array = ["Muda a cor da nave e das tropas do jogador."]
+	return _cartao_base(String(d["nome"]), "Visual por código, sem arquivos.", linhas, int(d["preco"]), "skin", id, largura, Color(d["cor"]))
+
+func _ao_voltar() -> void:
+	Sons.tocar("clique")
+	get_tree().change_scene_to_file("res://menu.tscn")

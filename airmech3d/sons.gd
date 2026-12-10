@@ -17,6 +17,7 @@ func _ready() -> void:
 	_streams["captura"] = _gerar_tom([523.0, 659.0, 784.0], 0.35, 0.6, false)
 	_streams["vitoria"] = _gerar_tom([523.0, 659.0, 784.0, 1046.0], 0.7, 0.6, false)
 	_streams["derrota"] = _gerar_tom([392.0, 330.0, 262.0], 0.7, 0.6, false)
+	_streams["moeda"] = _gerar_tom([988.0, 1319.0], 0.25, 0.6, false)
 
 func _gerar_tom(freqs: Array, dur: float, volume: float, ruido: bool) -> AudioStreamWAV:
 	var taxa := 22050

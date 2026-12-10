@@ -27,16 +27,23 @@ func _ready() -> void:
 	v.add_child(subt)
 	var minutos := int(Jogo.tempo_partida) / 60
 	var segundos := int(Jogo.tempo_partida) % 60
-	for linha in [
-		"Modo: %s  •  Mapa: %s" % [Jogo.modo, Jogo.mapa],
+	var modo_txt := "Campanha" if Jogo.modo == "campanha" else "Batalha Rápida"
+	var linhas: Array = [
+		"Modo: %s  •  Mapa: %s" % [modo_txt, Jogo.mapa],
 		"Tempo de partida: %02d:%02d" % [minutos, segundos],
 		"Tropas invocadas: %d" % Jogo.tropas_invocadas,
 		"Bases no fim: %d x %d" % [Jogo.bases_jogador, Jogo.bases_inimigo],
-	]:
+		"Moedas ganhas: +%d  (saldo: %d)" % [Jogo.moedas_ganhas, Jogo.moedas],
+	]
+	if Jogo.desbloqueou_mapa != "":
+		linhas.append("Novo mapa desbloqueado: %s!" % String(Dados.MAPAS[Jogo.desbloqueou_mapa]["nome"]))
+	for linha in linhas:
 		var l := Label.new()
-		l.text = linha
+		l.text = String(linha)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 17)
+		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa"):
+			l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		v.add_child(l)
 	var b_novo := Button.new()
 	b_novo.text = "JOGAR NOVAMENTE"
@@ -44,6 +51,12 @@ func _ready() -> void:
 	b_novo.add_theme_font_size_override("font_size", 19)
 	b_novo.pressed.connect(_ao_jogar_novamente)
 	v.add_child(b_novo)
+	var b_loja := Button.new()
+	b_loja.text = "LOJA"
+	b_loja.custom_minimum_size = Vector2(380, 48)
+	b_loja.add_theme_font_size_override("font_size", 18)
+	b_loja.pressed.connect(_ao_loja)
+	v.add_child(b_loja)
 	var b_menu := Button.new()
 	b_menu.text = "MENU PRINCIPAL"
 	b_menu.custom_minimum_size = Vector2(380, 48)
@@ -53,8 +66,12 @@ func _ready() -> void:
 
 func _ao_jogar_novamente() -> void:
 	Sons.tocar("clique")
-	Jogo.iniciar_partida(Jogo.modo, Jogo.mapa)
+	Jogo.iniciar_partida(Jogo.modo, Jogo.mapa_id)
 	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_loja() -> void:
+	Sons.tocar("clique")
+	get_tree().change_scene_to_file("res://loja.tscn")
 
 func _ao_menu() -> void:
 	Sons.tocar("clique")
