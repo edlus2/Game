@@ -26,8 +26,8 @@ func _ready() -> void:
 	nave.dono = 0
 	nave.e_jogador = false
 	add_child(nave)
-	nave.global_position = Vector3(-30, Terreno.altura(-30, -20) + 7.0, -20)
-	nave.definir_patrulha([Vector3(-30, 0, -20), Vector3(30, 0, -20), Vector3(30, 0, 25), Vector3(-30, 0, 25)])
+	nave.global_position = Vector3(-50, Terreno.altura(-50, -10) + 7.0, -10)
+	nave.definir_patrulha([Vector3(-50, 0, -10), Vector3(50, 0, -10), Vector3(50, 0, 10), Vector3(-50, 0, 10)])
 	_camera = Camera3D.new()
 	_camera.fov = 55.0
 	_camera.current = true
@@ -37,7 +37,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_angulo += delta * 0.05
 	var centro := Vector3(0, 2, 0)
-	_camera.global_position = centro + Vector3(sin(_angulo) * 52.0, 30.0, cos(_angulo) * 52.0)
+	# Órbita em elipse: o mapa é mais largo (160) que fundo (60).
+	_camera.global_position = centro + Vector3(sin(_angulo) * 70.0, 30.0, cos(_angulo) * 30.0)
 	_camera.look_at(centro, Vector3.UP)
 
 func _construir_ui() -> void:
@@ -87,7 +88,7 @@ func _construir_ui() -> void:
 	moedas.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(moedas)
 	var rodape := Label.new()
-	rodape.text = "Godot 4.6  •  v2  •  RTS / Tower Offense 3D"
+	rodape.text = "Godot 4.6  •  v3  •  RTS / Tower Offense 3D"
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rodape.add_theme_font_size_override("font_size", 14)
 	rodape.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))

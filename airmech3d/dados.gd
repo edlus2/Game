@@ -1,7 +1,9 @@
 class_name Dados
-## Definições do AirMech 3D (v2). Tudo em código, sem binários.
+## Definições do AirMech 3D (v3). Tudo em código, sem binários.
 ## dono: 0 = jogador (azul), 1 = inimigo (vermelho), 2 = neutro (cinza).
 ## preco_moedas: 0 = já é sua; maior que 0 = precisa comprar na loja.
+## Mapa de lado (v3): 160 de largura em X por 60 em Z; bases ao
+## longo do centro (Z≈0): jogador à esquerda, inimigo à direita.
 
 const TROPAS := {
 	"soldado": {"nome": "Soldado", "custo": 20, "hp": 40, "dano": 8, "velocidade": 7.0, "alcance": 3.0, "visao": 14.0, "cooldown": 3.0, "preco_moedas": 0, "area": 0.0, "descricao": "Infantaria rápida. Boa em grupo."},
@@ -9,10 +11,13 @@ const TROPAS := {
 	"artilharia": {"nome": "Artilharia", "custo": 50, "hp": 30, "dano": 25, "velocidade": 4.0, "alcance": 14.0, "visao": 16.0, "cooldown": 8.0, "preco_moedas": 0, "area": 0.0, "descricao": "Atira de longe. Frágil de perto."},
 	"atirador": {"nome": "Atirador", "custo": 30, "hp": 25, "dano": 18, "velocidade": 5.0, "alcance": 18.0, "visao": 20.0, "cooldown": 6.0, "preco_moedas": 200, "area": 0.0, "descricao": "Franco-atirador de longo alcance. Frágil."},
 	"fogueteiro": {"nome": "Fogueteiro", "custo": 45, "hp": 50, "dano": 30, "velocidade": 4.0, "alcance": 10.0, "visao": 14.0, "cooldown": 9.0, "preco_moedas": 350, "area": 4.0, "descricao": "Foguetes com dano em área. Lento."},
+	"cerco": {"nome": "Canhão de Cerco", "custo": 60, "hp": 70, "dano": 45, "velocidade": 3.0, "alcance": 20.0, "visao": 22.0, "cooldown": 12.0, "preco_moedas": 450, "area": 3.0, "descricao": "Canhão pesado. Demole bases de longe."},
+	"engenheiro": {"nome": "Engenheiro", "custo": 25, "hp": 35, "dano": 5, "velocidade": 5.0, "alcance": 3.0, "visao": 10.0, "cooldown": 5.0, "preco_moedas": 250, "area": 0.0, "cura": 4.0, "descricao": "Cura aliados próximos (4 HP/s). Atira pouco."},
 }
 
 const ORDEM_TROPAS := ["soldado", "tanque", "artilharia"]
-const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro"]
+const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro"]
+const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro"]
 
 ## Naves comandantes: multiplicadores sobre a base do Falcão
 ## (velocidade 20, HP 120, dano 10, intervalo de ataque 0,8 s).
@@ -20,9 +25,11 @@ const NAVES := {
 	"falcao": {"nome": "Falcão", "preco": 0, "vel_mult": 1.0, "hp_mult": 1.0, "dano_mult": 1.0, "int_mult": 1.0, "descricao": "Nave padrão, equilibrada em tudo."},
 	"trovao": {"nome": "Trovão", "preco": 300, "vel_mult": 1.4, "hp_mult": 0.75, "dano_mult": 1.0, "int_mult": 0.7, "descricao": "Muito rápida, ataque mais veloz, mas frágil."},
 	"tita": {"nome": "Titã", "preco": 500, "vel_mult": 0.7, "hp_mult": 1.6, "dano_mult": 1.5, "int_mult": 1.15, "descricao": "Lenta e pesada, mas aguenta tudo e bate forte."},
+	"vespa": {"nome": "Vespa", "preco": 180, "vel_mult": 1.7, "hp_mult": 0.6, "dano_mult": 0.9, "int_mult": 1.0, "descricao": "Veloz demais, mas frágil e com dano menor."},
+	"colosso": {"nome": "Colosso", "preco": 700, "vel_mult": 0.5, "hp_mult": 2.2, "dano_mult": 1.8, "int_mult": 1.3, "descricao": "Uma fortaleza voadora. Lenta, ataca devagar, destrói tudo."},
 }
 
-const ORDEM_NAVES := ["falcao", "trovao", "tita"]
+const ORDEM_NAVES := ["falcao", "trovao", "tita", "vespa", "colosso"]
 
 ## Skins: só mudam as cores (por código) da nave e das tropas do jogador.
 const SKINS := {
@@ -30,19 +37,37 @@ const SKINS := {
 	"dourada": {"nome": "Dourada", "preco": 150, "cor": Color(1.0, 0.8, 0.2)},
 	"carmesim": {"nome": "Carmesim", "preco": 150, "cor": Color(0.85, 0.15, 0.25)},
 	"esmeralda": {"nome": "Esmeralda", "preco": 150, "cor": Color(0.15, 0.8, 0.45)},
+	"sombra": {"nome": "Sombra", "preco": 200, "cor": Color(0.18, 0.12, 0.3)},
+	"oceano": {"nome": "Oceano", "preco": 200, "cor": Color(0.1, 0.6, 0.9)},
 }
 
-const ORDEM_SKINS := ["padrao", "dourada", "carmesim", "esmeralda"]
+const ORDEM_SKINS := ["padrao", "dourada", "carmesim", "esmeralda", "sombra", "oceano"]
+
+## Dificuldade da IA (v3): vale para Campanha, Batalha Rápida e
+## Sobrevivência (escala as ondas). Persistida no config.
+const DIFICULDADES := {
+	"facil": {"nome": "Fácil", "spawn_mult": 1.5, "hp_mult": 0.8, "dano_mult": 0.8},
+	"normal": {"nome": "Normal", "spawn_mult": 1.0, "hp_mult": 1.0, "dano_mult": 1.0},
+	"dificil": {"nome": "Difícil", "spawn_mult": 0.7, "hp_mult": 1.25, "dano_mult": 1.25},
+}
+
+const ORDEM_DIFICULDADES := ["facil", "normal", "dificil"]
 
 ## Mapas de campanha: tema, intervalo de spawn da IA, multiplicador de
 ## HP das tropas inimigas, posições das bases neutras e desbloqueio.
 const MAPAS := {
-	"mapa1": {"nome": "Planície", "tema": "planicie", "intervalo_ia": 9.0, "hp_mult_inimigo": 1.0, "proximo": "mapa2", "neutras": [Vector2(-32, 0), Vector2(32, 0)]},
-	"mapa2": {"nome": "Deserto", "tema": "deserto", "intervalo_ia": 8.0, "hp_mult_inimigo": 1.1, "proximo": "mapa3", "neutras": [Vector2(-36, 8), Vector2(36, -8)]},
-	"mapa3": {"nome": "Neve", "tema": "neve", "intervalo_ia": 7.0, "hp_mult_inimigo": 1.2, "proximo": "", "neutras": [Vector2(-30, -10), Vector2(30, 10)]},
+	"mapa1": {"nome": "Planície", "tema": "planicie", "intervalo_ia": 9.0, "hp_mult_inimigo": 1.0, "proximo": "mapa2", "neutras": [Vector2(-20, 0), Vector2(20, 0)]},
+	"mapa2": {"nome": "Deserto", "tema": "deserto", "intervalo_ia": 8.0, "hp_mult_inimigo": 1.1, "proximo": "mapa3", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
+	"mapa3": {"nome": "Neve", "tema": "neve", "intervalo_ia": 7.0, "hp_mult_inimigo": 1.2, "proximo": "", "neutras": [Vector2(-20, -6), Vector2(20, 6)]},
 }
 
 const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3"]
+
+## Sobrevivência (v3): 10 ondas para vencer (depois, infinito).
+const SOBREVIVENCIA_ONDAS_VITORIA := 10
+const SOBREVIVENCIA_PREPARO := 10.0
+const MOEDAS_POR_ONDA := 20
+const MOEDAS_VITORIA_SOBREVIVENCIA := 100
 
 const CORES_DONO := {
 	0: Color(0.25, 0.55, 1.0),

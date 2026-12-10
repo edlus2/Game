@@ -14,6 +14,7 @@ var def: Dictionary = {}
 var hp: float = 40.0
 var hp_max: float = 40.0
 var hp_mult: float = 1.0 # Multiplicador de HP (dificuldade do mapa, IA).
+var dano_mult: float = 1.0 # Multiplicador de dano (dificuldade, IA).
 var cooldown_ataque: float = 0.0
 var alvo: Node3D = null
 var objetivo: Node3D = null
@@ -21,6 +22,7 @@ var objetivo: Node3D = null
 var _morto := false
 var _tempo_busca := 0.0
 var _tempo_caminho := 0.0
+var _tempo_cura := 0.0
 var _agente: NavigationAgent3D
 var _inimigos_perto: Array[Node3D] = []
 var _visual: Node3D
@@ -136,6 +138,31 @@ func _construir_visual() -> void:
 		tubo.position = Vector3(-0.35, 1.5, -0.3)
 		tubo.material_override = mat_escuro
 		_visual.add_child(tubo)
+	elif tipo == "cerco":
+		# Canhão pesado sobre lagartas, cano enorme apontado para frente.
+		_adicionar_caixa(Vector3(1.9, 0.7, 2.6), Vector3(0, 0.6, 0), mat)
+		var cano := MeshInstance3D.new()
+		var cil_c := CylinderMesh.new()
+		cil_c.top_radius = 0.32
+		cil_c.bottom_radius = 0.38
+		cil_c.height = 3.0
+		cano.mesh = cil_c
+		cano.rotation.x = PI * 0.5 - 0.25
+		cano.position = Vector3(0, 1.5, -1.2)
+		cano.material_override = mat_escuro
+		_visual.add_child(cano)
+		_adicionar_caixa(Vector3(0.9, 0.9, 0.9), Vector3(0, 1.3, 0.4), mat_escuro)
+	elif tipo == "engenheiro":
+		# Macacão com colete e caixa de ferramentas; anel verde de cura.
+		_adicionar_caixa(Vector3(0.8, 1.0, 0.5), Vector3(0, 1.0, 0), mat)
+		_adicionar_caixa(Vector3(0.45, 0.45, 0.45), Vector3(0, 1.75, 0), mat_escuro)
+		var mat_verde := StandardMaterial3D.new()
+		mat_verde.albedo_color = Color(0.2, 0.85, 0.35)
+		mat_verde.emission_enabled = true
+		mat_verde.emission = Color(0.15, 0.6, 0.25)
+		mat_verde.emission_energy_multiplier = 0.8
+		_adicionar_caixa(Vector3(0.6, 0.5, 0.3), Vector3(0, 1.1, 0.4), mat_verde)
+		_adicionar_caixa(Vector3(0.12, 0.12, 0.7), Vector3(0.3, 1.1, -0.5), mat_verde)
 	else: # artilharia
 		_adicionar_caixa(Vector3(1.3, 0.5, 1.7), Vector3(0, 0.55, 0), mat)
 		var cano := MeshInstance3D.new()
@@ -173,11 +200,15 @@ func _physics_process(delta: float) -> void:
 	cooldown_ataque = maxf(0.0, cooldown_ataque - delta)
 	_tempo_busca -= delta
 	_tempo_caminho -= delta
+	_tempo_cura -= delta
 	if alvo != null and (not is_instance_valid(alvo) or (alvo.has_method("esta_morto") and alvo.esta_morto())):
 		alvo = null
 	if _tempo_busca <= 0.0:
 		_tempo_busca = 0.4
 		_escolher_alvo()
+	# Engenheiro: cura aliados próximos (4 HP/s) em vez de atacar.
+	if tipo == "engenheiro":
+		_curar_aliados()
 	# Atacar se o alvo estiver ao alcance.
 	if alvo != null and int(alvo.get("dono")) == dono:
 		alvo = null # Virou aliado (ex.: base capturada); volta a marchar.
@@ -263,16 +294,44 @@ func _atacar() -> void:
 		return
 	if float(def["alcance"]) <= 4.0:
 		if alvo.has_method("sofrer_dano"):
-			alvo.sofrer_dano(float(def["dano"]))
+			alvo.sofrer_dano(float(def["dano"]) * dano_mult)
 		Sons.tocar("tiro")
 	else:
 		var p := Projetil.new()
 		p.alvo = alvo
-		p.dano = float(def["dano"])
+		p.dano = float(def["dano"]) * dano_mult
 		p.raio_area = float(def.get("area", 0.0))
 		get_parent().add_child(p)
 		p.global_position = global_position + Vector3(0, 1.4, 0)
 		Sons.tocar("tiro")
+
+## Engenheiro: cura aliados (tropas e naves) num raio de 6 m.
+func _curar_aliados() -> void:
+	if _tempo_cura > 0.0:
+		return
+	_tempo_cura = 0.5
+	var cura: float = float(def.get("cura", 0.0)) * 0.5
+	if cura <= 0.0:
+		return
+	var pai := get_parent()
+	if pai == null:
+		return
+	var efeito_feito := false
+	for u in pai.todas_unidades():
+		if u == null or not is_instance_valid(u) or u == self:
+			continue
+		if int(u.get("dono")) != dono:
+			continue
+		if u.has_method("esta_morto") and u.esta_morto():
+			continue
+		if (u as Node3D).global_position.distance_to(global_position) > 6.0:
+			continue
+		if "hp" in u and "hp_max" in u and float(u.get("hp")) < float(u.get("hp_max")):
+			u.set("hp", minf(float(u.get("hp_max")), float(u.get("hp")) + cura))
+			if not efeito_feito:
+				efeito_feito = true
+				# Faísca verde no aliado curado (a barra de HP já mostra a cura).
+				Efeitos.explosao(get_parent(), (u as Node3D).global_position + Vector3(0, 1.5, 0), Color(0.2, 0.9, 0.35))
 
 func sofrer_dano(qtd: float) -> void:
 	if _morto:

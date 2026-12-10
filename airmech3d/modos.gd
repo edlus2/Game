@@ -1,7 +1,8 @@
 extends Control
-## Seleção de modos (v2): Campanha com 3 mapas (desbloqueio
-## sequencial: vencer o anterior abre o próximo), Batalha Rápida
-## (Mapa 1 — Planície) e Sobrevivência (em breve, desativada).
+## Seleção de modos (v3): Campanha com 3 mapas (desbloqueio
+## sequencial), Batalha Rápida em qualquer mapa desbloqueado,
+## Sobrevivência (10 ondas + infinito) e seletor de dificuldade
+## da IA (Fácil / Normal / Difícil).
 
 func _ready() -> void:
 	var fundo := ColorRect.new()
@@ -12,7 +13,7 @@ func _ready() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(centro)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 10)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
 	var titulo := Label.new()
@@ -21,6 +22,29 @@ func _ready() -> void:
 	titulo.add_theme_font_size_override("font_size", 36)
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(titulo)
+	# Seletor de dificuldade da IA.
+	var rot_dif := Label.new()
+	rot_dif.text = "DIFICULDADE DA IA"
+	rot_dif.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rot_dif.add_theme_font_size_override("font_size", 16)
+	rot_dif.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(rot_dif)
+	var linha_dif := HBoxContainer.new()
+	linha_dif.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha_dif.add_theme_constant_override("separation", 10)
+	v.add_child(linha_dif)
+	var grupo := ButtonGroup.new()
+	for id in Dados.ORDEM_DIFICULDADES:
+		var b := Button.new()
+		b.text = String(Dados.DIFICULDADES[id]["nome"]).to_upper()
+		b.toggle_mode = true
+		b.button_group = grupo
+		b.button_pressed = Jogo.dificuldade == id
+		b.custom_minimum_size = Vector2(160, 44)
+		b.add_theme_font_size_override("font_size", 17)
+		var did: String = id
+		b.pressed.connect(func() -> void: _ao_dificuldade(did))
+		linha_dif.add_child(b)
 	for id in Dados.ORDEM_MAPAS:
 		var d: Dictionary = Dados.MAPAS[id]
 		var nome: String = String(d["nome"]).to_upper()
@@ -31,28 +55,43 @@ func _ready() -> void:
 			var anterior: String = Dados.ORDEM_MAPAS[numero - 2]
 			var nome_ant: String = String(Dados.MAPAS[anterior]["nome"])
 			v.add_child(_botao("🔒  MAPA %d: %s  —  Vença o mapa %s" % [numero, nome, nome_ant], false, Callable()))
-	v.add_child(_botao("BATALHA RÁPIDA  —  MAPA 1: PLANÍCIE", true, _ao_rapida))
-	v.add_child(_botao("SOBREVIVÊNCIA  (Em breve)", false, Callable()))
+	for id in Dados.ORDEM_MAPAS:
+		if Jogo.mapa_desbloqueado(id):
+			var d: Dictionary = Dados.MAPAS[id]
+			var nome: String = String(d["nome"]).to_upper()
+			var numero := int(id.trim_prefix("mapa"))
+			v.add_child(_botao("BATALHA RÁPIDA  —  MAPA %d: %s" % [numero, nome], true, func() -> void: _ao_rapida(id)))
+	v.add_child(_botao("SOBREVIVÊNCIA  —  10 ONDAS", true, _ao_sobrevivencia))
 	v.add_child(_botao("VOLTAR", true, _ao_voltar))
 
 func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
 	var b := Button.new()
 	b.text = texto
-	b.custom_minimum_size = Vector2(520, 54)
+	b.custom_minimum_size = Vector2(520, 50)
 	b.add_theme_font_size_override("font_size", 18)
 	b.disabled = not habilitado
 	if habilitado and acao.is_valid():
 		b.pressed.connect(acao)
 	return b
 
+func _ao_dificuldade(id: String) -> void:
+	Sons.tocar("clique")
+	Jogo.dificuldade = id
+	Jogo.salvar_config()
+
 func _ao_campanha(id: String) -> void:
 	Sons.tocar("clique")
 	Jogo.iniciar_partida("campanha", id)
 	get_tree().change_scene_to_file("res://batalha.tscn")
 
-func _ao_rapida() -> void:
+func _ao_rapida(id: String) -> void:
 	Sons.tocar("clique")
-	Jogo.iniciar_partida("rapida", "mapa1")
+	Jogo.iniciar_partida("rapida", id)
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_sobrevivencia() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_partida("sobrevivencia", "mapa1")
 	get_tree().change_scene_to_file("res://batalha.tscn")
 
 func _ao_voltar() -> void:

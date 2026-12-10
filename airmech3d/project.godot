@@ -1,6 +1,7 @@
 ; Engine configuration file.
-; AirMech 3D — RTS / Tower Offense 3D no Godot 4.6 (v2).
-; Loja (naves/soldados/skins com moedas), 3 mapas de campanha.
+; AirMech 3D — RTS / Tower Offense 3D no Godot 4.6 (v3).
+; Batalha de lado, transformação nave/mech, Sobrevivência (ondas),
+; loja ampliada (5 naves, 7 tropas, 6 skins) e dificuldade da IA.
 ; Tudo desenhado por código: nenhum arquivo binário no projeto.
 
 config_version=5

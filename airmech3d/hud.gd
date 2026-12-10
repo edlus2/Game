@@ -10,17 +10,18 @@ class Minimapa extends Control:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.85, 0.7, 0.3), false, 2.0)
 		if batalha == null:
 			return
-		var escala := size.x / Terreno.TAMANHO
 		for b in batalha.bases:
 			if b == null or not is_instance_valid(b):
 				continue
-			draw_circle(_para_mapa(b.global_position, escala), 6.0, Dados.CORES_DONO[b.dono])
+			draw_circle(_para_mapa(b.global_position), 6.0, Dados.CORES_DONO[b.dono])
 		for u in batalha.todas_unidades():
 			if u == null or not is_instance_valid(u):
 				continue
-			draw_circle(_para_mapa(u.global_position, escala), 3.0, Dados.CORES_DONO[int(u.get("dono"))])
-	func _para_mapa(p: Vector3, escala: float) -> Vector2:
-		return Vector2((p.x + Terreno.TAMANHO * 0.5) * escala, (p.z + Terreno.TAMANHO * 0.5) * escala)
+			draw_circle(_para_mapa(u.global_position), 3.0, Dados.CORES_DONO[int(u.get("dono"))])
+	func _para_mapa(p: Vector3) -> Vector2:
+		var ex := size.x / Terreno.LARGURA
+		var ey := size.y / Terreno.PROFUNDIDADE
+		return Vector2((p.x + Terreno.LARGURA * 0.5) * ex, (p.z + Terreno.PROFUNDIDADE * 0.5) * ey)
 
 var batalha: Batalha = null
 var _barra_energia: ProgressBar
@@ -28,6 +29,9 @@ var _rotulo_energia: Label
 var _rotulo_bases: Label
 var _cartoes: Array[Button] = []
 var _rotulo_captura: Label
+var _rotulo_onda: Label
+var _rotulo_dificuldade: Label
+var _botao_transformar: Button
 var _painel_pausa: Control
 var _painel_config: PanelContainer
 var _minimapa: Minimapa
@@ -38,6 +42,7 @@ func setup(ref: Batalha) -> void:
 	_construir_deck()
 	_construir_minimapa()
 	_construir_rotulo_captura()
+	_construir_rotulo_onda()
 	_construir_pausa()
 
 func _construir_topo() -> void:
@@ -79,6 +84,11 @@ func _construir_topo() -> void:
 	_rotulo_bases.text = "BASES  1 x 1"
 	_rotulo_bases.add_theme_font_size_override("font_size", 18)
 	h.add_child(_rotulo_bases)
+	_rotulo_dificuldade = Label.new()
+	_rotulo_dificuldade.text = Jogo.nome_dificuldade().to_upper()
+	_rotulo_dificuldade.add_theme_font_size_override("font_size", 16)
+	_rotulo_dificuldade.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	h.add_child(_rotulo_dificuldade)
 	var espaco := Control.new()
 	espaco.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(espaco)
@@ -91,8 +101,8 @@ func _construir_topo() -> void:
 func _construir_deck() -> void:
 	var h := HBoxContainer.new()
 	h.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	h.offset_left = -280
-	h.offset_right = 280
+	h.offset_left = -360
+	h.offset_right = 360
 	h.offset_top = -108
 	h.offset_bottom = -12
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -106,6 +116,12 @@ func _construir_deck() -> void:
 		b.pressed.connect(func() -> void: _ao_clicar_carta(idx))
 		h.add_child(b)
 		_cartoes.append(b)
+	# Transformação nave <-> mech (ESPAÇO) — também clicável.
+	_botao_transformar = Button.new()
+	_botao_transformar.custom_minimum_size = Vector2(170, 86)
+	_botao_transformar.add_theme_font_size_override("font_size", 15)
+	_botao_transformar.pressed.connect(_ao_clicar_transformar)
+	h.add_child(_botao_transformar)
 
 func _construir_minimapa() -> void:
 	var painel := PanelContainer.new()
@@ -131,6 +147,19 @@ func _construir_rotulo_captura() -> void:
 	_rotulo_captura.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	_rotulo_captura.visible = false
 	add_child(_rotulo_captura)
+
+## Indicador da Sobrevivência: onda atual / contagem do preparo.
+func _construir_rotulo_onda() -> void:
+	_rotulo_onda = Label.new()
+	_rotulo_onda.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_rotulo_onda.offset_top = 92
+	_rotulo_onda.offset_left = -260
+	_rotulo_onda.offset_right = 260
+	_rotulo_onda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_onda.add_theme_font_size_override("font_size", 20)
+	_rotulo_onda.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	_rotulo_onda.visible = false
+	add_child(_rotulo_onda)
 
 func _construir_pausa() -> void:
 	_painel_pausa = Control.new()
@@ -205,6 +234,22 @@ func atualizar() -> void:
 	_rotulo_captura.visible = mostrando
 	if _minimapa != null:
 		_minimapa.queue_redraw()
+	# Botão de transformar: mostra o modo atual (NAVE/MECH).
+	if _botao_transformar != null and batalha.nave_jogador != null and is_instance_valid(batalha.nave_jogador):
+		var n: Nave = batalha.nave_jogador
+		_botao_transformar.text = "TRANSFORMAR\nESPAÇO  •  %s" % ("MECH" if n.modo == "mech" else "NAVE")
+	# Indicador da Sobrevivência.
+	if _rotulo_onda != null:
+		if Jogo.modo == "sobrevivencia":
+			_rotulo_onda.visible = true
+			if batalha.em_preparo:
+				_rotulo_onda.text = "PREPARO — PRÓXIMA ONDA EM %ds" % int(ceil(batalha.tempo_preparo))
+			elif Jogo.sobrevivencia_infinita:
+				_rotulo_onda.text = "MODO INFINITO  •  ONDA %d" % batalha.onda_atual
+			else:
+				_rotulo_onda.text = "ONDA %d / %d" % [batalha.onda_atual, Dados.SOBREVIVENCIA_ONDAS_VITORIA]
+		else:
+			_rotulo_onda.visible = false
 
 func mostrar_pausa(mostrar: bool) -> void:
 	_painel_pausa.visible = mostrar
@@ -219,6 +264,11 @@ func _ao_clicar_pausa() -> void:
 func _ao_clicar_carta(idx: int) -> void:
 	if batalha != null:
 		batalha.invocar_tropa(idx)
+
+func _ao_clicar_transformar() -> void:
+	Sons.tocar("clique")
+	if batalha != null and batalha.nave_jogador != null and is_instance_valid(batalha.nave_jogador):
+		batalha.nave_jogador.alternar_modo()
 
 func _ao_clicar_sair() -> void:
 	Sons.tocar("clique")

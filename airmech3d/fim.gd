@@ -21,20 +21,25 @@ func _ready() -> void:
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if vitoria else Color(1.0, 0.35, 0.25))
 	v.add_child(titulo)
 	var subt := Label.new()
-	subt.text = "A base inimiga foi destruída." if vitoria else "Sua base foi destruída."
+	if Jogo.modo == "sobrevivencia":
+		subt.text = "Você sobreviveu a %d ondas." % Jogo.ondas_sobrevividas if vitoria else "Sua base foi destruída na onda %d." % maxi(1, Jogo.ondas_sobrevividas + 1)
+	else:
+		subt.text = "A base inimiga foi destruída." if vitoria else "Sua base foi destruída."
 	subt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subt.add_theme_font_size_override("font_size", 19)
 	v.add_child(subt)
 	var minutos := int(Jogo.tempo_partida) / 60
 	var segundos := int(Jogo.tempo_partida) % 60
-	var modo_txt := "Campanha" if Jogo.modo == "campanha" else "Batalha Rápida"
+	var modo_txt := "Campanha" if Jogo.modo == "campanha" else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else "Batalha Rápida")
 	var linhas: Array = [
-		"Modo: %s  •  Mapa: %s" % [modo_txt, Jogo.mapa],
+		"Modo: %s  •  Mapa: %s  •  Dificuldade: %s" % [modo_txt, Jogo.mapa, Jogo.nome_dificuldade()],
 		"Tempo de partida: %02d:%02d" % [minutos, segundos],
 		"Tropas invocadas: %d" % Jogo.tropas_invocadas,
 		"Bases no fim: %d x %d" % [Jogo.bases_jogador, Jogo.bases_inimigo],
 		"Moedas ganhas: +%d  (saldo: %d)" % [Jogo.moedas_ganhas, Jogo.moedas],
 	]
+	if Jogo.modo == "sobrevivencia":
+		linhas.append("Ondas sobrevividas: %d" % Jogo.ondas_sobrevividas)
 	if Jogo.desbloqueou_mapa != "":
 		linhas.append("Novo mapa desbloqueado: %s!" % String(Dados.MAPAS[Jogo.desbloqueou_mapa]["nome"]))
 	for linha in linhas:
@@ -42,9 +47,17 @@ func _ready() -> void:
 		l.text = String(linha)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 17)
-		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa"):
+		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas"):
 			l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		v.add_child(l)
+	# Sobrevivência vencida (10 ondas): continuar no infinito.
+	if Jogo.modo == "sobrevivencia" and vitoria and Jogo.ondas_sobrevividas >= Dados.SOBREVIVENCIA_ONDAS_VITORIA and not Jogo.sobrevivencia_infinita:
+		var b_inf := Button.new()
+		b_inf.text = "CONTINUAR (INFINITO)"
+		b_inf.custom_minimum_size = Vector2(380, 54)
+		b_inf.add_theme_font_size_override("font_size", 19)
+		b_inf.pressed.connect(_ao_continuar_infinito)
+		v.add_child(b_inf)
 	var b_novo := Button.new()
 	b_novo.text = "JOGAR NOVAMENTE"
 	b_novo.custom_minimum_size = Vector2(380, 54)
@@ -67,6 +80,12 @@ func _ready() -> void:
 func _ao_jogar_novamente() -> void:
 	Sons.tocar("clique")
 	Jogo.iniciar_partida(Jogo.modo, Jogo.mapa_id)
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_continuar_infinito() -> void:
+	Sons.tocar("clique")
+	# Continua no infinito a partir da onda 11, com a base zerada.
+	Jogo.iniciar_partida("sobrevivencia", Jogo.mapa_id, true)
 	get_tree().change_scene_to_file("res://batalha.tscn")
 
 func _ao_loja() -> void:

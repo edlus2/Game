@@ -1,9 +1,12 @@
 class_name Batalha
 extends Node3D
-## Batalha 3D do AirMech 3D (v1): terreno com relevo, bases, naves,
-## tropas, guardas neutros, IA inimiga, captura, vitória/derrota e pausa.
-## O nó roda com process_mode ALWAYS para o Esc funcionar pausado;
-## a lógica só avança quando Jogo.estado == JOGANDO e não pausado.
+## Batalha 3D do AirMech 3D (v3, vista de lado): base do jogador à
+## ESQUERDA e inimiga à DIREITA (mapa 160 x 60, câmera lateral que
+## segue a nave). Terreno com relevo, bases, naves (nave/mech),
+## tropas, guardas neutros, IA inimiga, captura, vitória/derrota,
+## pausa e modo Sobrevivência (ondas). O nó roda com process_mode
+## ALWAYS para o Esc funcionar pausado; a lógica só avança quando
+## Jogo.estado == JOGANDO e não pausado.
 
 var pronto := false
 var bases: Array[Base] = []
@@ -22,20 +25,31 @@ var _intervalo_ia := 7.0
 var _idx_ia := 0
 var _pausado := false
 var _fim_agendado := false
+# Sobrevivência (v3).
+var onda_atual := 0
+var em_preparo := false
+var tempo_preparo := 0.0
+var _fila_onda: Array[String] = []
+var _tempo_spawn_onda := 0.0
+var _intervalo_spawn_onda := 0.4
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var def_mapa: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
 	Terreno.definir_tema(String(def_mapa["tema"]))
-	var neutras: Array = def_mapa["neutras"]
-	Terreno.definir_bases([Terreno.POS_BASE_JOGADOR, Terreno.POS_BASE_INIMIGO, neutras[0], neutras[1]])
+	if Jogo.modo == "sobrevivencia":
+		# Sobrevivência: só a base do jogador (esquerda); as ondas vêm da direita.
+		Terreno.definir_bases([Terreno.POS_BASE_JOGADOR])
+	else:
+		var neutras: Array = def_mapa["neutras"]
+		Terreno.definir_bases([Terreno.POS_BASE_JOGADOR, Terreno.POS_BASE_INIMIGO, neutras[0], neutras[1]])
 	add_child(Efeitos.criar_ambiente(String(def_mapa["tema"])))
 	luz = Efeitos.criar_luz()
 	luz.shadow_enabled = Jogo.qualidade > 0
 	add_child(luz)
 	Jogo.qualidade_mudou.connect(func(nivel: int) -> void: luz.shadow_enabled = nivel > 0)
 	camera = Camera3D.new()
-	camera.fov = 50.0
+	camera.fov = 55.0
 	camera.current = true
 	add_child(camera)
 	_construir_terreno()
@@ -47,9 +61,16 @@ func _ready() -> void:
 	_regiao.bake_navigation_mesh()
 	_criar_bases()
 	_criar_naves()
-	Jogo.registrar_bases(1, 1)
+	Jogo.registrar_bases(1, 1 if Jogo.modo != "sobrevivencia" else 0)
 	var def_mapa2: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
-	_intervalo_ia = float(def_mapa2["intervalo_ia"]) if Jogo.modo == "campanha" else 6.0
+	# Intervalo da IA: base do mapa x dificuldade (Fácil +50% tempo,
+	# Difícil -30%). Na Batalha Rápida o intervalo base é 6 s.
+	var base_intervalo := float(def_mapa2["intervalo_ia"]) if Jogo.modo == "campanha" else 6.0
+	_intervalo_ia = base_intervalo * Jogo.dif_spawn_mult()
+	if Jogo.modo == "sobrevivencia":
+		onda_atual = Jogo.onda_inicial_sobrevivencia - 1
+		em_preparo = true
+		tempo_preparo = Dados.SOBREVIVENCIA_PREPARO
 	pronto = true
 
 func _construir_terreno() -> void:
@@ -73,6 +94,9 @@ func _construir_terreno() -> void:
 	add_child(Terreno.decoracoes())
 
 func _criar_bases() -> void:
+	if Jogo.modo == "sobrevivencia":
+		_adicionar_base(0, true, Terreno.POS_BASE_JOGADOR)
+		return
 	var def_mapa: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
 	var neutras: Array = def_mapa["neutras"]
 	_adicionar_base(0, true, Terreno.POS_BASE_JOGADOR)
@@ -110,19 +134,22 @@ func _criar_naves() -> void:
 	nave_jogador.e_jogador = true
 	nave_jogador.velocidade = 20.0
 	add_child(nave_jogador)
-	nave_jogador.global_position = Vector3(0, Terreno.altura(0, -36) + 7.0, -36)
+	nave_jogador.global_position = Vector3(-56, Terreno.altura(-56, 0) + 7.0, 0)
 	naves.append(nave_jogador)
+	if Jogo.modo == "sobrevivencia":
+		return # Sobrevivência: sem nave inimiga; só as ondas.
 	var def_mapa: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
-	var mult_hp: float = float(def_mapa["hp_mult_inimigo"])
+	var mult_hp: float = float(def_mapa["hp_mult_inimigo"]) * Jogo.dif_hp_mult()
 	nave_inimiga = Nave.new()
 	nave_inimiga.dono = 1
 	nave_inimiga.e_jogador = false
 	nave_inimiga.velocidade = 16.0
 	nave_inimiga.hp_max = 120.0 * mult_hp
 	nave_inimiga.hp = nave_inimiga.hp_max
+	nave_inimiga.dano_mult = Jogo.dif_dano_mult()
 	add_child(nave_inimiga)
-	nave_inimiga.global_position = Vector3(0, Terreno.altura(0, 36) + 7.0, 36)
-	nave_inimiga.definir_patrulha([Vector3(-25, 0, 20), Vector3(25, 0, 20), Vector3(0, 0, 0)])
+	nave_inimiga.global_position = Vector3(56, Terreno.altura(56, 0) + 7.0, 0)
+	nave_inimiga.definir_patrulha([Vector3(40, 0, 0), Vector3(20, 0, 6), Vector3(48, 0, -6)])
 	naves.append(nave_inimiga)
 
 func _process(delta: float) -> void:
@@ -134,25 +161,36 @@ func _process(delta: float) -> void:
 		invocar_tropa(1)
 	if Input.is_action_just_pressed("invocar_3"):
 		invocar_tropa(2)
+	if Input.is_action_just_pressed("transformar"):
+		if nave_jogador != null and is_instance_valid(nave_jogador):
+			nave_jogador.alternar_modo()
 	if not pronto or _pausado or Jogo.estado != Jogo.Estado.JOGANDO:
 		return
 	Jogo.tick(delta)
-	_tempo_ia += delta
-	if _tempo_ia >= _intervalo_ia:
-		_tempo_ia = 0.0
-		_spawn_ia()
-	_atualizar_capturas()
+	if Jogo.modo == "sobrevivencia":
+		_atualizar_sobrevivencia(delta)
+	else:
+		_tempo_ia += delta
+		if _tempo_ia >= _intervalo_ia:
+			_tempo_ia = 0.0
+			_spawn_ia()
+		_atualizar_capturas()
 	_atualizar_camera(delta)
 	hud.atualizar()
 	_limpar_listas()
 
+## Câmera de lado (v3): olha do sul (+Z) para o norte, com a base do
+## jogador à ESQUERDA e a inimiga à DIREITA. Segue a nave do jogador
+## (X travado nos limites) e mostra as duas bases quando ele está
+## perto do meio do mapa.
 func _atualizar_camera(delta: float) -> void:
 	if nave_jogador == null or not is_instance_valid(nave_jogador) or camera == null:
 		return
 	var alvo := nave_jogador.global_position
-	var desejada := alvo + Vector3(0, 52, 40)
+	var cam_x := clampf(alvo.x, -30.0, 30.0)
+	var desejada := Vector3(cam_x, 38.0, 66.0)
 	camera.global_position = camera.global_position.lerp(desejada, minf(1.0, delta * 3.0))
-	camera.look_at(alvo + Vector3(0, 0, 4), Vector3.UP)
+	camera.look_at(Vector3(cam_x, 3.0, 0), Vector3.UP)
 
 func _atualizar_capturas() -> void:
 	for b in bases:
@@ -162,6 +200,9 @@ func _atualizar_capturas() -> void:
 		var qi := 0
 		for u in todas_unidades():
 			if u == null or not is_instance_valid(u):
+				continue
+			# Só o MECH captura: nave voando não conta para captura.
+			if u is Nave and not (u as Nave).e_mech():
 				continue
 			if u.global_position.distance_to(b.global_position) <= Base.RAIO_CAPTURA:
 				if int(u.get("dono")) == 0:
@@ -199,6 +240,82 @@ func _ir_para_fim() -> void:
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://fim.tscn")
 
+# --- Sobrevivência (v3): ondas da direita contra a base da esquerda ---
+
+## Composição da onda n: quantidade e tipos (a partir da onda 3 entra
+## Atirador; a partir da 5, Fogueteiro). HP escala com a onda e a dificuldade.
+func _composicao_onda(n: int) -> Array[String]:
+	var lista: Array[String] = []
+	var qtd := 2 + n * 2
+	for i in range(qtd):
+		if n >= 5 and i % 5 == 4:
+			lista.append("fogueteiro")
+		elif n >= 3 and i % 4 == 3:
+			lista.append("atirador")
+		elif i % 3 == 2:
+			lista.append("artilharia")
+		elif i % 3 == 1:
+			lista.append("tanque")
+		else:
+			lista.append("soldado")
+	return lista
+
+func _iniciar_onda(n: int) -> void:
+	onda_atual = n
+	_fila_onda = _composicao_onda(n)
+	_tempo_spawn_onda = 0.0
+	em_preparo = false
+	print("[BATALHA] onda %d: %d inimigos" % [n, _fila_onda.size()])
+
+func _spawn_onda_um() -> void:
+	if _fila_onda.is_empty():
+		return
+	var id: String = _fila_onda.pop_front()
+	var t := Tropa.new()
+	t.dono = 1
+	t.tipo = id
+	t.hp_mult = (1.0 + 0.08 * float(onda_atual - 1)) * Jogo.dif_hp_mult()
+	t.dano_mult = Jogo.dif_dano_mult()
+	add_child(t)
+	var pos := Vector3(randf_range(68.0, 76.0), 0, randf_range(-10.0, 10.0))
+	pos.y = Terreno.altura(pos.x, pos.z)
+	t.global_position = pos
+	tropas.append(t)
+
+func _inimigos_onda_vivos() -> int:
+	var qtd := _fila_onda.size()
+	for t in tropas:
+		if is_instance_valid(t) and t.dono == 1:
+			qtd += 1
+	return qtd
+
+func _atualizar_sobrevivencia(delta: float) -> void:
+	if em_preparo:
+		tempo_preparo -= delta
+		if tempo_preparo <= 0.0:
+			_iniciar_onda(onda_atual + 1)
+		return
+	# Spawna a fila da onda aos poucos.
+	if not _fila_onda.is_empty():
+		_tempo_spawn_onda += delta
+		if _tempo_spawn_onda >= _intervalo_spawn_onda:
+			_tempo_spawn_onda = 0.0
+			_spawn_onda_um()
+		return
+	# Onda limpa: conta a onda (as moedas são pagas no terminar()
+	# como +20 por onda + 100 na vitória) e prepara a próxima.
+	if _inimigos_onda_vivos() == 0:
+		Jogo.ondas_sobrevividas = onda_atual
+		if onda_atual >= Dados.SOBREVIVENCIA_ONDAS_VITORIA and not Jogo.sobrevivencia_infinita:
+			_fim_agendado = true
+			Jogo.terminar("vitoria")
+			Sons.tocar("vitoria")
+			var t := get_tree().create_timer(1.0)
+			t.timeout.connect(_ir_para_fim)
+			return
+		em_preparo = true
+		tempo_preparo = Dados.SOBREVIVENCIA_PREPARO
+
 func _spawn_ia() -> void:
 	var qtd := 0
 	for t in tropas:
@@ -216,7 +333,8 @@ func _spawn_ia() -> void:
 	t.dono = 1
 	t.tipo = id
 	var def_mapa3: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
-	t.hp_mult = float(def_mapa3["hp_mult_inimigo"])
+	t.hp_mult = float(def_mapa3["hp_mult_inimigo"]) * Jogo.dif_hp_mult()
+	t.dano_mult = Jogo.dif_dano_mult()
 	add_child(t)
 	var pos := origem.global_position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
 	pos.y = Terreno.altura(pos.x, pos.z)
@@ -265,17 +383,26 @@ func base_principal(dono: int) -> Base:
 			return b
 	return null
 
+## Base de spawn: a controlada mais próxima do inimigo (maior X para
+## o jogador, menor X para a IA — vista de lado).
 func _base_spawn(dono: int) -> Base:
 	var melhor: Base = null
 	for b in bases:
 		if b.dono == dono and not b.esta_morto():
-			if melhor == null or b.global_position.z > melhor.global_position.z:
+			if melhor == null:
+				melhor = b
+			elif dono == 0 and b.global_position.x > melhor.global_position.x:
+				melhor = b
+			elif dono == 1 and b.global_position.x < melhor.global_position.x:
 				melhor = b
 	if melhor != null:
 		return melhor
 	return base_principal(dono)
 
 func objetivo_para(dono: int, de_pos: Vector3) -> Node3D:
+	# Sobrevivência: tudo do inimigo mira a base do jogador.
+	if Jogo.modo == "sobrevivencia" and dono == 1:
+		return base_principal(0)
 	var melhor: Base = null
 	var melhor_dist := 1e9
 	for b in bases:

@@ -7,14 +7,17 @@ class_name Terreno
 ## amplitude do relevo e as decorações. bases_pos permite variar o
 ## layout das bases por mapa (o achatamento acompanha).
 
-const TAMANHO := 120.0
+const LARGURA := 160.0
+const PROFUNDIDADE := 60.0
+# Compatibilidade: o minimapa e o menu usam LARGURA/PROFUNDIDADE.
+const TAMANHO := 160.0
 const SEGMENTOS := 64
 const CAMADA_MUNDO := 8
 
-const POS_BASE_JOGADOR := Vector2(0, -42)
-const POS_BASE_INIMIGO := Vector2(0, 42)
-const POS_NEUTRA_ESQ := Vector2(-32, 0)
-const POS_NEUTRA_DIR := Vector2(32, 0)
+const POS_BASE_JOGADOR := Vector2(-60, 0)
+const POS_BASE_INIMIGO := Vector2(60, 0)
+const POS_NEUTRA_ESQ := Vector2(-20, 0)
+const POS_NEUTRA_DIR := Vector2(20, 0)
 const POS_BASES := [POS_BASE_JOGADOR, POS_BASE_INIMIGO, POS_NEUTRA_ESQ, POS_NEUTRA_DIR]
 
 # Caminhos/estradas entre as bases (para pintar o chão).
@@ -62,9 +65,9 @@ static func altura_bruta(x: float, z: float) -> float:
 	h += 2.2 * sin(x * 0.045) * cos(z * 0.05)
 	h += 1.4 * sin(x * 0.11 + 1.7) * sin(z * 0.09 + 0.6)
 	h += 0.6 * sin(x * 0.23 + 4.0) * cos(z * 0.19 + 2.0)
-	# As bordas sobem, formando um vale.
-	var d := Vector2(x, z).length()
-	h += smoothstep(45.0, 60.0, d) * 6.0
+	# As bordas sobem, formando um vale (elipse: mapa mais largo que fundo).
+	var d := Vector2(x / (LARGURA * 0.5), z / (PROFUNDIDADE * 0.5)).length()
+	h += smoothstep(0.72, 1.0, d) * 6.0
 	return h * amp
 
 static func altura(x: float, z: float) -> float:
@@ -111,14 +114,16 @@ static func _cor_vertice(x: float, z: float, h: float) -> Color:
 ## Constrói a malha do terreno (com cores de vértice), o corpo de
 ## colisão e devolve {"malha": MeshInstance3D, "corpo": StaticBody3D}.
 static func construir() -> Dictionary:
-	var meio := TAMANHO * 0.5
-	var passo := TAMANHO / float(SEGMENTOS)
+	var meio_x := LARGURA * 0.5
+	var meio_z := PROFUNDIDADE * 0.5
+	var passo_x := LARGURA / float(SEGMENTOS)
+	var passo_z := PROFUNDIDADE / float(SEGMENTOS)
 	var verts: Array[Vector3] = []
 	var cores: Array[Color] = []
 	for zi in range(SEGMENTOS + 1):
 		for xi in range(SEGMENTOS + 1):
-			var x := -meio + float(xi) * passo
-			var z := -meio + float(zi) * passo
+			var x := -meio_x + float(xi) * passo_x
+			var z := -meio_z + float(zi) * passo_z
 			var y := altura(x, z)
 			verts.append(Vector3(x, y, z))
 			cores.append(_cor_vertice(x, z, y))
@@ -181,8 +186,8 @@ static func decoracoes() -> Node3D:
 	var tentativas := 0
 	while colocadas < 26 and tentativas < 300:
 		tentativas += 1
-		var x := rng.randf_range(-54.0, 54.0)
-		var z := rng.randf_range(-54.0, 54.0)
+		var x := rng.randf_range(-76.0, 76.0)
+		var z := rng.randf_range(-26.0, 26.0)
 		var p := Vector2(x, z)
 		var perto := false
 		for b in bases_pos:

@@ -120,15 +120,26 @@ func _process(delta: float) -> void:
 		_trocar_dono(capturando_por)
 
 ## Chamado todo frame pela batalha com a presença no raio de captura.
+## Uma base já pertencente ao lado presente não é "recapturada":
+## sem isso, ficar parado na própria base somava +15 moedas a cada
+## 5 s e restaurava o HP dela sem parar.
 func definir_presenca(qtd_jogador: int, qtd_inimigo: int) -> void:
 	if e_principal or _morta or guardas_vivos > 0:
 		capturando_por = -1
 		return
 	if qtd_jogador > 0 and qtd_inimigo == 0:
+		if dono == 0:
+			capturando_por = -1
+			progresso_captura = 0.0
+			return
 		if capturando_por != 0:
 			capturando_por = 0
 			progresso_captura = 0.0
 	elif qtd_inimigo > 0 and qtd_jogador == 0:
+		if dono == 1:
+			capturando_por = -1
+			progresso_captura = 0.0
+			return
 		if capturando_por != 1:
 			capturando_por = 1
 			progresso_captura = 0.0
@@ -137,6 +148,8 @@ func definir_presenca(qtd_jogador: int, qtd_inimigo: int) -> void:
 		progresso_captura = 0.0
 
 func _trocar_dono(novo_dono: int) -> void:
+	if novo_dono == dono:
+		return # Já é desse lado: sem recaptura.
 	dono = novo_dono
 	progresso_captura = 0.0
 	capturando_por = -1

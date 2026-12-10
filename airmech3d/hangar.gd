@@ -1,7 +1,8 @@
 extends Control
-## Hangar / Deck (v2): só as tropas possuídas (3 da v1 + as compradas
-## na loja) aparecem; o jogador escolhe até 3 para levar (mínimo 1).
-## Mostra a nave e a skin equipadas. O deck fica em Jogo.deck.
+## Hangar / Deck (v3): só as tropas possuídas (3 da v1 + as compradas
+## na loja, até 7) aparecem, em grade com rolagem; o jogador escolhe
+## até 3 para levar (mínimo 1). Mostra a nave e a skin equipadas.
+## O deck fica em Jogo.deck.
 
 var _cartoes: Dictionary = {}
 
@@ -14,13 +15,13 @@ func _ready() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(centro)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 10)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
 	var titulo := Label.new()
 	titulo.text = "HANGAR / TROPAS"
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 36)
+	titulo.add_theme_font_size_override("font_size", 34)
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(titulo)
 	var nave_nome: String = String(Dados.NAVES[Jogo.nave_equipada]["nome"])
@@ -44,72 +45,70 @@ func _ready() -> void:
 	subt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subt.add_theme_font_size_override("font_size", 17)
 	v.add_child(subt)
-	var contagem := 0
+	# Grade com rolagem: cabe qualquer quantidade de tropas possuídas.
+	var rolagem := ScrollContainer.new()
+	rolagem.custom_minimum_size = Vector2(900, 360)
+	rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(rolagem)
+	var grade := GridContainer.new()
+	grade.columns = 4
+	grade.add_theme_constant_override("h_separation", 12)
+	grade.add_theme_constant_override("v_separation", 12)
+	rolagem.add_child(grade)
 	for id in Dados.ORDEM_TODAS_TROPAS:
 		if Jogo.tropas_possuidas.has(id):
-			contagem += 1
-	# Uma só linha: cartas mais estreitas quando há mais de 3, para
-	# tudo caber na tela sem rolar (a 2ª linha ficava fora da janela).
-	var largura_cartao := 280 if contagem <= 3 else 200
-	var centro_linha := CenterContainer.new()
-	v.add_child(centro_linha)
-	var linha := HBoxContainer.new()
-	linha.add_theme_constant_override("separation", 14)
-	linha.alignment = BoxContainer.ALIGNMENT_CENTER
-	centro_linha.add_child(linha)
-	for id in Dados.ORDEM_TODAS_TROPAS:
-		if Jogo.tropas_possuidas.has(id):
-			linha.add_child(_criar_cartao(id, largura_cartao))
+			grade.add_child(_criar_cartao(id))
 	var b_jogar := Button.new()
 	b_jogar.name = "BotaoJogar"
 	b_jogar.text = "JOGAR COM ESTE DECK"
-	b_jogar.custom_minimum_size = Vector2(460, 54)
+	b_jogar.custom_minimum_size = Vector2(460, 50)
 	b_jogar.add_theme_font_size_override("font_size", 19)
 	b_jogar.pressed.connect(_ao_jogar)
 	v.add_child(b_jogar)
 	var b_voltar := Button.new()
 	b_voltar.text = "VOLTAR"
-	b_voltar.custom_minimum_size = Vector2(460, 48)
+	b_voltar.custom_minimum_size = Vector2(460, 46)
 	b_voltar.add_theme_font_size_override("font_size", 18)
 	b_voltar.pressed.connect(_ao_voltar)
 	v.add_child(b_voltar)
 	_atualizar_cartoes()
 
-func _criar_cartao(id: String, largura: int = 280) -> PanelContainer:
+func _criar_cartao(id: String) -> PanelContainer:
 	var d: Dictionary = Dados.TROPAS[id]
 	var painel := PanelContainer.new()
-	painel.custom_minimum_size = Vector2(largura, 300)
+	# Cartão compacto (sem descrição — ela está na loja): 2 fileiras
+	# de até 4 cartões cabem na área de rolagem sem precisar rolar.
+	painel.custom_minimum_size = Vector2(205, 165)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 6)
 	painel.add_child(v)
 	var nome := Label.new()
 	nome.text = String(d["nome"]).to_upper()
 	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nome.add_theme_font_size_override("font_size", 22)
+	nome.add_theme_font_size_override("font_size", 19)
 	nome.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(nome)
-	var desc := Label.new()
-	desc.text = String(d["descricao"])
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(desc)
-	for linha in [
-		"Custo: $%d de energia" % int(d["custo"]),
-		"Vida: %d" % int(d["hp"]),
-		"Dano: %d" % int(d["dano"]),
-		"Velocidade: %.0f" % float(d["velocidade"]),
-		"Alcance: %.0f" % float(d["alcance"]),
-		"Recarga: %.0fs" % float(d["cooldown"]),
-	]:
-		var l := Label.new()
-		l.text = linha
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", 16)
-		v.add_child(l)
+	var l1 := Label.new()
+	l1.text = "Vida %d  •  Dano %d  •  Vel %.0f" % [int(d["hp"]), int(d["dano"]), float(d["velocidade"])]
+	l1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l1.add_theme_font_size_override("font_size", 15)
+	v.add_child(l1)
+	var l2 := Label.new()
+	l2.text = "Alcance %.0f  •  Recarga %.0fs  •  $%d" % [float(d["alcance"]), float(d["cooldown"]), int(d["custo"])]
+	l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l2.add_theme_font_size_override("font_size", 15)
+	v.add_child(l2)
+	if float(d.get("cura", 0.0)) > 0.0:
+		var l3 := Label.new()
+		l3.text = "Cura aliados: %.0f HP/s" % float(d["cura"])
+		l3.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l3.add_theme_font_size_override("font_size", 15)
+		l3.add_theme_color_override("font_color", Color(0.4, 0.95, 0.5))
+		v.add_child(l3)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(0, 44)
-	b.add_theme_font_size_override("font_size", 17)
-	var tid := id
+	b.custom_minimum_size = Vector2(0, 42)
+	b.add_theme_font_size_override("font_size", 16)
+	var tid: String = id
 	b.pressed.connect(func() -> void: _alternar(tid))
 	v.add_child(b)
 	_cartoes[id] = b

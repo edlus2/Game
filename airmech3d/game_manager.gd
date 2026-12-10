@@ -50,6 +50,13 @@ var bonus_v2_recebido: bool = false
 var neutras_capturadas: int = 0
 var moedas_ganhas: int = 0
 var desbloqueou_mapa: String = ""
+# Dificuldade da IA (v3): "facil" | "normal" | "dificil" (persistida).
+var dificuldade: String = "normal"
+# Sobrevivência (v3): ondas sobrevividas na partida atual; infinito
+# continua após a onda 10 sem encerrar a partida.
+var ondas_sobrevividas: int = 0
+var sobrevivencia_infinita: bool = false
+var onda_inicial_sobrevivencia: int = 1
 
 func _ready() -> void:
 	_definir_acoes()
@@ -66,6 +73,7 @@ func _definir_acoes() -> void:
 	_adicionar_acao("invocar_2", [KEY_2])
 	_adicionar_acao("invocar_3", [KEY_3])
 	_adicionar_acao("pausar", [KEY_ESCAPE, KEY_P])
+	_adicionar_acao("transformar", [KEY_SPACE])
 
 func _adicionar_acao(nome: String, teclas: Array) -> void:
 	if not InputMap.has_action(nome):
@@ -89,6 +97,9 @@ func _carregar_config() -> void:
 		skin_equipada = String(cfg.get_value("progresso", "skin_equipada", "padrao"))
 		bonus_v2_recebido = bool(cfg.get_value("progresso", "bonus_v2", false))
 		deck = Array(cfg.get_value("progresso", "deck", ["soldado", "tanque", "artilharia"]), TYPE_STRING, "", null)
+		dificuldade = String(cfg.get_value("progresso", "dificuldade", "normal"))
+		if not Dados.DIFICULDADES.has(dificuldade):
+			dificuldade = "normal"
 	_validar_progresso()
 	# Bônus de lançamento da v2: 150 moedas uma única vez, na primeira
 	# abertura após a atualização (não inventa moedas de partidas antigas).
@@ -132,7 +143,21 @@ func salvar_config() -> void:
 	cfg.set_value("progresso", "skin_equipada", skin_equipada)
 	cfg.set_value("progresso", "bonus_v2", bonus_v2_recebido)
 	cfg.set_value("progresso", "deck", deck)
+	cfg.set_value("progresso", "dificuldade", dificuldade)
 	cfg.save(CONFIG_PATH)
+
+## Multiplicadores da dificuldade ativa (spawn, HP e dano da IA).
+func dif_spawn_mult() -> float:
+	return float(Dados.DIFICULDADES[dificuldade]["spawn_mult"])
+
+func dif_hp_mult() -> float:
+	return float(Dados.DIFICULDADES[dificuldade]["hp_mult"])
+
+func dif_dano_mult() -> float:
+	return float(Dados.DIFICULDADES[dificuldade]["dano_mult"])
+
+func nome_dificuldade() -> String:
+	return String(Dados.DIFICULDADES[dificuldade]["nome"])
 
 func aplicar_volume() -> void:
 	if volume <= 0.01:
@@ -172,6 +197,10 @@ func redefinir_progresso() -> void:
 	skins_possuidas = ["padrao"]
 	skin_equipada = "padrao"
 	deck = ["soldado", "tanque", "artilharia"]
+	dificuldade = "normal"
+	ondas_sobrevividas = 0
+	sobrevivencia_infinita = false
+	onda_inicial_sobrevivencia = 1
 
 func preco_de(tipo: String, id: String) -> int:
 	match tipo:
@@ -230,7 +259,7 @@ func mapa_desbloqueado(id: String) -> bool:
 
 # --- Partida ---
 
-func iniciar_partida(novo_modo: String, novo_mapa_id: String) -> void:
+func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = false) -> void:
 	modo = novo_modo
 	mapa_id = novo_mapa_id
 	mapa = String(Dados.MAPAS[mapa_id]["nome"]) if Dados.MAPAS.has(mapa_id) else "Planície"
@@ -244,6 +273,9 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String) -> void:
 	neutras_capturadas = 0
 	moedas_ganhas = 0
 	desbloqueou_mapa = ""
+	sobrevivencia_infinita = infinito
+	onda_inicial_sobrevivencia = Dados.SOBREVIVENCIA_ONDAS_VITORIA + 1 if infinito else 1
+	ondas_sobrevividas = Dados.SOBREVIVENCIA_ONDAS_VITORIA if infinito else 0
 	estado = Estado.JOGANDO
 
 func tick(delta: float) -> void:
@@ -289,9 +321,15 @@ func terminar(resultado: String) -> void:
 		return
 	ultimo_resultado = resultado
 	var vitoria := resultado == "vitoria"
-	# Recompensa em moedas: vitória 100 / derrota 25 + 15 por base
-	# neutra capturada na partida.
-	moedas_ganhas = (MOEDAS_VITORIA if vitoria else MOEDAS_DERROTA) + MOEDAS_POR_NEUTRA * neutras_capturadas
+	if modo == "sobrevivencia":
+		# Sobrevivência: +20 por onda sobrevivida; +100 ao vencer a 10ª.
+		moedas_ganhas = Dados.MOEDAS_POR_ONDA * ondas_sobrevividas
+		if vitoria and ondas_sobrevividas >= Dados.SOBREVIVENCIA_ONDAS_VITORIA:
+			moedas_ganhas += Dados.MOEDAS_VITORIA_SOBREVIVENCIA
+	else:
+		# Recompensa em moedas: vitória 100 / derrota 25 + 15 por base
+		# neutra capturada na partida.
+		moedas_ganhas = (MOEDAS_VITORIA if vitoria else MOEDAS_DERROTA) + MOEDAS_POR_NEUTRA * neutras_capturadas
 	moedas += moedas_ganhas
 	# Desbloqueio sequencial da campanha.
 	desbloqueou_mapa = ""

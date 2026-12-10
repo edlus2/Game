@@ -78,16 +78,24 @@ func _atualizar() -> void:
 	for f in _linha.get_children():
 		f.queue_free()
 	_botoes_item.clear()
-	var largura := 280
+	# Largura adaptativa: tudo cabe numa só linha (5 naves, 4 tropas, 6 skins).
+	var qtd := 0
+	match _aba:
+		"nave":
+			qtd = Dados.ORDEM_NAVES.size()
+		"tropa":
+			qtd = Dados.ORDEM_TROPAS_LOJA.size()
+		"skin":
+			qtd = Dados.ORDEM_SKINS.size()
+	var largura := clampi(int(1060 / maxi(1, qtd)) - 14, 150, 280)
 	match _aba:
 		"nave":
 			for id in Dados.ORDEM_NAVES:
 				_linha.add_child(_cartao_nave(id, largura))
 		"tropa":
-			for id in ["atirador", "fogueteiro"]:
+			for id in Dados.ORDEM_TROPAS_LOJA:
 				_linha.add_child(_cartao_tropa(id, largura))
 		"skin":
-			largura = 260
 			for id in Dados.ORDEM_SKINS:
 				_linha.add_child(_cartao_skin(id, largura))
 
@@ -148,7 +156,7 @@ func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, ti
 	b.custom_minimum_size = Vector2(0, 44)
 	b.add_theme_font_size_override("font_size", 17)
 	var t := tipo
-	var i := id
+	var i: String = id
 	b.pressed.connect(func() -> void: _acao_item(t, i))
 	v.add_child(b)
 	_botoes_item[id] = b
@@ -213,6 +221,8 @@ func _cartao_tropa(id: String, largura: int = 280) -> PanelContainer:
 	]
 	if float(d.get("area", 0.0)) > 0.0:
 		linhas.append("Dano em área: %.0f m" % float(d["area"]))
+	if float(d.get("cura", 0.0)) > 0.0:
+		linhas.append("Cura aliados: %.0f HP/s" % float(d["cura"]))
 	return _cartao_base(String(d["nome"]), String(d["descricao"]), linhas, int(d["preco_moedas"]), "tropa", id, largura)
 
 func _cartao_skin(id: String, largura: int = 280) -> PanelContainer:
