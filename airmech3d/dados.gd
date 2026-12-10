@@ -109,6 +109,60 @@ const MISSOES := {
 
 const ORDEM_MISSOES := ["vencer_batalha", "capturar_neutras", "onda5"]
 
+## Conquistas e troféus (v6): 10 conquistas persistidas no config.
+## recompensa: moedas ao desbloquear (Magnata paga +100, as outras +50).
+## "tipo" diz onde a condição é checada: "estat" lê Jogo.estatisticas,
+## "progresso" lê o progresso geral (naves, moedas, mapas).
+const CONQUISTAS := {
+	"primeira_vitoria": {"nome": "Primeira Vitória", "descricao": "Vença a sua primeira batalha.", "recompensa": 50, "tipo": "estat", "chave": "vitorias", "meta": 1},
+	"veterano": {"nome": "Veterano", "descricao": "Vença 10 batalhas.", "recompensa": 50, "tipo": "estat", "chave": "vitorias", "meta": 10},
+	"imparavel": {"nome": "Imparável", "descricao": "Vença 5 batalhas seguidas.", "recompensa": 50, "tipo": "estat", "chave": "melhor_sequencia", "meta": 5},
+	"cacador_chefes": {"nome": "Caçador de Chefes", "descricao": "Derrote o Destruidor no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "chefes_derrotados", "meta": 1},
+	"sobrevivente": {"nome": "Sobrevivente", "descricao": "Vença a onda 10 do Sobrevivência.", "recompensa": 50, "tipo": "estat", "chave": "melhor_onda", "meta": 10},
+	"dificil_e_facil": {"nome": "Difícil é Fácil", "descricao": "Vença um mapa no modo Difícil.", "recompensa": 50, "tipo": "progresso", "chave": "vitorias_dificil", "meta": 1},
+	"colecionador": {"nome": "Colecionador", "descricao": "Tenha 3 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 3},
+	"magnata": {"nome": "Magnata", "descricao": "Junte 2000 moedas de uma vez.", "recompensa": 100, "tipo": "progresso", "chave": "moedas", "meta": 2000},
+	"conquistador": {"nome": "Conquistador", "descricao": "Capture 10 bases neutras no total.", "recompensa": 50, "tipo": "estat", "chave": "bases_capturadas", "meta": 10},
+	"explorador": {"nome": "Explorador", "descricao": "Desbloqueie os 5 mapas.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 5},
+}
+
+const ORDEM_CONQUISTAS := ["primeira_vitoria", "veterano", "imparavel", "cacador_chefes", "sobrevivente", "dificil_e_facil", "colecionador", "magnata", "conquistador", "explorador"]
+
+## Upgrades permanentes da nave (v6): nova aba MELHORIAS na loja.
+## O upgrade é do jogador (vale para qualquer nave equipada), com
+## 5 níveis cada. Blindagem: HP +15%/nível; Canhões: dano +12%/nível;
+## Reator: energia máx +20 e regen +10%/nível. Preços por nível.
+const MELHORIAS := {
+	"blindagem": {"nome": "Blindagem", "descricao": "HP da nave +15% por nível.", "bonus": 0.15, "precos": [100, 200, 350, 550, 800]},
+	"canhoes": {"nome": "Canhões", "descricao": "Dano da nave +12% por nível.", "bonus": 0.12, "precos": [100, 200, 350, 550, 800]},
+	"reator": {"nome": "Reator", "descricao": "Energia máx +20 e regeneração +10% por nível.", "bonus": 0.10, "precos": [80, 160, 300, 500, 750]},
+}
+
+const ORDEM_MELHORIAS := ["blindagem", "canhoes", "reator"]
+const MELHORIA_NIVEIS := 5
+
+## Torres defensivas (v6): construídas na batalha ao lado de uma
+## base do jogador (máx 2 por base), atiram em inimigos próximos.
+## Custo em energia; somem se a base trocar de dono.
+const TORRETA_CUSTO := 40
+const TORRETA_HP := 60.0
+const TORRETA_DANO := 12.0
+const TORRETA_ALCANCE := 18.0
+const TORRETA_CD := 1.5
+const TORRETA_MAX_POR_BASE := 2
+
+## Música por mapa (v6): tema musical próprio por mapa, sintetizado
+## por código (uma voz + baixo, em loop). "notas" são pares
+## [frequência em Hz, duração em s]; 0 = pausa. "tambor": a cada 2
+## notas toca também um grave de 90 Hz (ritmo de tambor da Selva).
+const MUSICAS := {
+	"planicie": {"nome": "Aventura", "notas": [[523.0, 0.35], [659.0, 0.35], [784.0, 0.35], [1046.0, 0.35], [784.0, 0.35], [659.0, 0.35], [784.0, 0.35], [880.0, 0.35], [784.0, 0.35], [659.0, 0.35], [523.0, 0.35], [659.0, 0.35], [587.0, 0.35], [523.0, 0.35], [392.0, 0.35], [523.0, 0.7]], "tambor": false},
+	"deserto": {"nome": "Vento Quente", "notas": [[330.0, 0.55], [294.0, 0.55], [262.0, 0.55], [294.0, 0.55], [330.0, 0.55], [392.0, 0.55], [330.0, 0.55], [294.0, 0.55], [262.0, 0.55], [294.0, 0.55], [330.0, 0.55], [262.0, 0.55], [247.0, 0.55], [262.0, 0.55], [220.0, 0.55], [262.0, 1.1]], "tambor": false},
+	"neve": {"nome": "Sino da Neve", "notas": [[880.0, 0.5], [1046.0, 0.5], [1318.0, 0.5], [1046.0, 0.5], [880.0, 0.5], [784.0, 0.5], [880.0, 0.5], [1046.0, 0.5], [1174.0, 0.5], [1046.0, 0.5], [880.0, 0.5], [784.0, 0.5], [659.0, 0.5], [784.0, 0.5], [880.0, 0.5], [0.0, 1.0]], "tambor": false},
+	"vulcao": {"nome": "Brasas", "notas": [[220.0, 0.22], [233.0, 0.22], [220.0, 0.22], [208.0, 0.22], [220.0, 0.22], [262.0, 0.22], [233.0, 0.22], [220.0, 0.22], [196.0, 0.22], [220.0, 0.22], [233.0, 0.22], [262.0, 0.22], [233.0, 0.22], [220.0, 0.22], [196.0, 0.22], [185.0, 0.44]], "tambor": false},
+	"selva": {"nome": "Tambores da Selva", "notas": [[440.0, 0.3], [523.0, 0.3], [440.0, 0.3], [392.0, 0.3], [440.0, 0.3], [523.0, 0.3], [659.0, 0.3], [523.0, 0.3], [440.0, 0.3], [392.0, 0.3], [330.0, 0.3], [392.0, 0.3], [440.0, 0.3], [523.0, 0.3], [440.0, 0.3], [0.0, 0.6]], "tambor": true},
+}
+
 const CORES_DONO := {
 	0: Color(0.25, 0.55, 1.0),
 	1: Color(1.0, 0.3, 0.2),

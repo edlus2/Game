@@ -38,7 +38,7 @@ func _ready() -> void:
 	v.add_child(subt)
 	var minutos := int(Jogo.tempo_partida) / 60
 	var segundos := int(Jogo.tempo_partida) % 60
-	var modo_txt := "Campanha" if Jogo.modo == "campanha" else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else "Batalha Rápida")
+	var modo_txt := "Campanha" if Jogo.modo == "campanha" else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else "Batalha Rápida"))
 	var linhas: Array = [
 		"Modo: %s  •  Mapa: %s  •  Dificuldade: %s" % [modo_txt, Jogo.mapa, Jogo.nome_dificuldade()],
 		"Tempo de partida: %02d:%02d" % [minutos, segundos],
@@ -60,12 +60,25 @@ func _ready() -> void:
 	for id in Jogo.missoes_cumpridas_partida:
 		var d: Dictionary = Dados.MISSOES[id]
 		linhas.append("Missão cumprida: %s +%d moedas" % [String(d["nome"]), int(d["recompensa"])])
+	# Conquistas desbloqueadas nesta partida (v6, recompensa já entrou).
+	for id in Jogo.conquistas_novas_partida:
+		var dc: Dictionary = Dados.CONQUISTAS[id]
+		linhas.append("🏆 Conquista: %s +%d moedas" % [String(dc["nome"]), int(dc["recompensa"])])
+	# Cooperativo (v6): quem capturou mais bases neutras.
+	if Jogo.dois_jogadores:
+		linhas.append("Jogador 1 capturou %d bases  •  Jogador 2 capturou %d bases" % [Jogo.capturas_p1, Jogo.capturas_p2])
+		if Jogo.capturas_p1 > Jogo.capturas_p2:
+			linhas.append("Destaque da partida: Jogador 1!")
+		elif Jogo.capturas_p2 > Jogo.capturas_p1:
+			linhas.append("Destaque da partida: Jogador 2!")
+		else:
+			linhas.append("Destaque da partida: empate!")
 	for linha in linhas:
 		var l := Label.new()
 		l.text = String(linha)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 17)
-		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas") or String(linha).begins_with("Missão"):
+		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas") or String(linha).begins_with("Missão") or String(linha).begins_with("🏆") or String(linha).begins_with("Destaque"):
 			l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		v.add_child(l)
 	# Sobrevivência vencida (10 ondas): continuar no infinito.

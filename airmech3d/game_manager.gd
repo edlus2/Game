@@ -70,6 +70,25 @@ var data_forcada: String = ""
 # partidas, vitorias, derrotas, melhor_onda, moedas_totais,
 # bases_capturadas, melhor_sequencia (vitórias seguidas), sequencia_atual.
 var estatisticas: Dictionary = {"partidas": 0, "vitorias": 0, "derrotas": 0, "melhor_onda": 0, "moedas_totais": 0, "bases_capturadas": 0, "melhor_sequencia": 0, "sequencia_atual": 0}
+# Conquistas e troféus (v6): ids desbloqueados (persistidos) e os
+# desbloqueados nesta partida (a tela de fim mostra o aviso).
+var conquistas_desbloqueadas: Array[String] = []
+var conquistas_novas_partida: Array[String] = []
+# Progresso das conquistas que não vive nas estatísticas.
+var chefes_derrotados: int = 0
+var vitorias_dificil: int = 0
+# Upgrades permanentes da nave (v6): nível 0-5 por melhoria.
+var melhorias: Dictionary = {"blindagem": 0, "canhoes": 0, "reator": 0}
+# Modo 2 jogadores (v6, cooperativo): os dois defendem a base da
+# esquerda contra a IA. Capturas por jogador (tela de fim).
+var dois_jogadores: bool = false
+var capturas_p1: int = 0
+var capturas_p2: int = 0
+# Fila de avisos dourados (conquistas): um por vez, 4 s cada.
+var _fila_avisos: Array[String] = []
+var _aviso_no: CanvasLayer = null
+var _aviso_tempo := 0.0
+const AVISO_DURACAO := 4.0
 
 func _ready() -> void:
 	_definir_acoes()
@@ -90,6 +109,30 @@ func _definir_acoes() -> void:
 	_adicionar_acao("poder_missil", [KEY_Q])
 	_adicionar_acao("poder_escudo", [KEY_E])
 	_adicionar_acao("poder_reparo", [KEY_F])
+	# Controles do modo 2 jogadores (v6, cooperativo): P1 usa WASD +
+	# ESPAÇO + 1/2/3 + Q/E/F; P2 usa setas + ENTER + 7/8/9 + , . /
+	_adicionar_acao("p1_cima", [KEY_W])
+	_adicionar_acao("p1_baixo", [KEY_S])
+	_adicionar_acao("p1_esquerda", [KEY_A])
+	_adicionar_acao("p1_direita", [KEY_D])
+	_adicionar_acao("p1_transformar", [KEY_SPACE])
+	_adicionar_acao("p1_invocar_1", [KEY_1])
+	_adicionar_acao("p1_invocar_2", [KEY_2])
+	_adicionar_acao("p1_invocar_3", [KEY_3])
+	_adicionar_acao("p1_poder_missil", [KEY_Q])
+	_adicionar_acao("p1_poder_escudo", [KEY_E])
+	_adicionar_acao("p1_poder_reparo", [KEY_F])
+	_adicionar_acao("p2_cima", [KEY_UP])
+	_adicionar_acao("p2_baixo", [KEY_DOWN])
+	_adicionar_acao("p2_esquerda", [KEY_LEFT])
+	_adicionar_acao("p2_direita", [KEY_RIGHT])
+	_adicionar_acao("p2_transformar", [KEY_ENTER])
+	_adicionar_acao("p2_invocar_1", [KEY_7])
+	_adicionar_acao("p2_invocar_2", [KEY_8])
+	_adicionar_acao("p2_invocar_3", [KEY_9])
+	_adicionar_acao("p2_poder_missil", [KEY_COMMA])
+	_adicionar_acao("p2_poder_escudo", [KEY_PERIOD])
+	_adicionar_acao("p2_poder_reparo", [KEY_SLASH])
 
 func _adicionar_acao(nome: String, teclas: Array) -> void:
 	if not InputMap.has_action(nome):
@@ -123,8 +166,19 @@ func _carregar_config() -> void:
 		for chave in ["partidas", "vitorias", "derrotas", "melhor_onda", "moedas_totais", "bases_capturadas", "melhor_sequencia", "sequencia_atual"]:
 			if not estatisticas.has(chave):
 				estatisticas[chave] = 0
+		conquistas_desbloqueadas = Array(cfg.get_value("conquistas", "desbloqueadas", []), TYPE_STRING, "", null)
+		chefes_derrotados = int(cfg.get_value("conquistas", "chefes_derrotados", 0))
+		vitorias_dificil = int(cfg.get_value("conquistas", "vitorias_dificil", 0))
+		melhorias = Dictionary(cfg.get_value("melhorias", "niveis", {"blindagem": 0, "canhoes": 0, "reator": 0}))
+		for chave in ["blindagem", "canhoes", "reator"]:
+			if not melhorias.has(chave):
+				melhorias[chave] = 0
+			melhorias[chave] = clampi(int(melhorias[chave]), 0, Dados.MELHORIA_NIVEIS)
 	_validar_progresso()
 	verificar_missoes_dia()
+	# Conquistas retroativas: quem já jogou pode ter cumprido alguma
+	# antes da v6 (ex.: 10 vitórias) — desbloqueia na primeira abertura.
+	verificar_conquistas()
 	# Bônus de lançamento da v2: 150 moedas uma única vez, na primeira
 	# abertura após a atualização (não inventa moedas de partidas antigas).
 	if not bonus_v2_recebido:
@@ -172,7 +226,143 @@ func salvar_config() -> void:
 	cfg.set_value("missoes", "progresso", missoes_progresso)
 	cfg.set_value("missoes", "resgatadas", missoes_resgatadas)
 	cfg.set_value("estatisticas", "dados", estatisticas)
+	cfg.set_value("conquistas", "desbloqueadas", conquistas_desbloqueadas)
+	cfg.set_value("conquistas", "chefes_derrotados", chefes_derrotados)
+	cfg.set_value("conquistas", "vitorias_dificil", vitorias_dificil)
+	cfg.set_value("melhorias", "niveis", melhorias)
 	cfg.save(CONFIG_PATH)
+
+## --- Avisos dourados (conquistas) ---
+
+## Fila de avisos: um por vez, 4 s cada, no topo da tela, em
+## qualquer cena (menu, loja, batalha ou fim de partida).
+func _process(delta: float) -> void:
+	if _aviso_no != null:
+		_aviso_tempo -= delta
+		if _aviso_tempo <= 0.0:
+			_aviso_no.queue_free()
+			_aviso_no = null
+		return
+	if _fila_avisos.is_empty():
+		return
+	var texto: String = _fila_avisos.pop_front()
+	var camada := CanvasLayer.new()
+	camada.layer = 100
+	var rot := Label.new()
+	rot.text = texto
+	# Canto inferior esquerdo: não cobre o título das telas nem o
+	# deck da batalha (que é centralizado). Nunca bloqueia cliques.
+	rot.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	rot.offset_left = 12
+	rot.offset_top = -58
+	rot.offset_right = 412
+	rot.offset_bottom = -16
+	rot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rot.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	rot.add_theme_font_size_override("font_size", 18)
+	rot.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	rot.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	rot.add_theme_constant_override("shadow_offset_x", 2)
+	rot.add_theme_constant_override("shadow_offset_y", 2)
+	camada.add_child(rot)
+	get_tree().root.add_child(camada)
+	_aviso_no = camada
+	_aviso_tempo = AVISO_DURACAO
+
+## --- Conquistas e troféus (v6) ---
+
+## Checa as 10 condições e desbloqueia as cumpridas (repete até
+## não sobrar nenhuma: a recompensa de uma pode cumprir outra,
+## como o Magnata). Idempotente: nunca desbloqueia duas vezes.
+func verificar_conquistas() -> void:
+	var mudou := true
+	var voltas := 0
+	while mudou and voltas < 3:
+		mudou = false
+		voltas += 1
+		for id in Dados.ORDEM_CONQUISTAS:
+			if conquistas_desbloqueadas.has(id):
+				continue
+			var d: Dictionary = Dados.CONQUISTAS[id]
+			if _valor_conquista(String(d["tipo"]), String(d["chave"])) >= int(d["meta"]):
+				_desbloquear_conquista(id)
+				mudou = true
+
+func _valor_conquista(tipo: String, chave: String) -> int:
+	if tipo == "estat":
+		return int(estatisticas.get(chave, 0))
+	match chave:
+		"chefes_derrotados":
+			return chefes_derrotados
+		"vitorias_dificil":
+			return vitorias_dificil
+		"naves":
+			return naves_possuidas.size()
+		"moedas":
+			return moedas
+		"mapas":
+			return mapas_desbloqueados.size()
+	return 0
+
+func _desbloquear_conquista(id: String) -> void:
+	if conquistas_desbloqueadas.has(id):
+		return
+	conquistas_desbloqueadas.append(id)
+	var d: Dictionary = Dados.CONQUISTAS[id]
+	moedas += int(d["recompensa"])
+	conquistas_novas_partida.append(id)
+	_fila_avisos.append("🏆 Conquista: %s  +%d moedas" % [String(d["nome"]), int(d["recompensa"])])
+	Sons.tocar("conquista")
+	salvar_config()
+	moedas_mudaram.emit(moedas)
+
+func registrar_chefe_derrotado() -> void:
+	chefes_derrotados += 1
+	salvar_config()
+	verificar_conquistas()
+
+## --- Upgrades permanentes da nave (v6) ---
+
+func nivel_melhoria(id: String) -> int:
+	return clampi(int(melhorias.get(id, 0)), 0, Dados.MELHORIA_NIVEIS)
+
+## Preço do próximo nível (-1 quando já está no máximo).
+func preco_melhoria(id: String) -> int:
+	if not Dados.MELHORIAS.has(id):
+		return -1
+	var nivel := nivel_melhoria(id)
+	if nivel >= Dados.MELHORIA_NIVEIS:
+		return -1
+	var precos: Array = Dados.MELHORIAS[id]["precos"]
+	return int(precos[nivel])
+
+func comprar_melhoria(id: String) -> bool:
+	if not Dados.MELHORIAS.has(id):
+		return false
+	var preco := preco_melhoria(id)
+	if preco < 0 or moedas < preco:
+		return false
+	moedas -= preco
+	melhorias[id] = nivel_melhoria(id) + 1
+	salvar_config()
+	moedas_mudaram.emit(moedas)
+	verificar_conquistas()
+	return true
+
+## Energia máxima com o Reator (+20 por nível).
+func energia_max() -> float:
+	return ENERGIA_MAX + 20.0 * float(nivel_melhoria("reator"))
+
+## Multiplicador da regeneração de energia (Reator +10%/nível).
+func regen_mult() -> float:
+	return 1.0 + float(Dados.MELHORIAS["reator"]["bonus"]) * float(nivel_melhoria("reator"))
+
+## Nave do jogador 2 no cooperativo: a segunda possuída, ou o Falcão.
+func nave_p2_id() -> String:
+	for id in naves_possuidas:
+		if id != nave_equipada:
+			return id
+	return "falcao"
 
 ## --- Missões diárias (v4) ---
 
@@ -215,6 +405,7 @@ func _progredir_missao(id: String, valor: int) -> void:
 		moedas += int(def["recompensa"])
 		missoes_cumpridas_partida.append(id)
 		moedas_mudaram.emit(moedas)
+	verificar_conquistas()
 	salvar_config()
 
 ## Multiplicadores da dificuldade ativa (spawn, HP e dano da IA).
@@ -277,6 +468,15 @@ func redefinir_progresso() -> void:
 	missoes_resgatadas = []
 	missoes_cumpridas_partida = []
 	estatisticas = {"partidas": 0, "vitorias": 0, "derrotas": 0, "melhor_onda": 0, "moedas_totais": 0, "bases_capturadas": 0, "melhor_sequencia": 0, "sequencia_atual": 0}
+	conquistas_desbloqueadas = []
+	conquistas_novas_partida = []
+	chefes_derrotados = 0
+	vitorias_dificil = 0
+	melhorias = {"blindagem": 0, "canhoes": 0, "reator": 0}
+	dois_jogadores = false
+	capturas_p1 = 0
+	capturas_p2 = 0
+	_fila_avisos.clear()
 	data_forcada = ""
 
 func preco_de(tipo: String, id: String) -> int:
@@ -315,6 +515,7 @@ func comprar(tipo: String, id: String) -> bool:
 			skins_possuidas.append(id)
 	salvar_config()
 	moedas_mudaram.emit(moedas)
+	verificar_conquistas()
 	return true
 
 func equipar_nave(id: String) -> bool:
@@ -338,6 +539,7 @@ func mapa_desbloqueado(id: String) -> bool:
 
 func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = false) -> void:
 	modo = novo_modo
+	dois_jogadores = novo_modo == "cooperativo"
 	mapa_id = novo_mapa_id
 	mapa = String(Dados.MAPAS[mapa_id]["nome"]) if Dados.MAPAS.has(mapa_id) else "Planície"
 	energia = ENERGIA_INICIAL
@@ -351,6 +553,9 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = f
 	moedas_ganhas = 0
 	desbloqueou_mapa = ""
 	missoes_cumpridas_partida = []
+	conquistas_novas_partida = []
+	capturas_p1 = 0
+	capturas_p2 = 0
 	sobrevivencia_infinita = infinito
 	onda_inicial_sobrevivencia = Dados.SOBREVIVENCIA_ONDAS_VITORIA + 1 if infinito else 1
 	ondas_sobrevividas = Dados.SOBREVIVENCIA_ONDAS_VITORIA if infinito else 0
@@ -360,13 +565,13 @@ func tick(delta: float) -> void:
 	if estado != Estado.JOGANDO:
 		return
 	tempo_partida += delta
-	var regen := REGEN_BASE + REGEN_POR_BASE * float(maxi(0, bases_jogador - 1))
+	var regen := (REGEN_BASE + REGEN_POR_BASE * float(maxi(0, bases_jogador - 1))) * regen_mult()
 	adicionar_energia(regen * delta)
 	for id in cooldowns.keys():
 		cooldowns[id] = maxf(0.0, float(cooldowns[id]) - delta)
 
 func adicionar_energia(qtd: float) -> void:
-	energia = clampf(energia + qtd, 0.0, ENERGIA_MAX)
+	energia = clampf(energia + qtd, 0.0, energia_max())
 	energia_mudou.emit(energia)
 
 func pode_invocar(id: String) -> bool:
@@ -435,6 +640,10 @@ func terminar(resultado: String) -> void:
 		if proximo != "" and not mapas_desbloqueados.has(proximo):
 			mapas_desbloqueados.append(proximo)
 			desbloqueou_mapa = proximo
+	# Conquista "Difícil é Fácil": vencer qualquer modo no Difícil.
+	if vitoria and dificuldade == "dificil":
+		vitorias_dificil += 1
+	verificar_conquistas()
 	salvar_config()
 	moedas_mudaram.emit(moedas)
 	estado = Estado.VITORIA if vitoria else Estado.DERROTA

@@ -1,11 +1,12 @@
 extends Control
-## Loja (v5): 3 abas — Naves, Soldados e Skins. Tudo com moedas do
-## jogo (ganhas em batalha + bônus de lançamento da v2); nada de
-## dinheiro real. Comprar desbloqueia; Equipar escolhe o que vai
-## para a batalha. Sem saldo, o botão mostra "Sem moedas" e é
-## clicável de propósito: clicar toca o som de erro (v4). Textos
-## curtos ("COMPRAR — 900") para as 7 naves e 8 skins caberem
-## numa só linha em 1152x648 sem cortar a última carta.
+## Loja (v6): 4 abas — Naves, Soldados, Skins e Melhorias (upgrades
+## permanentes da nave). Tudo com moedas do jogo (ganhas em batalha
+## + bônus de lançamento da v2); nada de dinheiro real. Comprar
+## desbloqueia; Equipar escolhe o que vai para a batalha. Sem saldo,
+## o botão mostra "Sem moedas" e é clicável de propósito: clicar
+## toca o som de erro (v4). Textos curtos ("COMPRAR — 900") para as
+## 7 naves e 8 skins caberem numa só linha em 1152x648 sem cortar
+## a última carta.
 
 var _aba: String = "nave"
 var _linha: HBoxContainer
@@ -42,7 +43,7 @@ func _ready() -> void:
 	abas.add_theme_constant_override("separation", 10)
 	v.add_child(abas)
 	var grupo := ButtonGroup.new()
-	for par in [["nave", "NAVES"], ["tropa", "SOLDADOS"], ["skin", "SKINS"]]:
+	for par in [["nave", "NAVES"], ["tropa", "SOLDADOS"], ["skin", "SKINS"], ["melhoria", "MELHORIAS"]]:
 		var b := Button.new()
 		b.text = String(par[1])
 		b.toggle_mode = true
@@ -90,6 +91,8 @@ func _atualizar() -> void:
 			qtd = Dados.ORDEM_TROPAS_LOJA.size()
 		"skin":
 			qtd = Dados.ORDEM_SKINS.size()
+		"melhoria":
+			qtd = Dados.ORDEM_MELHORIAS.size()
 	var largura := clampi(int(1060 / maxi(1, qtd)) - 14, 110, 280)
 	match _aba:
 		"nave":
@@ -101,6 +104,9 @@ func _atualizar() -> void:
 		"skin":
 			for id in Dados.ORDEM_SKINS:
 				_linha.add_child(_cartao_skin(id, largura))
+		"melhoria":
+			for id in Dados.ORDEM_MELHORIAS:
+				_linha.add_child(_cartao_melhoria(id, largura))
 
 func _linhas_nave(id: String) -> Array:
 	var d: Dictionary = Dados.NAVES[id]
@@ -199,6 +205,13 @@ func _atualizar_botao(tipo: String, id: String, b: Button) -> void:
 		b.disabled = false
 
 func _acao_item(tipo: String, id: String) -> void:
+	if tipo == "melhoria":
+		if Jogo.comprar_melhoria(id):
+			Sons.tocar("comprar")
+		else:
+			Sons.tocar("erro")
+		_atualizar()
+		return
 	if Jogo.possui(tipo, id):
 		if tipo == "nave":
 			Jogo.equipar_nave(id)
@@ -238,6 +251,75 @@ func _cartao_skin(id: String, largura: int = 280) -> PanelContainer:
 	var d: Dictionary = Dados.SKINS[id]
 	var linhas: Array = ["Muda a cor da nave e das tropas do jogador."]
 	return _cartao_base(String(d["nome"]), "Visual por código, sem arquivos.", linhas, int(d["preco"]), "skin", id, largura, Color(d["cor"]))
+
+## Cartão de melhoria permanente (v6): mostra o nível atual (Nv x/5),
+## o bônus do próximo nível e o preço dele; no máximo, "MÁXIMO ✓".
+func _cartao_melhoria(id: String, largura: int = 280) -> PanelContainer:
+	var d: Dictionary = Dados.MELHORIAS[id]
+	var nivel := Jogo.nivel_melhoria(id)
+	var painel := PanelContainer.new()
+	painel.custom_minimum_size = Vector2(largura, 310)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	painel.add_child(v)
+	var rot := Label.new()
+	rot.text = String(d["nome"]).to_upper()
+	rot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rot.add_theme_font_size_override("font_size", 20)
+	rot.clip_text = true
+	rot.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(rot)
+	var desc := Label.new()
+	desc.text = String(d["descricao"])
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(desc)
+	var l_nivel := Label.new()
+	l_nivel.text = "Nível atual: %d / %d" % [nivel, Dados.MELHORIA_NIVEIS]
+	l_nivel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l_nivel.add_theme_font_size_override("font_size", 16)
+	v.add_child(l_nivel)
+	var l_bonus := Label.new()
+	if nivel < Dados.MELHORIA_NIVEIS:
+		var pct := int(round(float(d["bonus"]) * 100.0))
+		if id == "reator":
+			l_bonus.text = "Próximo nível: +20 energia máx e +%d%% regen" % pct
+		elif id == "blindagem":
+			l_bonus.text = "Próximo nível: +%d%% de HP" % pct
+		else:
+			l_bonus.text = "Próximo nível: +%d%% de dano" % pct
+	else:
+		l_bonus.text = "Bônus total: +%d%%" % int(round(float(d["bonus"]) * 100.0 * float(nivel)))
+	l_bonus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l_bonus.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l_bonus.add_theme_font_size_override("font_size", 16)
+	v.add_child(l_bonus)
+	var rot_preco := Label.new()
+	var preco := Jogo.preco_melhoria(id)
+	rot_preco.text = "Nível máximo" if preco < 0 else "%d moedas" % preco
+	rot_preco.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rot_preco.add_theme_font_size_override("font_size", 16)
+	rot_preco.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(rot_preco)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 44)
+	b.add_theme_font_size_override("font_size", 15)
+	b.clip_text = true
+	var mid: String = id
+	b.pressed.connect(func() -> void: _acao_item("melhoria", mid))
+	v.add_child(b)
+	_botoes_item[id] = b
+	if preco < 0:
+		b.text = "MÁXIMO ✓"
+		b.disabled = true
+	elif Jogo.moedas >= preco:
+		b.text = "COMPRAR — %d" % preco
+		b.disabled = false
+	else:
+		# Clicável de propósito: clicar sem saldo toca o som de erro.
+		b.text = "Sem moedas"
+		b.disabled = false
+	return painel
 
 func _ao_voltar() -> void:
 	Sons.tocar("clique")

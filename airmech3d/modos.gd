@@ -62,6 +62,10 @@ func _ready() -> void:
 			var numero := int(id.trim_prefix("mapa"))
 			v.add_child(_botao("BATALHA RÁPIDA  —  MAPA %d: %s" % [numero, nome], true, func() -> void: _ao_rapida(id)))
 	v.add_child(_botao("SOBREVIVÊNCIA  —  10 ONDAS", true, _ao_sobrevivencia))
+	# Cooperativo (v6): 2 jogadores no mesmo PC, contra a IA,
+	# no Mapa 1 - Planície. P1: WASD + ESPAÇO + 1/2/3 + Q/E/F;
+	# P2: setas + ENTER + 7/8/9 + , . /
+	v.add_child(_botao("2 JOGADORES  —  CO-OP (P1: WASD  •  P2: SETAS)", true, _ao_cooperativo))
 	v.add_child(_botao("VOLTAR", true, _ao_voltar))
 
 func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
@@ -92,6 +96,11 @@ func _ao_rapida(id: String) -> void:
 func _ao_sobrevivencia() -> void:
 	Sons.tocar("clique")
 	Jogo.iniciar_partida("sobrevivencia", "mapa1")
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_cooperativo() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_partida("cooperativo", "mapa1")
 	get_tree().change_scene_to_file("res://batalha.tscn")
 
 func _ao_voltar() -> void:

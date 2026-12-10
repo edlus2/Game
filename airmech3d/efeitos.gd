@@ -80,8 +80,62 @@ static func criar_ambiente(tema: String = "planicie") -> WorldEnvironment:
 	w.environment = amb
 	return w
 
-## Cria a luz direcional (sol). O chamador liga/desliga sombras
-## conforme a qualidade.
+## Clima por mapa (v6): partículas caindo/subindo sobre o campo de
+## batalha (e no fundo do menu). O nó deve ser posicionado sobre a
+## câmera (a batalha atualiza a posição a cada frame). Planície não
+## tem clima (céu limpo). GPUParticles3D com caixa de emissão larga
+## (140 x 30 m) para cobrir a tela inteira na vista de lado.
+static func criar_clima(tema: String) -> Node3D:
+	var raiz := Node3D.new()
+	raiz.name = "Clima"
+	match tema:
+		"neve":
+			raiz.add_child(_particulas_clima(150, 6.0, Vector3(0, -4.0, 0), Vector3(70, 2, 15), Color(0.95, 0.97, 1.0), 0.12, 0.22, Vector3.ZERO))
+		"deserto":
+			raiz.add_child(_particulas_clima(80, 5.0, Vector3(-9.0, 0.5, 0), Vector3(70, 6, 15), Color(0.85, 0.7, 0.45), 0.3, 0.6, Vector3.ZERO))
+		"vulcao":
+			# Cinzas subindo + brasas laranja subindo mais rápido.
+			raiz.add_child(_particulas_clima(90, 5.0, Vector3(0, 2.5, 0), Vector3(70, 2, 15), Color(0.4, 0.35, 0.35), 0.15, 0.3, Vector3.ZERO))
+			raiz.add_child(_particulas_clima(40, 4.0, Vector3(0, 5.0, 0), Vector3(70, 2, 15), Color(1.0, 0.45, 0.1), 0.1, 0.2, Vector3.ZERO))
+		"selva":
+			# Chuva rápida + folhas verdes caindo devagar.
+			raiz.add_child(_particulas_clima(220, 1.1, Vector3(0, -26.0, 0), Vector3(70, 8, 15), Color(0.7, 0.85, 1.0), 0.05, 0.09, Vector3.ZERO))
+			raiz.add_child(_particulas_clima(40, 7.0, Vector3(-1.5, -2.0, 0), Vector3(70, 6, 15), Color(0.25, 0.55, 0.2), 0.2, 0.35, Vector3.ZERO))
+		_:
+			pass # Planície: céu limpo, sem clima.
+	return raiz
+
+static func _particulas_clima(qtd: int, vida: float, vel: Vector3, caixa: Vector3, cor: Color, esc_min: float, esc_max: float, gravidade: Vector3) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = qtd
+	p.lifetime = vida
+	p.preprocess = vida # Já começa cheio: sem "começar do zero".
+	var mat := ParticleProcessMaterial.new()
+	mat.direction = Vector3(0, -1, 0)
+	mat.spread = 0.0
+	mat.initial_velocity_min = vel.length() * 0.8
+	mat.initial_velocity_max = vel.length() * 1.2
+	if vel.length() > 0.01:
+		mat.direction = vel.normalized()
+	mat.gravity = gravidade
+	mat.scale_min = esc_min
+	mat.scale_max = esc_max
+	mat.color = cor
+	mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	mat.emission_box_extents = caixa
+	p.process_material = mat
+	var malha := SphereMesh.new()
+	malha.radius = 0.5
+	malha.height = 1.0
+	var m := StandardMaterial3D.new()
+	m.albedo_color = cor
+	m.emission_enabled = true
+	m.emission = cor
+	m.emission_energy_multiplier = 0.4
+	malha.material = m
+	p.draw_pass_1 = malha
+	p.emitting = true
+	return p
 static func criar_luz() -> DirectionalLight3D:
 	var luz := DirectionalLight3D.new()
 	luz.rotation_degrees = Vector3(-50, -30, 0)

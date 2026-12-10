@@ -5,11 +5,21 @@ extends Node3D
 var _camera: Camera3D
 var _angulo := 0.0
 var _painel_config: PanelContainer
+var _clima_menu: Node3D = null
 
 func _ready() -> void:
-	Terreno.definir_tema("planicie")
+	# O fundo usa o tema do último mapa jogado (v6: o clima do mapa
+	# também aparece aqui, e toca o tema musical dele).
+	var tema_menu := String(Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])["tema"])
+	Terreno.definir_tema(tema_menu)
 	Terreno.definir_bases(Terreno.POS_BASES)
-	add_child(Efeitos.criar_ambiente("planicie"))
+	add_child(Efeitos.criar_ambiente(tema_menu))
+	if Jogo.qualidade > 0:
+		var clima := Efeitos.criar_clima(tema_menu)
+		# Preso à câmera (que orbita): o clima acompanha a vista.
+		add_child(clima)
+		_clima_menu = clima
+	Sons.tocar_musica(tema_menu)
 	var luz := Efeitos.criar_luz()
 	luz.shadow_enabled = Jogo.qualidade > 0
 	add_child(luz)
@@ -40,6 +50,9 @@ func _process(delta: float) -> void:
 	# Órbita em elipse: o mapa é mais largo (160) que fundo (60).
 	_camera.global_position = centro + Vector3(sin(_angulo) * 70.0, 30.0, cos(_angulo) * 30.0)
 	_camera.look_at(centro, Vector3.UP)
+	# O clima acompanha a câmera (caixa de emissão sobre o mapa).
+	if _clima_menu != null and is_instance_valid(_clima_menu):
+		_clima_menu.global_position = Vector3(_camera.global_position.x, 16.0, 0)
 
 func _construir_ui() -> void:
 	var ui := CanvasLayer.new()
@@ -48,13 +61,13 @@ func _construir_ui() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(centro)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
+	v.add_theme_constant_override("separation", 10)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
 	var titulo := Label.new()
 	titulo.text = "AIRMECH 3D"
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 72)
+	titulo.add_theme_font_size_override("font_size", 60)
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	titulo.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	titulo.add_theme_constant_override("shadow_offset_x", 3)
@@ -71,13 +84,14 @@ func _construir_ui() -> void:
 		["LOJA", _ao_loja],
 		["COMO JOGAR", _ao_tutorial],
 		["ESTATÍSTICAS", _ao_estatisticas],
+		["CONQUISTAS", _ao_conquistas],
 		["CONFIGURAÇÕES", _ao_config],
 		["SAIR", _ao_sair],
 	]
 	for par in botoes:
 		var b := Button.new()
 		b.text = String(par[0])
-		b.custom_minimum_size = Vector2(340, 48)
+		b.custom_minimum_size = Vector2(340, 42)
 		b.add_theme_font_size_override("font_size", 20)
 		var acao: Callable = par[1]
 		b.pressed.connect(acao)
@@ -90,7 +104,7 @@ func _construir_ui() -> void:
 	moedas.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(moedas)
 	var rodape := Label.new()
-	rodape.text = "Godot 4.6  •  v5  •  RTS / Tower Offense 3D"
+	rodape.text = "Godot 4.6  •  v6  •  RTS / Tower Offense 3D"
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rodape.add_theme_font_size_override("font_size", 14)
 	rodape.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
@@ -160,6 +174,10 @@ func _ao_tutorial() -> void:
 func _ao_estatisticas() -> void:
 	Sons.tocar("clique")
 	get_tree().change_scene_to_file("res://estatisticas.tscn")
+
+func _ao_conquistas() -> void:
+	Sons.tocar("clique")
+	get_tree().change_scene_to_file("res://conquistas.tscn")
 
 func _ao_config() -> void:
 	Sons.tocar("clique")

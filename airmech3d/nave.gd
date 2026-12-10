@@ -17,6 +17,7 @@ var dano: float = 10.0
 var dano_mult: float = 1.0 # Multiplicador de dano (dificuldade, IA).
 var intervalo_ataque: float = 0.8
 var e_jogador: bool = false
+var jogador_num: int = 1 # 1P ou 2P no cooperativo (v6).
 var cor_principal: Color = Color(0.25, 0.55, 1.0) # Cor visível da nave (skin, se jogador).
 var modo: String = "nave" # "nave" | "mech"
 
@@ -55,15 +56,20 @@ var _tempo_invocar := 20.0
 
 func _ready() -> void:
 	# A nave do jogador usa os atributos da nave equipada na loja.
-	if e_jogador and Dados.NAVES.has(Jogo.nave_equipada):
-		var nd: Dictionary = Dados.NAVES[Jogo.nave_equipada]
+	# No cooperativo (v6), o jogador 2 usa a segunda nave possuída.
+	if e_jogador and Dados.NAVES.has(_nave_id()):
+		var nd: Dictionary = Dados.NAVES[_nave_id()]
 		velocidade = 20.0 * float(nd["vel_mult"])
 		hp_max = 120.0 * float(nd["hp_mult"])
-		hp = hp_max
 		dano = 10.0 * float(nd["dano_mult"])
 		intervalo_ataque = 0.8 * float(nd["int_mult"])
 		_regen = float(nd.get("regen", 0.0))
 		_escudo_passivo = float(nd.get("escudo_passivo", 0.0))
+		# Melhorias permanentes (v6): Blindagem +15% HP/nível,
+		# Canhões +12% dano/nível (valem para as duas naves).
+		hp_max *= 1.0 + float(Dados.MELHORIAS["blindagem"]["bonus"]) * float(Jogo.nivel_melhoria("blindagem"))
+		dano *= 1.0 + float(Dados.MELHORIAS["canhoes"]["bonus"]) * float(Jogo.nivel_melhoria("canhoes"))
+		hp = hp_max
 	collision_layer = 1 << dono
 	collision_mask = 0
 	floor_snap_length = 0.0
@@ -98,6 +104,13 @@ func _ready() -> void:
 
 func esta_morto() -> bool:
 	return _morto
+
+## Nave que esta unidade usa: a equipada (P1) ou a segunda
+## possuída (P2 no cooperativo, v6).
+func _nave_id() -> String:
+	if jogador_num == 2:
+		return Jogo.nave_p2_id()
+	return Jogo.nave_equipada
 
 func e_mech() -> bool:
 	return modo == "mech"
@@ -237,9 +250,11 @@ func _ao_sair(corpo: Node3D) -> void:
 func _construir_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
-	# Nave do jogador: cor da skin equipada; inimigo: vermelho.
-	# Chefe (Destruidor): roxo escuro com detalhes laranja.
-	if dono == 0 and Dados.SKINS.has(Jogo.skin_equipada):
+	# Nave do jogador: cor da skin equipada; jogador 2 (v6): verde,
+	# para distinguir do P1. Inimigo: vermelho. Chefe: roxo/laranja.
+	if dono == 0 and jogador_num == 2:
+		cor_principal = Color(0.2, 0.85, 0.4)
+	elif dono == 0 and Dados.SKINS.has(Jogo.skin_equipada):
 		cor_principal = Color(Dados.SKINS[Jogo.skin_equipada]["cor"])
 	elif e_chefe:
 		cor_principal = Color(0.5, 0.12, 0.65)
@@ -261,7 +276,7 @@ func _construir_visual() -> void:
 	var corpo := Vector3(1.2, 0.5, 3.4)
 	var asa := Vector3(4.4, 0.16, 1.3)
 	if dono == 0:
-		match Jogo.nave_equipada:
+		match _nave_id():
 			"trovao":
 				corpo = Vector3(1.0, 0.4, 4.0)
 				asa = Vector3(3.6, 0.14, 1.0)
@@ -302,7 +317,7 @@ func _construir_visual() -> void:
 		motor.material_override = mat_brilho
 		_visual.add_child(motor)
 	# Sentinela: anel de escudo passivo ao redor da nave.
-	if dono == 0 and Jogo.nave_equipada == "sentinela":
+	if dono == 0 and _nave_id() == "sentinela":
 		var mat_anel := StandardMaterial3D.new()
 		mat_anel.albedo_color = Color(0.4, 0.8, 1.0, 0.6)
 		mat_anel.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -330,7 +345,7 @@ func _construir_visual() -> void:
 		# (O mech do chefe é escalado junto quando for construído abaixo;
 		# aqui _visual_mech ainda não existe — escalar agora daria Nil.)
 	# Fênix: pontas das asas com brasa laranja (tons de fogo).
-	if dono == 0 and Jogo.nave_equipada == "fenix":
+	if dono == 0 and _nave_id() == "fenix":
 		var mat_fogo := StandardMaterial3D.new()
 		mat_fogo.albedo_color = Color(1.0, 0.45, 0.1)
 		mat_fogo.emission_enabled = true
@@ -409,7 +424,16 @@ func _physics_process(delta: float) -> void:
 		return
 	var dir := Vector3.ZERO
 	if e_jogador:
-		var entrada := Input.get_vector("mover_esquerda", "mover_direita", "mover_cima", "mover_baixo")
+		# No cooperativo (v6), P1 usa WASD e P2 usa as setas; no 1P,
+		# as ações antigas aceitam WASD e setas juntas.
+		var entrada: Vector2
+		if Jogo.dois_jogadores:
+			if jogador_num == 2:
+				entrada = Input.get_vector("p2_esquerda", "p2_direita", "p2_cima", "p2_baixo")
+			else:
+				entrada = Input.get_vector("p1_esquerda", "p1_direita", "p1_cima", "p1_baixo")
+		else:
+			entrada = Input.get_vector("mover_esquerda", "mover_direita", "mover_cima", "mover_baixo")
 		if modo == "nave":
 			# Vista de lado: A/D movem em X; W/S ajustam a altitude.
 			_altura_extra = clampf(_altura_extra - entrada.y * 8.0 * delta, ALTURA_MIN - hover, ALTURA_MAX - hover)

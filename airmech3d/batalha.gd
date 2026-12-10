@@ -13,11 +13,14 @@ var bases: Array[Base] = []
 var tropas: Array[Tropa] = []
 var naves: Array[Nave] = []
 var guardas: Array[Guarda] = []
+var torretas: Array[Torreta] = []
 var nave_jogador: Nave = null
+var nave_jogador2: Nave = null # Jogador 2 no cooperativo (v6).
 var nave_inimiga: Nave = null
 var camera: Camera3D
 var luz: DirectionalLight3D
 var hud: Hud
+var _clima: Node3D = null # Clima do mapa (v6), segue a câmera.
 
 var _regiao: NavigationRegion3D
 var _tempo_ia := 0.0
@@ -28,6 +31,7 @@ var _fim_agendado := false
 # Chefe do Sobrevivência (v5): "Destruidor" na onda 10 e a cada 5
 # ondas no infinito.
 var chefe: Nave = null
+var _chefe_contado := false # Já contou este chefe para a conquista.
 # Dicas da primeira batalha (v5): 3 textos curtos no topo, 6 s cada.
 var _dicas_ativas := false
 var _dica_idx := 0
@@ -65,6 +69,13 @@ func _ready() -> void:
 		var neutras: Array = def_mapa["neutras"]
 		Terreno.definir_bases([Terreno.POS_BASE_JOGADOR, Terreno.POS_BASE_INIMIGO, neutras[0], neutras[1]])
 	add_child(Efeitos.criar_ambiente(String(def_mapa["tema"])))
+	# Clima do mapa (v6): neve, poeira, cinzas ou chuva; a posição
+	# segue a câmera a cada frame. Qualidade baixa desliga o clima.
+	if Jogo.qualidade > 0:
+		_clima = Efeitos.criar_clima(String(def_mapa["tema"]))
+		add_child(_clima)
+	# Música do mapa (v6): tema próprio, sintetizado, em loop.
+	Sons.tocar_musica(String(def_mapa["tema"]))
 	luz = Efeitos.criar_luz()
 	luz.shadow_enabled = Jogo.qualidade > 0
 	add_child(luz)
@@ -159,6 +170,17 @@ func _criar_naves() -> void:
 	add_child(nave_jogador)
 	nave_jogador.global_position = Vector3(-56, Terreno.altura(-56, 0) + 7.0, 0)
 	naves.append(nave_jogador)
+	# Cooperativo (v6): jogador 2 com a segunda nave possuída (ou o
+	# Falcão), nascendo ao lado do P1, na cor verde.
+	if Jogo.dois_jogadores:
+		nave_jogador2 = Nave.new()
+		nave_jogador2.dono = 0
+		nave_jogador2.e_jogador = true
+		nave_jogador2.jogador_num = 2
+		nave_jogador2.velocidade = 20.0
+		add_child(nave_jogador2)
+		nave_jogador2.global_position = Vector3(-48, Terreno.altura(-48, -8) + 7.0, -8)
+		naves.append(nave_jogador2)
 	if Jogo.modo == "sobrevivencia":
 		return # Sobrevivência: sem nave inimiga; só as ondas.
 	var def_mapa: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
@@ -193,6 +215,24 @@ func _process(delta: float) -> void:
 		_usar_poder_jogador("escudo")
 	if Input.is_action_just_pressed("poder_reparo"):
 		_usar_poder_jogador("reparo")
+	# Controles do jogador 2 no cooperativo (v6): setas + ENTER +
+	# 7/8/9 (tropas) + , . / (poderes). Energia e deck compartilhados.
+	if Jogo.dois_jogadores:
+		if Input.is_action_just_pressed("p2_transformar"):
+			if nave_jogador2 != null and is_instance_valid(nave_jogador2):
+				nave_jogador2.alternar_modo()
+		if Input.is_action_just_pressed("p2_invocar_1"):
+			invocar_tropa(0)
+		if Input.is_action_just_pressed("p2_invocar_2"):
+			invocar_tropa(1)
+		if Input.is_action_just_pressed("p2_invocar_3"):
+			invocar_tropa(2)
+		if Input.is_action_just_pressed("p2_poder_missil"):
+			_usar_poder_jogador2("missil")
+		if Input.is_action_just_pressed("p2_poder_escudo"):
+			_usar_poder_jogador2("escudo")
+		if Input.is_action_just_pressed("p2_poder_reparo"):
+			_usar_poder_jogador2("reparo")
 	if not pronto or _pausado or Jogo.estado != Jogo.Estado.JOGANDO:
 		return
 	Jogo.tick(delta)
@@ -206,8 +246,21 @@ func _process(delta: float) -> void:
 			_spawn_ia()
 		_atualizar_capturas()
 	_atualizar_camera(delta)
+	# O clima segue a câmera (a caixa de emissão cobre a tela toda).
+	if _clima != null and camera != null:
+		_clima.global_position = Vector3(camera.global_position.x, 14.0, 0)
 	hud.atualizar()
 	_limpar_listas()
+
+## Poder do jogador 2 (Q/E/F dele são , . /): mesma energia
+## compartilhada; sem energia ou em cooldown, som de erro.
+func _usar_poder_jogador2(id: String) -> void:
+	if not pronto or _pausado or Jogo.estado != Jogo.Estado.JOGANDO:
+		return
+	if nave_jogador2 == null or not is_instance_valid(nave_jogador2):
+		return
+	if not nave_jogador2.usar_poder(id, true):
+		Sons.tocar("erro")
 
 ## Câmera de lado (v3): olha do sul (+Z) para o norte, com a base do
 ## jogador à ESQUERDA e a inimiga à DIREITA. Segue a nave do jogador
@@ -246,9 +299,18 @@ func _atualizar_camera(delta: float) -> void:
 	if nave_jogador == null or not is_instance_valid(nave_jogador) or camera == null:
 		return
 	var alvo_zoom := ZOOM_MECH if nave_jogador.modo == "mech" else 1.0
+	var centro_x := nave_jogador.global_position.x
+	if Jogo.dois_jogadores and nave_jogador2 != null and is_instance_valid(nave_jogador2):
+		# Cooperativo (v6): a câmera fica no meio dos dois e afasta
+		# quando eles se separam (até 1,33x de distância, para caber
+		# os dois na tela). O zoom do mech continua valendo.
+		centro_x = (nave_jogador.global_position.x + nave_jogador2.global_position.x) * 0.5
+		if nave_jogador2.modo == "mech":
+			alvo_zoom = ZOOM_MECH
+		var dist := absf(nave_jogador.global_position.x - nave_jogador2.global_position.x)
+		alvo_zoom *= clampf(1.0 + (dist - 15.0) * 0.008, 1.0, 1.33)
 	_zoom_atual = move_toward(_zoom_atual, alvo_zoom, (1.0 - ZOOM_MECH) * delta / TEMPO_ZOOM)
-	var alvo := nave_jogador.global_position
-	var cam_x := clampf(alvo.x, -30.0, 30.0)
+	var cam_x := clampf(centro_x, -30.0, 30.0)
 	var desejada := Vector3(cam_x, 3.0 + 35.0 * _zoom_atual, 66.0 * _zoom_atual)
 	camera.global_position = camera.global_position.lerp(desejada, minf(1.0, delta * 3.0))
 	camera.look_at(Vector3(cam_x, 3.0, 0), Vector3.UP)
@@ -282,6 +344,21 @@ func _atualizar_capturas() -> void:
 func _ao_base_capturada(_base: Base, _novo_dono: int) -> void:
 	if _novo_dono == 0 and not _base.e_principal:
 		Jogo.neutras_capturadas += 1
+		# Cooperativo (v6): quem capturou — o mech de P1 ou de P2
+		# que está por perto (se nenhum, ou se foi tropa, vai para o P1).
+		if Jogo.dois_jogadores:
+			var d1 := 1e9
+			var d2 := 1e9
+			if nave_jogador != null and is_instance_valid(nave_jogador) and nave_jogador.modo == "mech":
+				d1 = nave_jogador.global_position.distance_to(_base.global_position)
+			if nave_jogador2 != null and is_instance_valid(nave_jogador2) and nave_jogador2.modo == "mech":
+				d2 = nave_jogador2.global_position.distance_to(_base.global_position)
+			if d2 < d1:
+				Jogo.capturas_p2 += 1
+			else:
+				Jogo.capturas_p1 += 1
+	# A torreta some se a base trocar de dono (v6).
+	_remover_torretas_da_base(_base)
 	var j := 0
 	var i := 0
 	for b in bases:
@@ -290,6 +367,74 @@ func _ao_base_capturada(_base: Base, _novo_dono: int) -> void:
 		elif b.dono == 1:
 			i += 1
 	Jogo.registrar_bases(j, i)
+
+## --- Torres defensivas (v6) ---
+
+## Dá para construir? Precisa de 40 de energia e de uma base do
+## jogador (principal ou neutra) com menos de 2 torretas.
+func pode_construir_torreta() -> bool:
+	if not pronto or _pausado or Jogo.estado != Jogo.Estado.JOGANDO:
+		return false
+	if Jogo.energia < float(Dados.TORRETA_CUSTO):
+		return false
+	return _base_torreta_livre() != null
+
+## Base do jogador mais próxima da nave P1 com vaga de torreta.
+func _base_torreta_livre() -> Base:
+	if nave_jogador == null or not is_instance_valid(nave_jogador):
+		return null
+	var melhor: Base = null
+	var melhor_dist := 1e9
+	for b in bases:
+		if b == null or not is_instance_valid(b):
+			continue
+		if b.dono != 0 or b.esta_morto():
+			continue
+		if _torretas_da_base(b).size() >= Dados.TORRETA_MAX_POR_BASE:
+			continue
+		var d := nave_jogador.global_position.distance_to(b.global_position)
+		if d < melhor_dist:
+			melhor_dist = d
+			melhor = b
+	return melhor
+
+func _torretas_da_base(b: Base) -> Array[Torreta]:
+	var lista: Array[Torreta] = []
+	for t in torretas:
+		if is_instance_valid(t) and t.base == b:
+			lista.append(t)
+	return lista
+
+## Constrói uma torreta na base livre mais próxima da nave P1.
+func construir_torreta() -> bool:
+	if not pode_construir_torreta():
+		return false
+	var b := _base_torreta_livre()
+	if b == null:
+		return false
+	Jogo.adicionar_energia(-float(Dados.TORRETA_CUSTO))
+	_construir_torreta_em(b, 0)
+	Sons.tocar("construir")
+	return true
+
+func _construir_torreta_em(b: Base, dono: int) -> Torreta:
+	var t := Torreta.new()
+	t.dono = dono
+	t.base = b
+	add_child(t)
+	# Vaga 0 à direita da base, vaga 1 à esquerda (7 m do centro).
+	var slot := _torretas_da_base(b).size()
+	var desloc := Vector3(7.0, 0, 5.0) if slot == 0 else Vector3(-7.0, 0, 5.0)
+	var pos := b.global_position + desloc
+	pos.y = Terreno.altura(pos.x, pos.z)
+	t.global_position = pos
+	torretas.append(t)
+	return t
+
+func _remover_torretas_da_base(b: Base) -> void:
+	for t in _torretas_da_base(b):
+		if is_instance_valid(t):
+			t.queue_free()
 
 func _ao_base_destruida(base: Base) -> void:
 	if _fim_agendado or not base.e_principal:
@@ -330,6 +475,7 @@ func _composicao_onda(n: int) -> Array[String]:
 
 func _iniciar_onda(n: int) -> void:
 	onda_atual = n
+	_chefe_contado = false
 	if _e_onda_chefe(n):
 		# Onda do chefe: Destruidor + escolta de 4 tropas.
 		_criar_chefe()
@@ -422,6 +568,10 @@ func _atualizar_sobrevivencia(delta: float) -> void:
 	# Onda limpa: conta a onda (as moedas são pagas no terminar()
 	# como +20 por onda + 100 na vitória) e prepara a próxima.
 	if _inimigos_onda_vivos() == 0:
+		# Chefe morto: conta para a conquista "Caçador de Chefes" (v6).
+		if _e_onda_chefe(onda_atual) and chefe != null and chefe.esta_morto() and not _chefe_contado:
+			_chefe_contado = true
+			Jogo.registrar_chefe_derrotado()
 		Jogo.ondas_sobrevividas = onda_atual
 		if onda_atual >= Dados.SOBREVIVENCIA_ONDAS_VITORIA and not Jogo.sobrevivencia_infinita:
 			_fim_agendado = true
@@ -457,6 +607,12 @@ func _spawn_ia() -> void:
 	pos.y = Terreno.altura(pos.x, pos.z)
 	t.global_position = pos
 	tropas.append(t)
+	# A IA também constrói torretas na base dela (Normal/Difícil,
+	# v6): 30% de chance a cada spawn, até 2 na base principal.
+	if Jogo.dificuldade != "facil" and randf() < 0.3:
+		var base_ini := base_principal(1)
+		if base_ini != null and _torretas_da_base(base_ini).size() < Dados.TORRETA_MAX_POR_BASE:
+			_construir_torreta_em(base_ini, 1)
 
 func invocar_tropa(idx: int) -> void:
 	if not pronto or _pausado or Jogo.estado != Jogo.Estado.JOGANDO:
@@ -587,6 +743,7 @@ func todas_unidades() -> Array:
 	lista.append_array(tropas)
 	lista.append_array(naves)
 	lista.append_array(guardas)
+	lista.append_array(torretas)
 	return lista
 
 func _limpar_listas() -> void:
@@ -605,3 +762,8 @@ func _limpar_listas() -> void:
 		if is_instance_valid(g):
 			gv.append(g)
 	guardas = gv
+	var tv2: Array[Torreta] = []
+	for t in torretas:
+		if is_instance_valid(t):
+			tv2.append(t)
+	torretas = tv2

@@ -32,6 +32,9 @@ var _rotulo_captura: Label
 var _rotulo_onda: Label
 var _rotulo_dificuldade: Label
 var _botao_transformar: Button
+var _botao_transformar2: Button = null # Cooperativo (v6): P2.
+var _botao_torreta: Button
+var _rotulo_p2: Label = null # Dica dos controles do P2 (v6).
 var _botoes_poderes: Dictionary = {}
 var _painel_chefe: PanelContainer
 var _barra_chefe: ProgressBar
@@ -72,7 +75,7 @@ func _construir_topo() -> void:
 	h.add_child(rot)
 	_barra_energia = ProgressBar.new()
 	_barra_energia.min_value = 0
-	_barra_energia.max_value = Jogo.ENERGIA_MAX
+	_barra_energia.max_value = Jogo.energia_max()
 	_barra_energia.value = Jogo.energia
 	_barra_energia.custom_minimum_size = Vector2(280, 26)
 	_barra_energia.show_percentage = false
@@ -129,14 +132,31 @@ func _construir_deck() -> void:
 	_botao_transformar.add_theme_font_size_override("font_size", 15)
 	_botao_transformar.pressed.connect(_ao_clicar_transformar)
 	h.add_child(_botao_transformar)
+	# Cooperativo (v6): segundo botão de transformar, para o P2.
+	if Jogo.dois_jogadores:
+		_botao_transformar2 = Button.new()
+		_botao_transformar2.custom_minimum_size = Vector2(170, 86)
+		_botao_transformar2.add_theme_font_size_override("font_size", 15)
+		_botao_transformar2.pressed.connect(_ao_clicar_transformar2)
+		h.add_child(_botao_transformar2)
+		# Dica dos controles do P2, abaixo da barra superior.
+		_rotulo_p2 = Label.new()
+		_rotulo_p2.text = "P2: SETAS • ENTER transforma • 7/8/9 tropas • , . / poderes"
+		_rotulo_p2.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		_rotulo_p2.offset_left = 12
+		_rotulo_p2.offset_top = 58
+		_rotulo_p2.add_theme_font_size_override("font_size", 14)
+		_rotulo_p2.add_theme_color_override("font_color", Color(0.4, 0.95, 0.5))
+		add_child(_rotulo_p2)
 
 ## Poderes especiais (v5, Q/E/F): segunda fileira acima do deck,
 ## com custo de energia e cooldown visíveis no próprio botão.
+## A torreta (v6) fica na mesma fileira, como 4º botão.
 func _construir_poderes() -> void:
 	var h := HBoxContainer.new()
 	h.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	h.offset_left = -270
-	h.offset_right = 270
+	h.offset_left = -355
+	h.offset_right = 355
 	h.offset_top = -196
 	h.offset_bottom = -116
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -151,6 +171,11 @@ func _construir_poderes() -> void:
 		b.pressed.connect(func() -> void: _ao_clicar_poder(pid))
 		h.add_child(b)
 		_botoes_poderes[id] = b
+	_botao_torreta = Button.new()
+	_botao_torreta.custom_minimum_size = Vector2(170, 72)
+	_botao_torreta.add_theme_font_size_override("font_size", 14)
+	_botao_torreta.pressed.connect(_ao_clicar_torreta)
+	h.add_child(_botao_torreta)
 
 ## Barra de HP grande do chefe (v5): só aparece na onda do Destruidor.
 func _construir_barra_chefe() -> void:
@@ -326,6 +351,21 @@ func atualizar() -> void:
 	if _botao_transformar != null and batalha.nave_jogador != null and is_instance_valid(batalha.nave_jogador):
 		var n: Nave = batalha.nave_jogador
 		_botao_transformar.text = "TRANSFORMAR\nESPAÇO  •  %s" % ("MECH" if n.modo == "mech" else "NAVE")
+		# Cooperativo (v6): botão de transformar do P2.
+		if _botao_transformar2 != null and batalha.nave_jogador2 != null and is_instance_valid(batalha.nave_jogador2):
+			var n2: Nave = batalha.nave_jogador2
+			_botao_transformar2.text = "TRANSFORMAR P2\nENTER  •  %s" % ("MECH" if n2.modo == "mech" else "NAVE")
+		# Torreta (v6): estado no botão (pronta / sem energia / base cheia).
+		if _botao_torreta != null:
+			var estado_torreta := "Pronta"
+			if Jogo.energia < float(Dados.TORRETA_CUSTO):
+				estado_torreta = "Sem energia"
+			elif not batalha.pode_construir_torreta():
+				estado_torreta = "Base cheia"
+			_botao_torreta.text = "TORRETA\n-%d energia\n%s" % [Dados.TORRETA_CUSTO, estado_torreta]
+			# Clicável de propósito (como "Sem moedas" na loja): sem
+			# energia ou com a base cheia, o clique toca o som de erro.
+			_botao_torreta.disabled = false
 		# Poderes especiais (v5): estado no botão (pronto / cooldown / sem energia).
 		for id in _botoes_poderes.keys():
 			var b_poder: Button = _botoes_poderes[id]
@@ -378,6 +418,17 @@ func _ao_clicar_transformar() -> void:
 	Sons.tocar("clique")
 	if batalha != null and batalha.nave_jogador != null and is_instance_valid(batalha.nave_jogador):
 		batalha.nave_jogador.alternar_modo()
+
+func _ao_clicar_transformar2() -> void:
+	Sons.tocar("clique")
+	if batalha != null and batalha.nave_jogador2 != null and is_instance_valid(batalha.nave_jogador2):
+		batalha.nave_jogador2.alternar_modo()
+
+func _ao_clicar_torreta() -> void:
+	# O som de construir já toca dentro de construir_torreta(); aqui
+	# só o erro quando não dá para construir.
+	if batalha != null and not batalha.construir_torreta():
+		Sons.tocar("erro")
 
 func _ao_clicar_poder(id: String) -> void:
 	if batalha != null:
