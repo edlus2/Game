@@ -13,6 +13,7 @@ var alcance: float = 3.5
 var raio_patrulha: float = 6.0
 var raio_perseguicao: float = 12.0
 var raio_visao: float = 12.0
+var congelado_tempo: float = 0.0 # Rainha do Gelo (v16).
 
 var _morto := false
 var _cooldown_ataque := 0.0
@@ -55,6 +56,28 @@ func _ready() -> void:
 
 func esta_morto() -> bool:
 	return _morto
+## Congelamento da Rainha do Gelo (v16): não anda nem atira.
+func congelar(tempo: float) -> void:
+	if esta_morto():
+		return
+	congelado_tempo = maxf(congelado_tempo, tempo)
+	if get_node_or_null("BlocoGeloV16") == null:
+		var bloco := MeshInstance3D.new()
+		bloco.name = "BlocoGeloV16"
+		var caixa := BoxMesh.new()
+		caixa.size = Vector3(2.2, 2.8, 2.2)
+		bloco.mesh = caixa
+		bloco.position.y = 1.25
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.55, 0.85, 1.0, 0.42)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.emission_enabled = true
+		mat.emission = Color(0.35, 0.7, 1.0)
+		mat.emission_energy_multiplier = 0.9
+		bloco.material_override = mat
+		bloco.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(bloco)
+
 
 func _ao_entrar(corpo: Node3D) -> void:
 	if corpo == self:
@@ -165,6 +188,16 @@ func definir_noite(fator: float, _emergencia: float = 0.0) -> void:
 
 func _physics_process(delta: float) -> void:
 	if _morto or base == null:
+		return
+	if congelado_tempo > 0.0:
+		congelado_tempo = maxf(0.0, congelado_tempo - delta)
+		velocity = Vector3.ZERO
+		move_and_slide()
+		global_position.y = Terreno.altura(global_position.x, global_position.z)
+		if congelado_tempo <= 0.0:
+			var bloco := get_node_or_null("BlocoGeloV16")
+			if bloco != null:
+				bloco.queue_free()
 		return
 	_cooldown_ataque = maxf(0.0, _cooldown_ataque - delta)
 	_tempo_visual += delta

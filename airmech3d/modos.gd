@@ -88,11 +88,12 @@ func _ready() -> void:
 	col_modos.add_child(_botao("TREINO  —  SANDBOX SEM INIMIGO", true, _ao_treino))
 	col_modos.add_child(_botao("TORNEIO  —  5 BATALHAS, DIFICULDADE CRESCENTE", true, _ao_torneio))
 	col_modos.add_child(_botao("TORNEIO VERSUS 2P  —  MELHOR DE 3", true, _ao_torneio_versus))
-	col_modos.add_child(_botao("BOSS RUSH  —  5 CHEFES EM SEQUÊNCIA", true, _ao_boss_rush))
+	col_modos.add_child(_botao("BOSS RUSH  —  7 CHEFES EM SEQUÊNCIA", true, _ao_boss_rush))
 	# Defesa da Base 1P e 2P cooperativo (v15), recordes separados.
 	col_modos.add_child(_botao("DEFESA DA BASE  —  ONDAS INFINITAS, RECORDE %d" % Jogo.defesa_recorde, true, _ao_defesa))
 	col_modos.add_child(_botao("DEFESA DA BASE — 2 JOGADORES  •  RECORDE %d" % Jogo.defesa_recorde_2p, true, _ao_defesa_2p))
 	col_modos.add_child(_botao("MISSÕES DA HISTÓRIA  —  10 CAPÍTULOS COM OBJETIVO", true, _ao_missoes))
+	col_modos.add_child(_botao("CAPTURA A BANDEIRA  —  PEGUE E ENTREGUE 3 VEZES", true, _ao_bandeira))
 	col_modos.add_child(_botao("EDITOR DE MAPA  —  MONTE SEU MAPA E JOGUE", true, _ao_editor))
 	var voltar := _botao("VOLTAR", true, _ao_voltar)
 	voltar.custom_minimum_size = Vector2(0, 34)
@@ -125,6 +126,8 @@ func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
 		icone_modo = "escudo"
 	elif texto.begins_with("MISSÕES"):
 		icone_modo = "tutorial"
+	elif texto.begins_with("CAPTURA"):
+		icone_modo = "conquistas"
 	elif texto.begins_with("EDITOR"):
 		icone_modo = "editor"
 	elif texto.begins_with("TORNEIO"):
@@ -218,6 +221,11 @@ func _ao_defesa_2p() -> void:
 func _ao_missoes() -> void:
 	Sons.tocar("clique")
 	get_tree().change_scene_to_file("res://missoes.tscn")
+
+func _ao_bandeira() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_bandeira()
+	get_tree().change_scene_to_file("res://batalha.tscn")
 
 func _ao_editor() -> void:
 	Sons.tocar("clique")

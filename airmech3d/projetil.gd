@@ -12,6 +12,7 @@ var raio: float = 0.25
 var rastro := false # Míssil teleguiado: deixa rastro por código.
 var e_missil := false # Míssil do poder Q (v8): o Titã de Aço resiste (metade do dano).
 var fonte: Node3D = null # Quem atirou (v7: para contar o dano causado).
+var som_impacto: String = "" # Ex.: explosão da granada (v16).
 var _tempo_rastro := 0.0
 
 func _ready() -> void:
@@ -69,6 +70,8 @@ func _process(delta: float) -> void:
 		var f: Node3D = null
 		if fonte != null and is_instance_valid(fonte):
 			f = fonte
+		if som_impacto != "":
+			Sons.tocar(som_impacto)
 		if raio_area > 0.0:
 			# Explosão visível do dano em área (v15, granada inclusa).
 			Efeitos.explosao(get_parent(), alvo.global_position + Vector3(0, 0.9, 0), cor, clampf(raio_area * 0.24, 0.65, 1.25))

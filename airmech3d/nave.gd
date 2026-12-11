@@ -20,6 +20,9 @@ var e_jogador: bool = false
 var jogador_num: int = 1 # 1P ou 2P no cooperativo (v6).
 var cor_principal: Color = Color(0.25, 0.55, 1.0) # Cor visível da nave (skin, se jogador).
 var modo: String = "nave" # "nave" | "mech"
+var area_ataque: float = 0.0 # Arraia (v16): raio do tiro em área.
+var congelado_tempo: float = 0.0 # Rainha do Gelo (v16).
+var carregando_bandeira: bool = false # Captura a Bandeira (v16).
 # Vitrine 3D da loja (v15): modelo só visual girando no painel.
 # Sem colisão, sem barra de HP, sem física e sem tomar dano.
 var vitrine := false
@@ -84,6 +87,20 @@ var escudo_regen_tempo := 8.0
 var _tempo_sem_dano := 0.0
 var _escudo_chefe_bolha: MeshInstance3D = null
 var _tentaculos: Array = [] # Leviatã: raízes dos tentáculos (balanço).
+# Chefes novos (v16): rastro de fogo da Serpente e onda de gelo
+# da Rainha do Gelo. Valores vêm de Dados.CHEFES.
+var fogo_duracao := 0.0
+var fogo_dps := 8.0
+var fogo_raio := 2.4
+var _tempo_fogo := 0.0
+var _rastros_fogo: Array = [] # [{no, tempo}]
+var _ultima_pos_fogo := Vector3(9999, 0, 9999)
+var gelo_intervalo := 0.0
+var gelo_duracao := 2.0
+var gelo_raio := 12.0
+var _tempo_gelo := 3.0
+var _segmentos_serpente: Array = []
+var _cristais_gelo: Array = []
 # Skin animada (v11): Neon pulsa ciano/magenta, Camuflagem alterna
 # verdes devagar, Galáxia é roxo escuro com estrelas cintilantes.
 var _skin_efeito := ""
@@ -144,6 +161,7 @@ func _ready() -> void:
 		intervalo_ataque = 0.8 * float(nd["int_mult"])
 		_regen = float(nd.get("regen", 0.0))
 		_escudo_passivo = float(nd.get("escudo_passivo", 0.0))
+		area_ataque = float(nd.get("area_ataque", 0.0))
 		# Melhorias permanentes (v6): Blindagem +15% HP/nível,
 		# Canhões +12% dano/nível (valem para as duas naves).
 		hp_max *= 1.0 + float(Dados.MELHORIAS["blindagem"]["bonus"]) * float(Jogo.nivel_melhoria("blindagem"))
@@ -209,6 +227,29 @@ func atualizar_vitrine(delta: float) -> void:
 
 func e_mech() -> bool:
 	return modo == "mech"
+
+## Congelamento da Rainha do Gelo (v16): para movimento e ataque
+## pelo tempo dado e mostra um bloco de gelo translúcido.
+func congelar(tempo: float) -> void:
+	if _morto or vitrine:
+		return
+	congelado_tempo = maxf(congelado_tempo, tempo)
+	if get_node_or_null("BlocoGeloV16") == null:
+		var bloco := MeshInstance3D.new()
+		bloco.name = "BlocoGeloV16"
+		var caixa := BoxMesh.new()
+		caixa.size = Vector3(2.6, 3.2, 2.6)
+		bloco.mesh = caixa
+		bloco.position.y = 1.45
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.55, 0.85, 1.0, 0.42)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.emission_enabled = true
+		mat.emission = Color(0.35, 0.7, 1.0)
+		mat.emission_energy_multiplier = 0.9
+		bloco.material_override = mat
+		bloco.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(bloco)
 
 func definir_patrulha(pontos: Array[Vector3]) -> void:
 	_waypoints = pontos
@@ -419,6 +460,12 @@ func _construir_visual() -> void:
 			"fortaleza", "mamute":
 				corpo = Vector3(2.25, 0.82, 3.7)
 				asa = Vector3(6.1, 0.26, 1.85)
+			"condor":
+				corpo = Vector3(1.45, 0.58, 3.8)
+				asa = Vector3(6.8, 0.18, 1.45)
+			"arraia":
+				corpo = Vector3(2.0, 0.34, 3.1)
+				asa = Vector3(7.4, 0.14, 2.25)
 	_adicionar_caixa(_visual, corpo, Vector3(0, 0, 0), mat)
 	_adicionar_caixa(_visual, asa, Vector3(0, 0, 0.2), mat)
 	_adicionar_caixa(_visual, Vector3(1.8, 0.16, 0.9), Vector3(0, 0.1, 1.5), mat_escuro)
@@ -478,6 +525,23 @@ func _construir_visual() -> void:
 		mat_fogo.emission_energy_multiplier = 1.8
 		for lado in [-2.3, 2.3]:
 			_adicionar_caixa(_visual, Vector3(0.3, 0.2, 1.0), Vector3(lado, 0, 0.2), mat_fogo)
+	# Condor e Arraia (v16): silhuetas próprias na loja/vitrine e
+	# na batalha — Condor com pontas de asa levantadas e cauda em
+	# leque; Arraia achatada, com cauda longa e olhos no topo.
+	if e_jogador and _nave_id() == "condor":
+		for lado in [-1.0, 1.0]:
+			var ponta := _adicionar_caixa(_visual, Vector3(1.25, 0.14, 0.95), Vector3(lado * 3.65, 0.28, 0.28), mat, "PontaAsaCondorV16", Vector3(0, 0, -lado * 0.38))
+			ponta.set_meta("nave_v16", "condor")
+		for i in range(5):
+			var pena := _adicionar_caixa(_visual, Vector3(0.34, 0.10, 1.05), Vector3(-0.72 + 0.36 * float(i), 0.08, 2.05), mat_escuro, "CaudaCondorV16", Vector3(0, -0.45 + 0.225 * float(i), 0))
+			pena.set_meta("nave_v16", "condor")
+	if e_jogador and _nave_id() == "arraia":
+		for lado in [-1.0, 1.0]:
+			var barbatana := _adicionar_caixa(_visual, Vector3(2.2, 0.12, 1.65), Vector3(lado * 3.35, -0.02, 0.48), mat, "BarbatanaArraiaV16", Vector3(0, lado * 0.22, -lado * 0.10))
+			barbatana.set_meta("nave_v16", "arraia")
+			_esfera_visual(_visual, "OlhoArraiaV16", 0.17, Vector3(lado * 0.52, 0.34, -1.05), mat_brilho)
+		var cauda := _cilindro_visual(_visual, "CaudaArraiaV16", 0.035, 0.11, 3.4, Vector3(0, -0.02, 3.05), mat_escuro, Vector3(PI * 0.5, 0, 0))
+		cauda.set_meta("nave_v16", "arraia")
 	# Leviatã do Pântano (v11): tentáculos verde-pântano pendurados
 	# dos lados (cadeias de esferas que balançam) + barbatana dorsal.
 	if e_chefe and chefe_tipo == "leviata":
@@ -506,6 +570,75 @@ func _construir_visual() -> void:
 					seg.material_override = mat_tent_claro if s == 3 else mat_tent
 					raiz.add_child(seg)
 		_adicionar_caixa(_visual, Vector3(0.18, 0.9, 1.6), Vector3(0, 0.65, 0.3), mat_tent)
+	# Serpente de Lava (v16): corpo segmentado laranja/vermelho
+	# atrás da cabeça, com espinhos de brasa; ondula no _physics.
+	if e_chefe and chefe_tipo == "serpente":
+		var mat_lava := StandardMaterial3D.new()
+		mat_lava.albedo_color = Color(1.0, 0.38, 0.05)
+		mat_lava.emission_enabled = true
+		mat_lava.emission = Color(1.0, 0.30, 0.03)
+		mat_lava.emission_energy_multiplier = 1.9
+		var mat_rocha := StandardMaterial3D.new()
+		mat_rocha.albedo_color = Color(0.28, 0.10, 0.08)
+		mat_rocha.roughness = 0.85
+		for i in range(9):
+			var seg := Node3D.new()
+			seg.name = "SegmentoSerpenteV16_%d" % i
+			seg.position = Vector3(0, -0.05 * float(i), 1.15 + 0.78 * float(i))
+			_visual.add_child(seg)
+			_segmentos_serpente.append(seg)
+			var raio_seg := 0.92 - 0.065 * float(i)
+			var corpo_seg := MeshInstance3D.new()
+			var esf_seg := SphereMesh.new()
+			esf_seg.radius = raio_seg
+			esf_seg.height = raio_seg * 2.0
+			corpo_seg.mesh = esf_seg
+			corpo_seg.scale = Vector3(1.0, 0.82, 1.12)
+			corpo_seg.material_override = mat_lava if i % 2 == 0 else mat_rocha
+			seg.add_child(corpo_seg)
+			var espinho := MeshInstance3D.new()
+			var cone_esp := CylinderMesh.new()
+			cone_esp.top_radius = 0.02
+			cone_esp.bottom_radius = 0.20
+			cone_esp.height = 0.72
+			espinho.mesh = cone_esp
+			espinho.position.y = raio_seg * 0.82
+			espinho.material_override = mat_lava
+			seg.add_child(espinho)
+		for lado in [-1.0, 1.0]:
+			_esfera_visual(_visual, "OlhoSerpenteV16", 0.20, Vector3(lado * 0.55, 0.38, -1.55), mat_lava)
+		_adicionar_caixa(_visual, Vector3(0.16, 0.08, 0.95), Vector3(0, -0.08, -2.05), mat_lava, "LinguaSerpenteV16")
+	# Rainha do Gelo (v16): coroa de cristais, asas de gelo e núcleo
+	# azul cristalino; os cristais pulsam devagar.
+	if e_chefe and chefe_tipo == "rainha_gelo":
+		var mat_gelo := StandardMaterial3D.new()
+		mat_gelo.albedo_color = Color(0.55, 0.86, 1.0, 0.82)
+		mat_gelo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat_gelo.emission_enabled = true
+		mat_gelo.emission = Color(0.30, 0.68, 1.0)
+		mat_gelo.emission_energy_multiplier = 1.35
+		var mat_gelo_escuro := StandardMaterial3D.new()
+		mat_gelo_escuro.albedo_color = Color(0.12, 0.38, 0.78)
+		mat_gelo_escuro.emission_enabled = true
+		mat_gelo_escuro.emission = Color(0.10, 0.42, 0.95)
+		mat_gelo_escuro.emission_energy_multiplier = 1.0
+		for i in range(7):
+			var ang := -1.05 + 0.35 * float(i)
+			var cristal := MeshInstance3D.new()
+			cristal.name = "CoroaGeloV16_%d" % i
+			var prisma := PrismMesh.new()
+			prisma.size = Vector3(0.34, 1.15 + 0.42 * (1.0 - absf(float(i) - 3.0) / 3.0), 0.34)
+			cristal.mesh = prisma
+			cristal.position = Vector3(sin(ang) * 1.05, 1.05 + 0.18 * cos(ang), -0.35 + cos(ang) * 0.22)
+			cristal.rotation.z = -ang * 0.55
+			cristal.material_override = mat_gelo
+			_visual.add_child(cristal)
+			_cristais_gelo.append(cristal)
+		for lado in [-1.0, 1.0]:
+			for i in range(3):
+				var asa_gelo := _adicionar_caixa(_visual, Vector3(1.65 - 0.28 * float(i), 0.10, 0.72), Vector3(lado * (2.15 + 0.42 * float(i)), 0.42 + 0.24 * float(i), 0.35 + 0.34 * float(i)), mat_gelo, "AsaGeloV16", Vector3(0, lado * 0.28, -lado * (0.22 + 0.10 * float(i))))
+				_cristais_gelo.append(asa_gelo)
+		_esfera_visual(_visual, "NucleoGeloV16", 0.72, Vector3(0, 0.42, -0.25), mat_gelo_escuro, Vector3(1.0, 1.15, 1.0))
 	# Núcleo Ômega (v11): esfera de energia roxa emissiva no centro,
 	# anel ao redor e a bolha do escudo regenerativo (some quando o
 	# escudo quebra, volta quando regenera).
@@ -921,6 +1054,16 @@ func _atualizar_visual(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if vitrine or _morto:
 		return
+	if congelado_tempo > 0.0:
+		congelado_tempo = maxf(0.0, congelado_tempo - delta)
+		velocity = Vector3.ZERO
+		move_and_slide()
+		if congelado_tempo <= 0.0:
+			var bloco := get_node_or_null("BlocoGeloV16")
+			if bloco != null:
+				bloco.queue_free()
+		Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
+		return
 	_cooldown_ataque = maxf(0.0, _cooldown_ataque - delta)
 	_atualizar_visual(delta)
 	_tempo_busca -= delta
@@ -998,6 +1141,8 @@ func _physics_process(delta: float) -> void:
 		dir = _direcao_ia(delta)
 	if dir.length() > 0.05:
 		var vel := velocidade * (0.6 if modo == "mech" else 1.0)
+		if carregando_bandeira:
+			vel *= Dados.BANDEIRA_LENTIDAO
 		velocity = dir * vel
 		var alvo_yaw := atan2(dir.x, dir.z)
 		var alvo_vis := _visual_mech if modo == "mech" else _visual
@@ -1034,6 +1179,61 @@ func _atualizar_habilidades_chefe(delta: float) -> void:
 		if is_instance_valid(raiz):
 			raiz.rotation.z = sin(_tempo_visual * 2.2 + float(i) * 1.1) * 0.42
 			raiz.rotation.x = cos(_tempo_visual * 1.7 + float(i) * 0.9) * 0.28
+	# Serpente de Lava (v16): segmentos ondulando atrás da cabeça.
+	for i in range(_segmentos_serpente.size()):
+		var seg: Node3D = _segmentos_serpente[i]
+		if is_instance_valid(seg):
+			seg.position.x = sin(_tempo_visual * 4.2 - float(i) * 0.72) * (0.18 + 0.09 * float(i))
+			seg.position.y = -0.05 * float(i) + cos(_tempo_visual * 3.6 - float(i) * 0.62) * 0.10
+			seg.rotation.y = cos(_tempo_visual * 4.2 - float(i) * 0.72) * 0.28
+	# Rainha do Gelo (v16): cristais pulsando.
+	for i in range(_cristais_gelo.size()):
+		var cristal: Node3D = _cristais_gelo[i]
+		if is_instance_valid(cristal):
+			var pulso_gelo := 1.0 + 0.07 * sin(_tempo_visual * 2.8 + float(i) * 0.65)
+			cristal.scale = Vector3(pulso_gelo, pulso_gelo, pulso_gelo)
+	# Rastro de fogo da Serpente: solta uma poça de lava no chão a
+	# cada 0,35 s enquanto se move; dura 5 s e queima 8 HP/s quem
+	# estiver pisando nela (só unidades terrestres do jogador).
+	if fogo_duracao > 0.0:
+		_tempo_fogo -= delta
+		var dist_fogo := Vector2(global_position.x - _ultima_pos_fogo.x, global_position.z - _ultima_pos_fogo.z).length()
+		if _tempo_fogo <= 0.0 and dist_fogo >= 1.2:
+			_tempo_fogo = 0.35
+			_ultima_pos_fogo = global_position
+			_soltar_rastro_fogo()
+	for i in range(_rastros_fogo.size() - 1, -1, -1):
+		var rastro: Dictionary = _rastros_fogo[i]
+		rastro["tempo"] = float(rastro["tempo"]) - delta
+		var no_fogo: Node3D = rastro["no"]
+		if float(rastro["tempo"]) <= 0.0 or no_fogo == null or not is_instance_valid(no_fogo):
+			if no_fogo != null and is_instance_valid(no_fogo):
+				no_fogo.queue_free()
+			_rastros_fogo.remove_at(i)
+			continue
+		_rastros_fogo[i] = rastro
+		var centro_fogo: Vector3 = no_fogo.global_position
+		for u in get_tree().get_nodes_in_group("unidades"):
+			if u == null or not is_instance_valid(u) or u == self:
+				continue
+			if int(u.get("dono")) != 0:
+				continue
+			if u.has_method("esta_morto") and u.esta_morto():
+				continue
+			if u is Nave and not (u as Nave).e_mech():
+				continue
+			if u is Tropa and (u as Tropa).voa():
+				continue
+			var pos_u: Vector3 = (u as Node3D).global_position
+			if Vector2(pos_u.x - centro_fogo.x, pos_u.z - centro_fogo.z).length() <= fogo_raio and u.has_method("sofrer_dano"):
+				u.sofrer_dano(fogo_dps * delta, self, true)
+	# Onda de gelo da Rainha: a cada 8 s congela por 2 s as unidades
+	# do jogador num raio de 12 m (não andam nem atiram).
+	if gelo_intervalo > 0.0:
+		_tempo_gelo -= delta
+		if _tempo_gelo <= 0.0:
+			_tempo_gelo = gelo_intervalo
+			_soltar_onda_gelo()
 	# Escudo regenerativo (Ômega): volta inteiro após X s sem dano.
 	if escudo_chefe_max > 0.0:
 		_tempo_sem_dano += delta
@@ -1071,6 +1271,88 @@ func _atualizar_habilidades_chefe(delta: float) -> void:
 			var dist_xz := Vector2(pos.x - centro.x, pos.z - centro.z).length()
 			if dist_xz <= veneno_raio and u.has_method("sofrer_dano"):
 				u.sofrer_dano(veneno_dps * delta, self, true)
+
+## Poça de lava do rastro da Serpente (v16): disco emissivo com
+## chamas cônicas no chão, por fogo_duracao segundos.
+func _soltar_rastro_fogo() -> void:
+	var pai := get_parent()
+	if pai == null:
+		return
+	var raiz := Node3D.new()
+	raiz.name = "RastroFogoSerpenteV16"
+	pai.add_child(raiz)
+	raiz.global_position = Vector3(global_position.x, Terreno.altura(global_position.x, global_position.z) + 0.14, global_position.z)
+	var mat_lava := StandardMaterial3D.new()
+	mat_lava.albedo_color = Color(1.0, 0.34, 0.04, 0.88)
+	mat_lava.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_lava.emission_enabled = true
+	mat_lava.emission = Color(1.0, 0.28, 0.02)
+	mat_lava.emission_energy_multiplier = 2.0
+	var disco := MeshInstance3D.new()
+	var cil := CylinderMesh.new()
+	cil.top_radius = fogo_raio
+	cil.bottom_radius = fogo_raio * 1.08
+	cil.height = 0.16
+	disco.mesh = cil
+	disco.material_override = mat_lava
+	disco.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	raiz.add_child(disco)
+	for i in range(5):
+		var chama := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.03
+		cone.bottom_radius = 0.34
+		cone.height = 1.05 + 0.16 * float(i % 3)
+		chama.mesh = cone
+		var ang := TAU * float(i) / 5.0
+		chama.position = Vector3(cos(ang) * fogo_raio * 0.48, 0.55, sin(ang) * fogo_raio * 0.48)
+		chama.material_override = mat_lava
+		chama.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		raiz.add_child(chama)
+	_rastros_fogo.append({"no": raiz, "tempo": fogo_duracao})
+	var dur := fogo_duracao
+	get_tree().create_timer(dur).timeout.connect(func() -> void:
+		if is_instance_valid(raiz):
+			raiz.queue_free())
+	Sons.tocar("fogo_serpente")
+
+## Onda de gelo da Rainha (v16): anel azul expandindo + congelamento
+## real das unidades do jogador dentro do raio.
+func _soltar_onda_gelo() -> void:
+	var pai := get_parent()
+	if pai == null:
+		return
+	var anel := MeshInstance3D.new()
+	anel.name = "OndaGeloRainhaV16"
+	var toro := TorusMesh.new()
+	toro.inner_radius = 0.92
+	toro.outer_radius = 1.0
+	anel.mesh = toro
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.55, 0.88, 1.0, 0.78)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.emission_enabled = true
+	mat.emission = Color(0.35, 0.75, 1.0)
+	mat.emission_energy_multiplier = 1.8
+	anel.material_override = mat
+	anel.rotation.x = PI * 0.5
+	anel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(anel)
+	anel.global_position = Vector3(global_position.x, Terreno.altura(global_position.x, global_position.z) + 1.0, global_position.z)
+	var tw := anel.create_tween()
+	tw.tween_property(anel, "scale", Vector3(gelo_raio, gelo_raio, gelo_raio), 0.65)
+	tw.chain().tween_callback(anel.queue_free)
+	for u in get_tree().get_nodes_in_group("unidades"):
+		if u == null or not is_instance_valid(u) or u == self:
+			continue
+		if int(u.get("dono")) != 0:
+			continue
+		if u.has_method("esta_morto") and u.esta_morto():
+			continue
+		var pos_u: Vector3 = (u as Node3D).global_position
+		if Vector2(pos_u.x - global_position.x, pos_u.z - global_position.z).length() <= gelo_raio and u.has_method("congelar"):
+			u.congelar(gelo_duracao)
+	Sons.tocar("congelar")
 
 ## Solta a nuvem de veneno na posição atual do Leviatã (fica no
 ## chão, achatada e translúcida, pelo tempo de duração).
@@ -1129,6 +1411,30 @@ func _atualizar_skin(delta: float) -> void:
 				mat_e.emission_energy_multiplier = 0.6 + 1.6 * (0.5 + 0.5 * sin(_tempo_skin * 4.0 + float(e["fase"])))
 
 func _direcao_ia(_delta: float) -> Vector3:
+	# Captura a Bandeira (v16): a batalha diz o objetivo da IA
+	# (pegar, entregar, devolver ou defender) e a forma desejada.
+	if Jogo.modo == "bandeira":
+		var pai_bandeira := get_parent()
+		if pai_bandeira != null and pai_bandeira.has_method("objetivo_bandeira_ia"):
+			var objetivo: Dictionary = pai_bandeira.objetivo_bandeira_ia(self)
+			if not objetivo.is_empty():
+				var destino: Vector3 = objetivo.get("pos", global_position)
+				var forma := String(objetivo.get("forma", "nave"))
+				var parar := float(objetivo.get("parar", 2.0))
+				var d_b := destino - global_position
+				d_b.y = 0.0
+				if forma == "mech" and modo == "nave" and d_b.length() < 10.0:
+					alternar_modo()
+					return Vector3.ZERO
+				if forma == "mech" and modo == "mech" and d_b.length() > 16.0:
+					alternar_modo() # Longe: voa até perto e pousa de novo.
+					return Vector3.ZERO
+				if forma == "nave" and modo == "mech":
+					alternar_modo()
+					return Vector3.ZERO
+				if d_b.length() > parar:
+					return d_b.normalized()
+				return Vector3.ZERO
 	# HP baixo: recua para a base própria e defende lá (vira nave p/ voar).
 	if hp < hp_max * 0.3:
 		if modo == "mech":
@@ -1317,6 +1623,9 @@ func _atirar() -> void:
 	var p := Projetil.new()
 	p.alvo = _alvo
 	p.dano = dano * dano_mult
+	p.raio_area = area_ataque
+	if area_ataque > 0.0:
+		p.cor = Color(0.35, 0.95, 0.85)
 	p.fonte = self
 	get_parent().add_child(p)
 	p.global_position = global_position + Vector3(0, -0.5, 0)
@@ -1369,4 +1678,8 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 			# Zoom dramático ao cair o chefe (v15), antes de liberar.
 			if pai_chefe != null and pai_chefe.has_method("chefe_caiu"):
 				pai_chefe.chefe_caiu(global_position)
+		if carregando_bandeira:
+			var pai_bandeira := get_parent()
+			if pai_bandeira != null and pai_bandeira.has_method("bandeira_carregador_morreu"):
+				pai_bandeira.bandeira_carregador_morreu(self)
 		queue_free()

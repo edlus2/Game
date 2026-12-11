@@ -1,11 +1,13 @@
 extends Control
 const EstiloVisual := preload("res://estilo_visual.gd")
-## Hangar / Deck (v3): só as tropas possuídas (3 da v1 + as compradas
-## na loja, até 7) aparecem, em grade com rolagem; o jogador escolhe
-## até 3 para levar (mínimo 1). Mostra a nave e a skin equipadas.
-## O deck fica em Jogo.deck.
+## Hangar / Deck (v3; naves na v16): as naves possuídas aparecem
+## para equipar com um clique (Condor e Arraia inclusas) e só as
+## tropas possuídas aparecem na grade com rolagem; o jogador
+## escolhe até 3 para levar (mínimo 1). O deck fica em Jogo.deck.
 
 var _cartoes: Dictionary = {}
+var _botoes_naves: Dictionary = {}
+var _rot_equip: Label = null
 
 func _ready() -> void:
 	var fundo := EstiloVisual.criar_fundo()
@@ -30,6 +32,7 @@ func _ready() -> void:
 	linha_equip.add_theme_constant_override("separation", 10)
 	v.add_child(linha_equip)
 	var rot_equip := Label.new()
+	_rot_equip = rot_equip
 	rot_equip.text = "Nave: %s   •   Skin: %s" % [nave_nome, skin_nome]
 	rot_equip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rot_equip.add_theme_font_size_override("font_size", 18)
@@ -39,6 +42,28 @@ func _ready() -> void:
 	amostra.color = Color(Dados.SKINS[Jogo.skin_equipada]["cor"])
 	amostra.custom_minimum_size = Vector2(26, 26)
 	linha_equip.add_child(amostra)
+	# Naves possuídas (v16): clicar equipa na hora.
+	var rot_naves := Label.new()
+	rot_naves.text = "NAVES POSSUÍDAS — CLIQUE PARA EQUIPAR"
+	rot_naves.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rot_naves.add_theme_font_size_override("font_size", 15)
+	rot_naves.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(rot_naves)
+	var grade_naves := GridContainer.new()
+	grade_naves.columns = 7
+	grade_naves.add_theme_constant_override("h_separation", 6)
+	grade_naves.add_theme_constant_override("v_separation", 5)
+	v.add_child(grade_naves)
+	for id_nave in Dados.ORDEM_NAVES:
+		if Jogo.possui("nave", id_nave):
+			var b_nave := Button.new()
+			b_nave.name = "BotaoHangarNave_%s" % id_nave
+			b_nave.custom_minimum_size = Vector2(122, 32)
+			b_nave.add_theme_font_size_override("font_size", 13)
+			var nid: String = id_nave
+			b_nave.pressed.connect(func() -> void: _ao_equipar_nave(nid))
+			grade_naves.add_child(b_nave)
+			_botoes_naves[id_nave] = b_nave
 	var subt := Label.new()
 	subt.text = "Escolha até 3 tropas para levar à batalha."
 	subt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -46,7 +71,7 @@ func _ready() -> void:
 	v.add_child(subt)
 	# Grade com rolagem: cabe qualquer quantidade de tropas possuídas.
 	var rolagem := ScrollContainer.new()
-	rolagem.custom_minimum_size = Vector2(900, 360)
+	rolagem.custom_minimum_size = Vector2(900, 262)
 	rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(rolagem)
 	var grade := GridContainer.new()
@@ -126,7 +151,18 @@ func _alternar(id: String) -> void:
 	Jogo.salvar_config()
 	_atualizar_cartoes()
 
+func _ao_equipar_nave(id: String) -> void:
+	Sons.tocar("clique")
+	Jogo.nave_equipada = id
+	Jogo.salvar_config()
+	_atualizar_cartoes()
+
 func _atualizar_cartoes() -> void:
+	for id_nave in _botoes_naves.keys():
+		var b_nave: Button = _botoes_naves[id_nave]
+		b_nave.text = String(Dados.NAVES[id_nave]["nome"]) + (" ✓" if Jogo.nave_equipada == id_nave else "")
+	if _rot_equip != null:
+		_rot_equip.text = "Nave: %s   •   Skin: %s" % [String(Dados.NAVES[Jogo.nave_equipada]["nome"]), String(Dados.SKINS[Jogo.skin_equipada]["nome"])]
 	for id in _cartoes.keys():
 		var b: Button = _cartoes[id]
 		b.text = "NO DECK ✓" if Jogo.deck.has(id) else "ADICIONAR"

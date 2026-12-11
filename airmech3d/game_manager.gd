@@ -89,8 +89,10 @@ var rainha_derrotados: int = 0 # Rainha da Colmeia (v8).
 var tita_derrotados: int = 0 # Titã de Aço (v8).
 var leviata_derrotados: int = 0 # Leviatã do Pântano (v11).
 var omega_derrotados: int = 0 # Núcleo Ômega (v11).
+var serpente_derrotados: int = 0 # Serpente de Lava (v16).
+var rainha_gelo_derrotados: int = 0 # Rainha do Gelo (v16).
 # Tipos de chefe já derrotados (v11, persistido): a conquista
-# "Exterminador de Chefes" pede os 5 tipos diferentes.
+# "Exterminador de Chefes" pede os 7 tipos diferentes (v16).
 var chefes_tipos: Array[String] = []
 var vitorias_dificil: int = 0
 # Patente e XP (v8): persistidos; xp_ganho_partida e
@@ -131,8 +133,9 @@ var semana_forcada: String = ""
 var torneio_ativo: bool = false
 var torneio_rodada: int = 1
 var torneios_vencidos: int = 0
-# Boss Rush (v10): só chefes, um atrás do outro, na arena da
-# Planície. boss_rush_derrotados é da sessão (0-3); boss_rush_vencidos
+# Boss Rush (v10; 7 chefes na v16): só chefes, um atrás do outro,
+# na arena da Planície. boss_rush_derrotados é da sessão (0-7);
+# boss_rush_vencidos
 # conta os Boss Rush completos (persistido, para a conquista).
 var boss_rush_ativo: bool = false
 var boss_rush_derrotados: int = 0
@@ -186,9 +189,15 @@ var dificuldade_override: String = ""
 # o override) — a tela de fim mostra a dificuldade real da partida,
 # não a salva (a 5ª rodada do torneio é Difícil mesmo com Normal salvo).
 var dificuldade_ultima: String = ""
-# Mapa personalizado do editor (v9): tema, neutras (0/2/4),
-# dificuldade e colina. Persistido no config (1 slot).
-var mapa_personalizado: Dictionary = {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false}
+# Mapa personalizado do editor (v9; decorações e 3 slots na v16):
+# tema, neutras (0/2/4), dificuldade, colina e decoracoes.
+# mapa_personalizado é o mapa ativo; slots_personalizados guarda
+# os 3 slots. O save antigo de 1 slot vira o slot 1.
+var mapa_personalizado: Dictionary = {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false, "decoracoes": []}
+var slots_personalizados: Array = []
+# Captura a Bandeira (v16): placar da partida atual.
+var bandeiras_jogador: int = 0
+var bandeiras_inimigo: int = 0
 # Vitória pela colina (v9): a tela de fim usa para o subtítulo
 # ("segurou a colina por 60 s") em vez de "base destruída".
 var fim_por_colina: bool = false
@@ -367,10 +376,12 @@ func _carregar_config() -> void:
 		# Chefes novos e contadores da v11 (persistidos).
 		leviata_derrotados = int(cfg.get_value("conquistas", "leviata_derrotados", 0))
 		omega_derrotados = int(cfg.get_value("conquistas", "omega_derrotados", 0))
+		serpente_derrotados = int(cfg.get_value("conquistas", "serpente_derrotados", 0))
+		rainha_gelo_derrotados = int(cfg.get_value("conquistas", "rainha_gelo_derrotados", 0))
 		chefes_tipos = Array(cfg.get_value("conquistas", "chefes_tipos", []), TYPE_STRING, "", null)
 		# Retroativo (v11): quem derrotou Destruidor/Rainha/Titã antes
 		# da v11 já tem esses tipos na conta do "Exterminador".
-		for par in [["destruidor", chefes_derrotados], ["rainha", rainha_derrotados], ["tita", tita_derrotados], ["leviata", leviata_derrotados], ["omega", omega_derrotados]]:
+		for par in [["destruidor", chefes_derrotados], ["rainha", rainha_derrotados], ["tita", tita_derrotados], ["leviata", leviata_derrotados], ["omega", omega_derrotados], ["serpente", serpente_derrotados], ["rainha_gelo", rainha_gelo_derrotados]]:
 			if int(par[1]) > 0 and not chefes_tipos.has(String(par[0])):
 				chefes_tipos.append(String(par[0]))
 		sobrevivencia_2p_vencidas = int(cfg.get_value("conquistas", "sobrevivencia_2p_vencidas", 0))
@@ -391,17 +402,20 @@ func _carregar_config() -> void:
 		torneios_vencidos = int(cfg.get_value("conquistas", "torneios_vencidos", 0))
 		# Boss Rush (v10): Boss Rush completos (persistido, conquista).
 		boss_rush_vencidos = int(cfg.get_value("conquistas", "boss_rush_vencidos", 0))
-		# Mapa personalizado do editor (v9): 1 slot salvo.
-		mapa_personalizado = Dictionary(cfg.get_value("personalizado", "mapa", {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false}))
-		for chave in ["tema", "neutras", "dificuldade", "colina"]:
-			if not mapa_personalizado.has(chave):
-				mapa_personalizado[chave] = {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false}[chave]
-		if not Terreno.TEMAS.has(String(mapa_personalizado["tema"])):
-			mapa_personalizado["tema"] = "planicie"
-		if int(mapa_personalizado["neutras"]) not in Dados.EDITOR_NEUTRAS_OPCOES:
-			mapa_personalizado["neutras"] = 2
-		if not Dados.DIFICULDADES.has(String(mapa_personalizado["dificuldade"])):
-			mapa_personalizado["dificuldade"] = "normal"
+		# Mapa personalizado do editor (v9; 3 slots na v16). Save
+		# antigo: só "mapa" existia — ele vira o slot 1, sem perder
+		# tema/neutras/dificuldade/colina já salvos.
+		var mapa_antigo: Dictionary = Dictionary(cfg.get_value("personalizado", "mapa", {}))
+		var slots_salvos: Array = Array(cfg.get_value("personalizado", "slots", []))
+		slots_personalizados = []
+		for i in range(Dados.EDITOR_SLOTS):
+			var bruto: Dictionary = {}
+			if i < slots_salvos.size() and slots_salvos[i] is Dictionary:
+				bruto = Dictionary(slots_salvos[i])
+			elif i == 0 and not mapa_antigo.is_empty():
+				bruto = mapa_antigo
+			slots_personalizados.append(_sanear_mapa_personalizado(bruto))
+		mapa_personalizado = Dictionary(slots_personalizados[0]).duplicate(true)
 		# Defesa da Base e Missões da História (v12, persistidos).
 		defesa_recorde = maxi(0, int(cfg.get_value("progresso", "defesa_recorde", 0)))
 		# Defesa 2P e contadores da v15 (persistidos). Um recorde 1P
@@ -411,6 +425,11 @@ func _carregar_config() -> void:
 		mapa8_vencidos = maxi(0, int(cfg.get_value("conquistas", "mapa8_vencidos", 0)))
 		missao_desbloqueado = clampi(int(cfg.get_value("progresso", "missao_desbloqueado", 1)), 1, Dados.MISSOES_HISTORIA.size())
 		missoes_concluidas = Array(cfg.get_value("progresso", "missoes_concluidas", []), TYPE_INT, "", null)
+	if slots_personalizados.size() != Dados.EDITOR_SLOTS:
+		slots_personalizados = []
+		for i in range(Dados.EDITOR_SLOTS):
+			slots_personalizados.append(_sanear_mapa_personalizado(mapa_personalizado if i == 0 else {}))
+		mapa_personalizado = Dictionary(slots_personalizados[0]).duplicate(true)
 	_validar_progresso()
 	verificar_missoes_dia()
 	verificar_desafio_semana()
@@ -449,6 +468,69 @@ func _validar_progresso() -> void:
 	if deck.is_empty():
 		deck = ["soldado"]
 
+## Mapa personalizado válido a partir de qualquer dicionário salvo:
+## completa chaves faltantes, corrige valores inválidos e saneia as
+## decorações (tipo conhecido, posição dentro do mapa, limite).
+func _sanear_mapa_personalizado(bruto: Dictionary) -> Dictionary:
+	var padrao := {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false, "decoracoes": []}
+	var mapa_ok: Dictionary = padrao.duplicate(true)
+	for chave in padrao.keys():
+		if bruto.has(chave):
+			mapa_ok[chave] = bruto[chave]
+	if not Terreno.TEMAS.has(String(mapa_ok["tema"])):
+		mapa_ok["tema"] = "planicie"
+	if int(mapa_ok["neutras"]) not in Dados.EDITOR_NEUTRAS_OPCOES:
+		mapa_ok["neutras"] = 2
+	if not Dados.DIFICULDADES.has(String(mapa_ok["dificuldade"])):
+		mapa_ok["dificuldade"] = "normal"
+	mapa_ok["colina"] = bool(mapa_ok["colina"])
+	var decoracoes_ok: Array = []
+	var decoracoes_brutas: Array = Array(mapa_ok.get("decoracoes", [])) if mapa_ok.get("decoracoes", []) is Array else []
+	for item in decoracoes_brutas:
+		if decoracoes_ok.size() >= Dados.EDITOR_MAX_DECORACOES:
+			break
+		if not (item is Dictionary):
+			continue
+		var d: Dictionary = item
+		var tipo := String(d.get("tipo", ""))
+		if not Dados.EDITOR_DECORACOES.has(tipo):
+			continue
+		decoracoes_ok.append({
+			"tipo": tipo,
+			"x": clampf(float(d.get("x", 0.0)), -76.0, 76.0),
+			"z": clampf(float(d.get("z", 0.0)), -26.0, 26.0),
+		})
+	mapa_ok["decoracoes"] = decoracoes_ok
+	return mapa_ok
+
+## Salva o mapa no slot 1, 2 ou 3 do editor (v16). O slot 1 é
+## também o mapa ativo/compatível com o save antigo.
+func salvar_slot_personalizado(slot: int, mapa_slot: Dictionary) -> bool:
+	if slot < 1 or slot > Dados.EDITOR_SLOTS:
+		return false
+	if slots_personalizados.size() != Dados.EDITOR_SLOTS:
+		slots_personalizados = []
+		for i in range(Dados.EDITOR_SLOTS):
+			slots_personalizados.append(_sanear_mapa_personalizado(mapa_personalizado if i == 0 else {}))
+	var limpo := _sanear_mapa_personalizado(mapa_slot)
+	slots_personalizados[slot - 1] = limpo
+	if slot == 1:
+		mapa_personalizado = limpo.duplicate(true)
+	salvar_config()
+	return true
+
+## Carrega um slot do editor e o torna o mapa ativo (v16).
+func carregar_slot_personalizado(slot: int) -> Dictionary:
+	if slot < 1 or slot > Dados.EDITOR_SLOTS:
+		return {}
+	if slots_personalizados.size() != Dados.EDITOR_SLOTS:
+		slots_personalizados = []
+		for i in range(Dados.EDITOR_SLOTS):
+			slots_personalizados.append(_sanear_mapa_personalizado(mapa_personalizado if i == 0 else {}))
+	mapa_personalizado = _sanear_mapa_personalizado(Dictionary(slots_personalizados[slot - 1]))
+	salvar_config()
+	return mapa_personalizado.duplicate(true)
+
 func salvar_config() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "volume", volume)
@@ -476,13 +558,18 @@ func salvar_config() -> void:
 	cfg.set_value("conquistas", "tita_derrotados", tita_derrotados)
 	cfg.set_value("conquistas", "leviata_derrotados", leviata_derrotados)
 	cfg.set_value("conquistas", "omega_derrotados", omega_derrotados)
+	cfg.set_value("conquistas", "serpente_derrotados", serpente_derrotados)
+	cfg.set_value("conquistas", "rainha_gelo_derrotados", rainha_gelo_derrotados)
 	cfg.set_value("conquistas", "chefes_tipos", chefes_tipos)
 	cfg.set_value("conquistas", "sobrevivencia_2p_vencidas", sobrevivencia_2p_vencidas)
 	cfg.set_value("conquistas", "torneios_versus_vencidos", torneios_versus_vencidos)
 	cfg.set_value("conquistas", "vitorias_dificil", vitorias_dificil)
 	cfg.set_value("conquistas", "torneios_vencidos", torneios_vencidos)
 	cfg.set_value("conquistas", "boss_rush_vencidos", boss_rush_vencidos)
+	# Compatibilidade: "mapa" continua sendo o slot 1/ativo e
+	# "slots" guarda os 3 slots do editor avançado (v16).
 	cfg.set_value("personalizado", "mapa", mapa_personalizado)
+	cfg.set_value("personalizado", "slots", slots_personalizados)
 	cfg.set_value("progresso", "defesa_recorde", defesa_recorde)
 	cfg.set_value("progresso", "defesa_recorde_2p", defesa_recorde_2p)
 	cfg.set_value("progresso", "defesa_maior_onda", defesa_maior_onda)
@@ -660,6 +747,10 @@ func registrar_chefe_derrotado(tipo: String = "destruidor") -> void:
 			leviata_derrotados += 1
 		"omega":
 			omega_derrotados += 1
+		"serpente":
+			serpente_derrotados += 1
+		"rainha_gelo":
+			rainha_gelo_derrotados += 1
 		_:
 			chefes_derrotados += 1
 			_progredir_desafio("derrotar_destruidor", 1)
@@ -1000,7 +1091,7 @@ func iniciar_boss_rush() -> void:
 	boss_rush_derrotados = 0
 
 ## Chefe derrotado no Boss Rush: conta o chefe (conquistas e XP,
-## como no Sobrevivência) e o progresso da sessão (0-5 na v11).
+## como no Sobrevivência) e o progresso da sessão (0-7 na v16).
 func chefe_boss_rush_derrotado(tipo: String) -> void:
 	boss_rush_derrotados += 1
 	registrar_chefe_derrotado(tipo)
@@ -1070,6 +1161,13 @@ func registrar_onda_defesa(onda: int) -> void:
 		defesa_maior_onda = onda
 		verificar_conquistas()
 		salvar_config()
+
+## --- Captura a Bandeira (v16) ---
+
+## Começa Captura a Bandeira na Planície: tropas e bases neutras
+## como na batalha normal; vence quem entregar 3 bandeiras.
+func iniciar_bandeira() -> void:
+	iniciar_partida("bandeira", "mapa1")
 
 ## --- Missões da História (v12; capítulos 6 a 10 na v15) ---
 
@@ -1226,6 +1324,8 @@ func redefinir_progresso() -> void:
 	tita_derrotados = 0
 	leviata_derrotados = 0
 	omega_derrotados = 0
+	serpente_derrotados = 0
+	rainha_gelo_derrotados = 0
 	chefes_tipos = []
 	vitorias_dificil = 0
 	xp = 0
@@ -1274,7 +1374,12 @@ func redefinir_progresso() -> void:
 	missao_primeira_vitoria = false
 	tropas_inimigas_derrotadas = 0
 	dificuldade_override = ""
-	mapa_personalizado = {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false}
+	mapa_personalizado = {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false, "decoracoes": []}
+	slots_personalizados = []
+	for i in range(Dados.EDITOR_SLOTS):
+		slots_personalizados.append(_sanear_mapa_personalizado({}))
+	bandeiras_jogador = 0
+	bandeiras_inimigo = 0
 	fim_por_colina = false
 	_fila_avisos.clear()
 	data_forcada = ""
@@ -1389,6 +1494,8 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = f
 	bases_inimigo = 1
 	ultimo_resultado = ""
 	neutras_capturadas = 0
+	bandeiras_jogador = 0
+	bandeiras_inimigo = 0
 	tropas_inimigas_derrotadas = 0
 	moedas_ganhas = 0
 	desbloqueou_mapa = ""
@@ -1492,8 +1599,8 @@ func terminar(resultado: String) -> void:
 		if vitoria and ondas_sobrevividas >= Dados.SOBREVIVENCIA_ONDAS_VITORIA:
 			moedas_ganhas += Dados.MOEDAS_VITORIA_SOBREVIVENCIA
 	elif modo == "boss_rush":
-		# Boss Rush (v10/v11): +100 por chefe derrotado; vencer os 5
-		# paga +500 extras e conta o Boss Rush completo (conquista).
+		# Boss Rush (v10; 7 chefes na v16): +100 por chefe; vencer
+		# os 7 paga +700 extras (total +1400) e conta a conquista.
 		moedas_ganhas = Dados.BOSS_RUSH_MOEDAS_POR_CHEFE * boss_rush_derrotados
 		if vitoria and boss_rush_derrotados >= Dados.ORDEM_CHEFES.size():
 			moedas_ganhas += Dados.BOSS_RUSH_PREMIO
@@ -1506,6 +1613,10 @@ func terminar(resultado: String) -> void:
 			defesa_recorde_2p = maxi(defesa_recorde_2p, ondas_sobrevividas)
 		else:
 			defesa_recorde = maxi(defesa_recorde, ondas_sobrevividas)
+	elif modo == "bandeira":
+		# Captura a Bandeira (v16): vitória paga +150 moedas;
+		# derrota paga o consolo padrão.
+		moedas_ganhas = Dados.BANDEIRA_MOEDAS_VITORIA if vitoria else Dados.BANDEIRA_MOEDAS_DERROTA
 	elif modo == "missao":
 		# Missões da História (v12): +150 na primeira vitória do
 		# capítulo, +30 ao repetir; derrota paga o consolo de sempre.

@@ -1,11 +1,68 @@
-# AirMech 3D — v15 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v16 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v15 (local — ainda não enviado)
+## Novidades da v16 (local — ainda não enviado)
+
+Chefes, naves, modo novo, editor avançado e sons. Progresso
+preservado; preços das naves novas são chute inicial.
+
+- **Novos chefes** (total 7): **Serpente de Lava** (HP 1100, onda
+  35 da Sobrevivência) — serpente segmentada laranja/vermelha que
+  ondula e deixa rastro de fogo no chão por onde passa (dura 5 s,
+  queima 8 HP/s quem pisar; só unidades terrestres do jogador);
+  **Rainha do Gelo** (HP 1300, onda 40) — azul cristalina com
+  coroa de gelo, a cada 8 s solta uma onda de gelo que congela
+  por 2 s as unidades do jogador num raio de 12 m (não andam nem
+  atiram, com bloco de gelo visível). Depois da onda 40 o ciclo
+  alterna os 7 chefes a cada 5 ondas; na Defesa da Base os chefes
+  a cada 5 ondas também ciclam os 7.
+- **Boss Rush com 7 chefes**: +100 moedas por chefe e +700 extras
+  ao vencer todos (total +1400). "Caçador de Chefes Lendário" e
+  "Exterminador de Chefes" agora pedem os 7 (quem já tinha
+  mantém).
+- **Novas naves** (total 13 naves, 17 tropas): **Condor** (1100
+  moedas: dano +30%, HP +20%, velocidade −10%, equilibrada e
+  forte, pontas de asa levantadas e cauda em leque) e **Arraia**
+  (1400 moedas: HP +40%, velocidade −20%, tiro em área de 3,5 m
+  ao redor do alvo, achatada com cauda longa). Aparecem na loja
+  com vitrine 3D e no Hangar (clicar equipa). "Colecionador
+  Supremo" agora pede as 13 naves (quem já tinha mantém).
+- **Modo Captura a Bandeira** (botão nos modos): cada base
+  principal tem uma bandeira; só o mech pega a bandeira inimiga
+  passando por cima, pode transformar e voar com ela (30% mais
+  lento carregando) e entrega na própria base para marcar ponto;
+  primeiro a 3 pontos vence (+150 moedas; derrota +25). Se o
+  carregador morrer, a bandeira cai no chão: o dono devolve
+  tocando nela e o inimigo pode pegar de novo. A IA tenta
+  capturar a sua bandeira, devolver a dela, interceptar quem
+  carrega e defender. HUD com placar e seta/distância para a
+  bandeira inimiga. Tropas e bases neutras como na batalha
+  normal; as bases principais são pontos de entrega (não caem)
+  e as naves renascem na própria base 3 s após morrer.
+- **Editor de mapa avançado**: além de tema, neutras, dificuldade
+  e colina, dá para clicar no mapa do editor e colocar
+  decorações — árvore, pedra, prédio, lago e poste (até 80, só
+  visuais, sem colisão) — com APAGAR (clica na decoração) e
+  LIMPAR TUDO. As decorações aparecem na batalha do mapa
+  personalizado. Salva em 3 slots (SALVAR 1/2/3 e CARREGAR
+  1/2/3); o save antigo de 1 slot vira o slot 1.
+- **Sons novos** (tudo sintetizado por código, sem arquivos):
+  efeitos próprios por unidade (tiro pesado do tanque, explosão
+  da granada no impacto, golpe do robô, cura do médico,
+  congelamento da Rainha do Gelo, fogo da Serpente, pegar/entregar
+  bandeira), poderes mais marcantes (míssil, escudo e reparo),
+  música nova para Torneio ("Arena do Torneio"), Defesa da Base
+  ("Muralha Final") e Captura a Bandeira ("Corrida da Bandeira"),
+  e ambiente em loop suave por mapa: chuva no Pântano/Selva,
+  vento no Deserto/Neve, cidade distante na Cidade em Ruínas e
+  zumbido da estação na Estação Orbital. Volume de música/efeitos
+  das opções continua valendo; o ambiente segue o de efeitos.
+
+## Novidades da v15
 
 Câmera, clima, vitrine e conteúdo novo. Progresso preservado;
 preços das tropas novas são chute inicial.

@@ -365,6 +365,8 @@ func _linhas_nave(id: String) -> Array:
 	linhas.append("Vida: %s" % _pct(float(d["hp_mult"])))
 	linhas.append("Dano: %s" % _pct(float(d["dano_mult"])))
 	linhas.append("Ataque: %s" % _pct(1.0 / float(d["int_mult"])))
+	if float(d.get("area_ataque", 0.0)) > 0.0:
+		linhas.append("Tiro em área: %.1f m" % float(d["area_ataque"]))
 	return linhas
 
 func _pct(mult: float) -> String:

@@ -718,6 +718,51 @@ static func decoracoes(quantidade: int = 52) -> Node3D:
 	_adicionar_postes_estrada(raiz)
 	return raiz
 
+## Decorações colocadas pelo jogador no editor avançado (v16):
+## árvore, pedra, prédio, lago e poste nas posições salvas.
+## Só visual: fora da navegação, sem colisão e sem mudar regras.
+static func decoracoes_personalizadas(lista: Array) -> Node3D:
+	var raiz := Node3D.new()
+	raiz.name = "DecoracoesPersonalizadasV16"
+	var colocadas := 0
+	for item in lista:
+		if not (item is Dictionary):
+			continue
+		var d: Dictionary = item
+		var tipo := String(d.get("tipo", ""))
+		var x := clampf(float(d.get("x", 0.0)), -76.0, 76.0)
+		var z := clampf(float(d.get("z", 0.0)), -26.0, 26.0)
+		var pos := Vector3(x, altura(x, z), z)
+		var objeto: Node3D = null
+		match tipo:
+			"arvore":
+				objeto = _pinheiro(pos, 1.45, tema_atual == "neve")
+			"pedra":
+				objeto = _pedra(pos, 1.55, tema_atual == "neve")
+			"predio":
+				objeto = _predio_quebrado(pos, 0.82)
+			"poste":
+				objeto = _poste_cidade(pos, 1.0)
+			"lago":
+				objeto = Node3D.new()
+				objeto.position = pos
+				var margem := _elipse_terreno(Vector2(x, z), Vector2(5.4, 3.4), 0.075, _mat(Color(0.55, 0.46, 0.30), 0.95), "MargemLagoEditorV16")
+				margem.position = Vector3(-x, -pos.y, -z)
+				objeto.add_child(margem)
+				var agua := _elipse_terreno(Vector2(x, z), Vector2(4.8, 2.9), 0.13, _material_agua(tema_atual == "neve"), "LagoEditorV16")
+				agua.position = Vector3(-x, -pos.y, -z)
+				objeto.add_child(agua)
+		if objeto == null:
+			continue
+		objeto.name = "DecoracaoEditor_" + tipo
+		objeto.set_meta("tipo_decoracao_editor", tipo)
+		objeto.set_meta("posicao_editor", Vector2(x, z))
+		_sem_sombra(objeto)
+		raiz.add_child(objeto)
+		colocadas += 1
+	raiz.set_meta("quantidade_colocada", colocadas)
+	return raiz
+
 ## Postes/luzes ao longo das estradas entre bases (v13): marcam o
 ## caminho e dão escala ao mapa. Cor e brilho seguem o tema.
 static func _adicionar_postes_estrada(raiz: Node3D) -> void:

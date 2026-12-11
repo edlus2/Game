@@ -24,6 +24,12 @@ var ciclo_dia_noite: Node3D = null # Ciclo visual dia/noite (v14).
 var hud: Hud
 var _clima: Node3D = null # Clima do mapa (v6), segue a câmera.
 var _decoracoes: Node3D = null
+var _decoracoes_editor: Node3D = null # Decorações do editor (v16).
+# Captura a Bandeira (v16): {dono: {no, estado, carregador, pos}}.
+var bandeiras: Dictionary = {}
+var _tempo_bandeira_visual := 0.0
+var _renascimento_jogador := -1.0
+var _renascimento_inimigo := -1.0
 var _tempo_luzes_noite := 0.0
 
 var _regiao: NavigationRegion3D
@@ -33,9 +39,10 @@ var _idx_ia := 0
 var _pausado := false
 var _fim_agendado := false
 # Chefe do Sobrevivência (v5): "Destruidor" na onda 10 e a cada 5
-# ondas no infinito. Na v11 há 5 tipos: Destruidor (10), Rainha da
-# Colmeia (15), Titã de Aço (20), Leviatã do Pântano (25) e Núcleo
-# Ômega (30), alternando o ciclo a cada 5 ondas.
+# ondas no infinito. Na v16 há 7 tipos: Destruidor (10), Rainha da
+# Colmeia (15), Titã de Aço (20), Leviatã do Pântano (25), Núcleo
+# Ômega (30), Serpente de Lava (35) e Rainha do Gelo (40),
+# alternando o ciclo a cada 5 ondas.
 var chefe: Nave = null
 var _chefe_contado := false # Já contou este chefe para a conquista.
 var _chefe_tipo_atual := "destruidor"
@@ -148,8 +155,18 @@ func _ready() -> void:
 	if tema_bat == "pantano" and Jogo.qualidade > 0:
 		_tempo_relampago = randf_range(4.5, 9.0)
 		_criar_flash_relampago()
-	# Música do mapa (v6): tema próprio, sintetizado, em loop.
-	Sons.tocar_musica(tema_bat)
+	# Música (v6; temas de modo na v16): torneio, defesa e captura
+	# a bandeira têm música própria; os outros modos usam a do mapa.
+	# O ambiente sonoro segue sempre o tema do mapa.
+	var musica_bat := tema_bat
+	if Jogo.modo == "torneio" or Jogo.modo == "torneio_versus":
+		musica_bat = "torneio"
+	elif Jogo.modo == "defesa":
+		musica_bat = "defesa"
+	elif Jogo.modo == "bandeira":
+		musica_bat = "bandeira"
+	Sons.tocar_musica(musica_bat)
+	Sons.tocar_ambiente_tema(tema_bat)
 	luz = Efeitos.criar_luz(tema_bat, Jogo.qualidade)
 	luz.shadow_enabled = Jogo.qualidade > 0
 	add_child(luz)
@@ -175,6 +192,8 @@ func _ready() -> void:
 	_regiao.bake_navigation_mesh()
 	_criar_bases()
 	_criar_naves()
+	if Jogo.modo == "bandeira":
+		_criar_bandeiras()
 	Jogo.registrar_bases(1, 1 if (Jogo.modo != "sobrevivencia" and Jogo.modo != "treino" and Jogo.modo != "defesa") else 0)
 	# Intervalo da IA: base do mapa x dificuldade (Fácil +50% tempo,
 	# Difícil -30%). Na Batalha Rápida o intervalo base é 6 s.
@@ -235,6 +254,11 @@ func _construir_terreno() -> void:
 	# Decorações (v13: o dobro na qualidade alta): na Baixa, menos objetos.
 	_decoracoes = Terreno.decoracoes(18 if Jogo.qualidade == 0 else (38 if Jogo.qualidade == 1 else 52))
 	add_child(_decoracoes)
+	if Jogo.modo == "personalizado":
+		# Decorações colocadas no editor avançado (v16): só visuais,
+		# fora da navegação e sem colisão.
+		_decoracoes_editor = Terreno.decoracoes_personalizadas(Array(Jogo.mapa_personalizado.get("decoracoes", [])))
+		add_child(_decoracoes_editor)
 	_aplicar_luzes_noite()
 
 func _criar_bases() -> void:
@@ -262,8 +286,14 @@ func _criar_bases() -> void:
 	# Bases neutras da batalha (v9): as do mapa da campanha, ou as
 	# do mapa personalizado (0, 2 ou 4 — 0 deixa a lista vazia).
 	var neutras: Array = Jogo.neutras_batalha()
-	_adicionar_base(0, true, Terreno.POS_BASE_JOGADOR)
-	_adicionar_base(1, true, Terreno.POS_BASE_INIMIGO)
+	var base_jog := _adicionar_base(0, true, Terreno.POS_BASE_JOGADOR)
+	var base_ini := _adicionar_base(1, true, Terreno.POS_BASE_INIMIGO)
+	if Jogo.modo == "bandeira":
+		# Captura a Bandeira (v16): as principais são pontos de
+		# entrega e não caem; vence quem fizer 3 pontos. Tropas e
+		# bases neutras funcionam como na batalha normal.
+		base_jog.invulneravel = true
+		base_ini.invulneravel = true
 	for pos_n in neutras:
 		_adicionar_base(2, false, pos_n)
 	if Jogo.colina_batalha():
@@ -518,6 +548,7 @@ func _atualizar_relampagos(delta_real: float) -> void:
 		disparar_relampago_visual()
 
 func _exit_tree() -> void:
+	Sons.parar_ambiente()
 	restaurar_camera_lenta()
 
 func _process(delta: float) -> void:
@@ -626,6 +657,8 @@ func _process(delta: float) -> void:
 			_tempo_ia = 0.0
 			_spawn_ia()
 		_atualizar_capturas()
+		if Jogo.modo == "bandeira":
+			_atualizar_bandeiras(delta)
 		if Jogo.modo == "missao":
 			_atualizar_missao()
 		if Jogo.colina_batalha():
@@ -989,6 +1022,8 @@ func _remover_torretas_da_base(b: Base) -> void:
 func _ao_base_destruida(base: Base) -> void:
 	if not base.e_principal:
 		return
+	if Jogo.modo == "bandeira":
+		return # Bandeira: só os 3 pontos encerram a partida.
 	# Câmera lenta no golpe final (v15): destruir a base inimiga
 	# (ou qualquer principal no torneio versus). Na missão de
 	# capturar todas, destruir cedo é falha — sem câmera lenta.
@@ -1110,7 +1145,7 @@ func _iniciar_onda(n: int) -> void:
 		# Conquista "Defensor Lendário" (v15): conta ao ABRIR a onda.
 		Jogo.registrar_onda_defesa(n)
 	# Defesa da Base (v12): chefe a cada 5 ondas (5, 10, 15...),
-	# alternando o ciclo dos 5 chefes. Sobrevivência: chefe na
+	# alternando o ciclo dos 7 chefes. Sobrevivência: chefe na
 	# onda 10 e a cada 5 depois dela.
 	var onda_chefe := _e_onda_chefe_defesa(n) if Jogo.modo == "defesa" else _e_onda_chefe(n)
 	if onda_chefe:
@@ -1132,17 +1167,18 @@ func _e_onda_chefe(n: int) -> bool:
 	return n == Dados.SOBREVIVENCIA_ONDAS_VITORIA or (n > Dados.SOBREVIVENCIA_ONDAS_VITORIA and (n - Dados.SOBREVIVENCIA_ONDAS_VITORIA) % 5 == 0)
 
 ## Tipo do chefe da onda n: Destruidor na 10, Rainha na 15, Titã
-## na 20, Leviatã na 25, Núcleo Ômega na 30 e depois o ciclo
-## alterna os 5 chefes a cada 5 ondas (Destruidor 35, Rainha 40...).
+## na 20, Leviatã na 25, Núcleo Ômega na 30, Serpente de Lava na
+## 35, Rainha do Gelo na 40 e depois o ciclo alterna os 7 chefes
+## a cada 5 ondas (Destruidor 45, Rainha 50...).
 func _tipo_chefe_onda(n: int) -> String:
 	if n <= Dados.SOBREVIVENCIA_ONDAS_VITORIA:
 		return "destruidor"
 	var k := (n - Dados.SOBREVIVENCIA_ONDAS_VITORIA) / 5
 	return String(Dados.ORDEM_CHEFES[k % Dados.ORDEM_CHEFES.size()])
 
-## Defesa da Base (v12): chefe a cada 5 ondas, ciclo dos 5 chefes
+## Defesa da Base (v12): chefe a cada 5 ondas, ciclo dos 7 chefes
 ## (Destruidor na 5, Rainha na 10, Titã na 15, Leviatã na 20,
-## Núcleo Ômega na 25, Destruidor na 30...).
+## Núcleo Ômega na 25, Serpente na 30, Rainha do Gelo na 35...).
 func _e_onda_chefe_defesa(n: int) -> bool:
 	return n > 0 and n % 5 == 0
 
@@ -1178,6 +1214,13 @@ func _criar_chefe(tipo: String) -> void:
 	chefe.escudo_chefe_max = float(def.get("escudo", 0.0))
 	chefe.escudo_chefe_atual = chefe.escudo_chefe_max
 	chefe.escudo_regen_tempo = float(def.get("escudo_regen_tempo", 8.0))
+	# Habilidades dos chefes da v16 (0 = chefe sem a habilidade).
+	chefe.fogo_duracao = float(def.get("fogo_duracao", 0.0))
+	chefe.fogo_dps = float(def.get("fogo_dps", 8.0))
+	chefe.fogo_raio = float(def.get("fogo_raio", 2.4))
+	chefe.gelo_intervalo = float(def.get("gelo_intervalo", 0.0))
+	chefe.gelo_duracao = float(def.get("gelo_duracao", 2.0))
+	chefe.gelo_raio = float(def.get("gelo_raio", 12.0))
 	chefe.velocidade = float(def["velocidade"])
 	chefe.hp_max = float(def["hp"]) * Jogo.dif_hp_mult()
 	chefe.hp = chefe.hp_max
@@ -1345,7 +1388,7 @@ func _atualizar_missao() -> void:
 
 ## --- Boss Rush (v10): só chefes, um atrás do outro ---
 
-## Começa o chefe da vez (ordem fixa dos 5 chefes, v11).
+## Começa o chefe da vez (ordem fixa dos 7 chefes, v16).
 func _iniciar_chefe_boss_rush() -> void:
 	var idx := clampi(Jogo.boss_rush_derrotados, 0, Dados.ORDEM_CHEFES.size() - 1)
 	_chefe_tipo_atual = String(Dados.ORDEM_CHEFES[idx])
@@ -1357,7 +1400,7 @@ func _iniciar_chefe_boss_rush() -> void:
 
 ## Preparo antes de cada chefe; ao matar o chefe, conta o progresso
 ## da sessão, cura a nave em +50% do HP máx e prepara o próximo.
-## Vencer os 5 encerra com vitória (o prêmio entra no terminar()).
+## Vencer os 7 encerra com vitória (o prêmio entra no terminar()).
 func _atualizar_boss_rush(delta: float) -> void:
 	if _fim_agendado:
 		return
@@ -1679,3 +1722,284 @@ func _limpar_listas() -> void:
 		if is_instance_valid(t):
 			tv2.append(t)
 	torretas = tv2
+
+## --- Captura a Bandeira (v16) ---
+
+## Cria as duas bandeiras nas bases principais. Estado: "base"
+## (em casa), "carregada" (com um mech/nave) ou "caida" (no chão).
+func _criar_bandeiras() -> void:
+	bandeiras.clear()
+	for dono in [0, 1]:
+		var base := base_principal(dono)
+		if base == null:
+			continue
+		var pos_base := base.global_position + Vector3(4.5 if dono == 0 else -4.5, 0, 4.5)
+		pos_base.y = Terreno.altura(pos_base.x, pos_base.z)
+		var no := _criar_visual_bandeira(dono)
+		add_child(no)
+		no.global_position = pos_base
+		bandeiras[dono] = {
+			"dono": dono,
+			"no": no,
+			"estado": "base",
+			"carregador": null,
+			"pos_base": pos_base,
+			"pos": pos_base,
+		}
+
+func _criar_visual_bandeira(dono: int) -> Node3D:
+	var raiz := Node3D.new()
+	raiz.name = "BandeiraCapturaV16_%d" % dono
+	raiz.set_meta("dono_bandeira", dono)
+	var cor: Color = Dados.CORES_DONO[dono]
+	var mat_mastro := StandardMaterial3D.new()
+	mat_mastro.albedo_color = Color(0.82, 0.84, 0.88)
+	mat_mastro.roughness = 0.45
+	var mastro := MeshInstance3D.new()
+	var cil := CylinderMesh.new()
+	cil.top_radius = 0.09
+	cil.bottom_radius = 0.13
+	cil.height = 5.2
+	mastro.mesh = cil
+	mastro.position.y = 2.6
+	mastro.material_override = mat_mastro
+	raiz.add_child(mastro)
+	var mat_pano := StandardMaterial3D.new()
+	mat_pano.albedo_color = cor
+	mat_pano.emission_enabled = true
+	mat_pano.emission = cor
+	mat_pano.emission_energy_multiplier = 0.85
+	var pano := Node3D.new()
+	pano.name = "PanoBandeiraV16"
+	pano.position = Vector3(0.12, 4.55, 0)
+	raiz.add_child(pano)
+	for i in range(3):
+		var segmento := MeshInstance3D.new()
+		segmento.name = "SegmentoBandeiraCapturaV16"
+		var caixa := BoxMesh.new()
+		caixa.size = Vector3(0.78, 1.25, 0.08)
+		segmento.mesh = caixa
+		segmento.position = Vector3(0.42 + 0.76 * float(i), 0, 0)
+		segmento.material_override = mat_pano
+		pano.add_child(segmento)
+	var mat_anel := StandardMaterial3D.new()
+	mat_anel.albedo_color = cor
+	mat_anel.emission_enabled = true
+	mat_anel.emission = cor
+	mat_anel.emission_energy_multiplier = 1.6
+	var anel := MeshInstance3D.new()
+	anel.name = "AnelBandeiraV16"
+	var toro := TorusMesh.new()
+	toro.inner_radius = 2.55
+	toro.outer_radius = 2.85
+	anel.mesh = toro
+	anel.rotation.x = PI * 0.5
+	anel.position.y = 0.18
+	anel.material_override = mat_anel
+	anel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	raiz.add_child(anel)
+	var rotulo := Label3D.new()
+	rotulo.name = "RotuloBandeiraV16"
+	rotulo.text = "BANDEIRA AZUL" if dono == 0 else "BANDEIRA VERMELHA"
+	rotulo.font_size = 64
+	rotulo.pixel_size = 0.018
+	rotulo.modulate = cor.lightened(0.35)
+	rotulo.outline_size = 10
+	rotulo.outline_modulate = Color(0, 0, 0, 0.9)
+	rotulo.position.y = 6.15
+	rotulo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	raiz.add_child(rotulo)
+	return raiz
+
+func _pos_xz(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+## Atualiza pegar/entregar/cair/devolver e o placar. Só o mech pega
+## a bandeira inimiga ou devolve a própria caída; carregando, pode
+## transformar e voar (30% mais lento, em nave.gd).
+func _atualizar_bandeiras(_delta: float) -> void:
+	if Jogo.modo != "bandeira" or _fim_agendado:
+		return
+	_tempo_bandeira_visual += _delta
+	_atualizar_renascimento_bandeira(_delta)
+	for dono in [0, 1]:
+		if not bandeiras.has(dono):
+			continue
+		var bandeira: Dictionary = bandeiras[dono]
+		var no: Node3D = bandeira["no"]
+		if no == null or not is_instance_valid(no):
+			continue
+		var pano := no.get_node_or_null("PanoBandeiraV16") as Node3D
+		if pano != null:
+			pano.rotation.y = sin(_tempo_bandeira_visual * 4.6 + float(dono) * 1.7) * 0.28
+		var estado := String(bandeira["estado"])
+		if estado == "carregada":
+			var carregador: Nave = bandeira["carregador"]
+			if carregador == null or not is_instance_valid(carregador) or carregador.esta_morto():
+				_soltar_bandeira(dono, Vector3(bandeira["pos"]))
+				continue
+			bandeira["pos"] = carregador.global_position
+			no.global_position = carregador.global_position + Vector3(0, 2.2 if carregador.e_mech() else 1.4, 0)
+			bandeiras[dono] = bandeira
+			var base_entrega := base_principal(carregador.dono)
+			if base_entrega != null and _pos_xz(carregador.global_position, base_entrega.global_position) <= Dados.BANDEIRA_RAIO_ENTREGA:
+				_pontuar_bandeira(carregador.dono, dono)
+			continue
+		# Bandeira em casa ou caída: checa mech inimigo (pegar) e
+		# mech dono (devolver, só se estiver caída).
+		no.global_position = Vector3(bandeira["pos"])
+		for n in naves:
+			if n == null or not is_instance_valid(n) or n.esta_morto() or not n.e_mech():
+				continue
+			if _pos_xz(n.global_position, Vector3(bandeira["pos"])) > Dados.BANDEIRA_RAIO_PEGAR:
+				continue
+			if n.dono != dono and not n.carregando_bandeira:
+				bandeira["estado"] = "carregada"
+				bandeira["carregador"] = n
+				bandeira["pos"] = n.global_position
+				n.carregando_bandeira = true
+				bandeiras[dono] = bandeira
+				Sons.tocar("bandeira")
+				break
+			if n.dono == dono and estado == "caida":
+				_devolver_bandeira(dono)
+				break
+
+func _soltar_bandeira(dono: int, pos: Vector3) -> void:
+	if not bandeiras.has(dono):
+		return
+	var bandeira: Dictionary = bandeiras[dono]
+	var carregador: Nave = bandeira.get("carregador", null)
+	if carregador != null and is_instance_valid(carregador):
+		carregador.carregando_bandeira = false
+	var pos_chao := Vector3(clampf(pos.x, -76.0, 76.0), 0, clampf(pos.z, -15.0, 15.0))
+	pos_chao.y = Terreno.altura(pos_chao.x, pos_chao.z)
+	bandeira["estado"] = "caida"
+	bandeira["carregador"] = null
+	bandeira["pos"] = pos_chao
+	bandeiras[dono] = bandeira
+	var no: Node3D = bandeira["no"]
+	if no != null and is_instance_valid(no):
+		no.global_position = pos_chao
+
+## Chamado por nave.gd antes de liberar o carregador morto: a
+## bandeira cai no chão onde ele morreu.
+func bandeira_carregador_morreu(carregador: Nave) -> void:
+	if carregador == null:
+		return
+	for dono in [0, 1]:
+		if not bandeiras.has(dono):
+			continue
+		var bandeira: Dictionary = bandeiras[dono]
+		if String(bandeira["estado"]) == "carregada" and bandeira.get("carregador", null) == carregador:
+			_soltar_bandeira(dono, carregador.global_position)
+
+func _devolver_bandeira(dono: int) -> void:
+	if not bandeiras.has(dono):
+		return
+	var bandeira: Dictionary = bandeiras[dono]
+	var carregador: Nave = bandeira.get("carregador", null)
+	if carregador != null and is_instance_valid(carregador):
+		carregador.carregando_bandeira = false
+	bandeira["estado"] = "base"
+	bandeira["carregador"] = null
+	bandeira["pos"] = bandeira["pos_base"]
+	bandeiras[dono] = bandeira
+	var no: Node3D = bandeira["no"]
+	if no != null and is_instance_valid(no):
+		no.global_position = Vector3(bandeira["pos_base"])
+	Sons.tocar("captura")
+
+func _pontuar_bandeira(quem_pontuou: int, dono_bandeira: int) -> void:
+	if quem_pontuou == 0:
+		Jogo.bandeiras_jogador += 1
+	else:
+		Jogo.bandeiras_inimigo += 1
+	_devolver_bandeira(dono_bandeira)
+	Sons.tocar("bandeira")
+	if Jogo.bandeiras_jogador >= Dados.BANDEIRA_PONTOS_VITORIA:
+		_fim_agendado = true
+		Jogo.terminar("vitoria")
+		Sons.tocar("vitoria")
+		_agendar_fim()
+	elif Jogo.bandeiras_inimigo >= Dados.BANDEIRA_PONTOS_VITORIA:
+		_fim_agendado = true
+		Jogo.terminar("derrota")
+		Sons.tocar("derrota")
+		_agendar_fim()
+
+## Posição atual da bandeira inimiga (HUD: seta + distância).
+func posicao_bandeira_inimiga() -> Vector3:
+	if bandeiras.has(1):
+		var bandeira: Dictionary = bandeiras[1]
+		var no: Node3D = bandeira["no"]
+		if no != null and is_instance_valid(no):
+			return no.global_position
+		return Vector3(bandeira["pos"])
+	return Vector3(60, 0, 0)
+
+func estado_bandeira(dono: int) -> String:
+	if bandeiras.has(dono):
+		return String(Dictionary(bandeiras[dono])["estado"])
+	return ""
+
+## Objetivo da IA na Captura a Bandeira: entregar se carrega,
+## devolver a própria caída, interceptar quem carrega a dela,
+## defender se o jogador ameaça a bandeira dela e, senão, capturar
+## a bandeira do jogador (mech para pegar, voo para voltar).
+func objetivo_bandeira_ia(ia: Nave) -> Dictionary:
+	if Jogo.modo != "bandeira" or ia == null or bandeiras.size() < 2:
+		return {}
+	var minha: Dictionary = bandeiras[1]
+	var do_jogador: Dictionary = bandeiras[0]
+	if ia.carregando_bandeira:
+		var base_ia := base_principal(1)
+		return {"pos": base_ia.global_position if base_ia != null else Vector3(60, 0, 0), "forma": "nave", "parar": 1.0, "acao": "entregar"}
+	if String(minha["estado"]) == "caida":
+		return {"pos": Vector3(minha["pos"]), "forma": "mech", "parar": 1.0, "acao": "devolver"}
+	if String(minha["estado"]) == "carregada":
+		var carregador: Nave = minha["carregador"]
+		if carregador != null and is_instance_valid(carregador):
+			return {"pos": carregador.global_position, "forma": "nave", "parar": 4.0, "acao": "interceptar"}
+	if nave_jogador != null and is_instance_valid(nave_jogador):
+		var ameaca := _pos_xz(nave_jogador.global_position, Vector3(minha["pos"]))
+		var dist_ia := _pos_xz(ia.global_position, Vector3(minha["pos"]))
+		if ameaca < 18.0 and dist_ia < 42.0:
+			return {"pos": nave_jogador.global_position, "forma": "nave", "parar": 5.0, "acao": "defender"}
+	return {"pos": Vector3(do_jogador["pos"]), "forma": "mech", "parar": 1.0, "acao": "capturar"}
+
+## Renascimento na Captura a Bandeira (v16): se uma nave morre
+## (inclusive carregando, e a bandeira cai), ela volta 3 s depois
+## na própria base — a partida só acaba nos 3 pontos.
+func _atualizar_renascimento_bandeira(delta: float) -> void:
+	if nave_jogador == null or not is_instance_valid(nave_jogador):
+		if _renascimento_jogador < 0.0:
+			_renascimento_jogador = 3.0
+		_renascimento_jogador -= delta
+		if _renascimento_jogador <= 0.0:
+			_renascimento_jogador = -1.0
+			nave_jogador = Nave.new()
+			nave_jogador.dono = 0
+			nave_jogador.e_jogador = true
+			nave_jogador.velocidade = 20.0
+			add_child(nave_jogador)
+			nave_jogador.global_position = Vector3(-56, Terreno.altura(-56, 0) + 7.0, 0)
+			naves.append(nave_jogador)
+	if nave_inimiga == null or not is_instance_valid(nave_inimiga):
+		if _renascimento_inimigo < 0.0:
+			_renascimento_inimigo = 3.0
+		_renascimento_inimigo -= delta
+		if _renascimento_inimigo <= 0.0:
+			_renascimento_inimigo = -1.0
+			var mult_hp: float = Jogo.hp_mult_mapa() * Jogo.dif_hp_mult()
+			nave_inimiga = Nave.new()
+			nave_inimiga.dono = 1
+			nave_inimiga.e_jogador = false
+			nave_inimiga.velocidade = 16.0
+			nave_inimiga.hp_max = 120.0 * mult_hp
+			nave_inimiga.hp = nave_inimiga.hp_max
+			nave_inimiga.dano_mult = Jogo.dif_dano_mult()
+			add_child(nave_inimiga)
+			nave_inimiga.global_position = Vector3(56, Terreno.altura(56, 0) + 7.0, 0)
+			nave_inimiga.definir_patrulha([Vector3(40, 0, 0), Vector3(20, 0, 6), Vector3(48, 0, -6)])
+			naves.append(nave_inimiga)

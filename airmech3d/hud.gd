@@ -74,6 +74,7 @@ var _barra_chefe: Control # BarraGradiente v14.
 var _rotulo_chefe: Label
 var _rotulo_dica: Label
 var _rotulo_colina: Label = null # Rei da Colina (v8): tempo de cada lado.
+var _rotulo_bandeira: Label = null # Captura a Bandeira (v16): placar + seta.
 var _combo_treino: OptionButton = null # Treino (v8): tipo do inimigo de teste.
 var _painel_pausa: Control
 var _painel_config: PanelContainer
@@ -87,6 +88,7 @@ func setup(ref: Batalha) -> void:
 	_construir_barra_chefe()
 	_construir_dica()
 	_construir_colina()
+	_construir_bandeira()
 	_construir_treino()
 	_construir_minimapa()
 	_construir_rotulo_captura()
@@ -332,6 +334,24 @@ func _construir_colina() -> void:
 	_rotulo_colina.add_theme_constant_override("shadow_offset_y", 2)
 	_rotulo_colina.visible = Jogo.colina_batalha()
 	add_child(_rotulo_colina)
+
+## Captura a Bandeira (v16): placar e seta para a bandeira
+## inimiga, logo abaixo do indicador de onda.
+func _construir_bandeira() -> void:
+	_rotulo_bandeira = Label.new()
+	_rotulo_bandeira.name = "RotuloBandeiraV16"
+	_rotulo_bandeira.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_rotulo_bandeira.offset_top = 140
+	_rotulo_bandeira.offset_left = -360
+	_rotulo_bandeira.offset_right = 360
+	_rotulo_bandeira.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_bandeira.add_theme_font_size_override("font_size", 19)
+	_rotulo_bandeira.add_theme_color_override("font_color", Color(0.65, 0.9, 1.0))
+	_rotulo_bandeira.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	_rotulo_bandeira.add_theme_constant_override("shadow_offset_x", 2)
+	_rotulo_bandeira.add_theme_constant_override("shadow_offset_y", 2)
+	_rotulo_bandeira.visible = Jogo.modo == "bandeira"
+	add_child(_rotulo_bandeira)
 
 ## Treino / sandbox (v8): painel no canto superior esquerdo com a
 ## escolha do inimigo de teste, invocar, resetar e sair.
@@ -601,7 +621,7 @@ func atualizar() -> void:
 			else:
 				_rotulo_onda.text = "ONDA %d / %d" % [batalha.onda_atual, Dados.SOBREVIVENCIA_ONDAS_VITORIA]
 		elif Jogo.modo == "boss_rush":
-			# Boss Rush (v10/v11): chefe atual de 5, ou o preparo.
+			# Boss Rush (v10/v11/v16): chefe atual de 7, ou o preparo.
 			_rotulo_onda.visible = true
 			if batalha.em_preparo:
 				_rotulo_onda.text = "PREPARO — PRÓXIMO CHEFE EM %ds" % int(ceil(batalha.tempo_preparo))
@@ -618,12 +638,34 @@ func atualizar() -> void:
 			# Missões da História (v12): objetivo e progresso no topo.
 			_rotulo_onda.visible = true
 			_rotulo_onda.text = Jogo.missao_objetivo_texto(batalha.neutras_do_jogador())
+		elif Jogo.modo == "bandeira":
+			# Captura a Bandeira (v16): placar no indicador de onda
+			# e seta/distância para a bandeira inimiga logo abaixo.
+			_rotulo_onda.visible = true
+			_rotulo_onda.text = "BANDEIRAS  •  AZUL %d × %d VERMELHO  •  PRIMEIRO A %d" % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo, Dados.BANDEIRA_PONTOS_VITORIA]
+			if _rotulo_bandeira != null:
+				_rotulo_bandeira.visible = true
+				var jogador: Nave = batalha.nave_jogador
+				if jogador != null and is_instance_valid(jogador) and jogador.carregando_bandeira:
+					_rotulo_bandeira.text = "★ VOCÊ CARREGA A BANDEIRA — VOLTE À SUA BASE!"
+				elif jogador != null and is_instance_valid(jogador):
+					var pos_flag: Vector3 = batalha.posicao_bandeira_inimiga()
+					var dx := pos_flag.x - jogador.global_position.x
+					var dist := Vector2(pos_flag.x - jogador.global_position.x, pos_flag.z - jogador.global_position.z).length()
+					if dist <= 5.0:
+						_rotulo_bandeira.text = "★ BANDEIRA INIMIGA PERTO — VIRE MECH PARA PEGAR"
+					elif dx >= 0.0:
+						_rotulo_bandeira.text = "BANDEIRA INIMIGA %dm  →" % int(round(dist))
+					else:
+						_rotulo_bandeira.text = "←  BANDEIRA INIMIGA %dm" % int(round(dist))
 		elif Jogo.modo == "torneio_versus":
 			# Torneio versus 2P (v11): placar da melhor de 3 no topo.
 			_rotulo_onda.visible = true
 			_rotulo_onda.text = "TORNEIO VERSUS  •  P1 %d × %d P2  •  PARTIDA %d DE ATÉ 3" % [Jogo.torneio_versus_placar_p1, Jogo.torneio_versus_placar_p2, Jogo.partida_torneio_versus()]
 		else:
 			_rotulo_onda.visible = false
+			if _rotulo_bandeira != null:
+				_rotulo_bandeira.visible = false
 
 func mostrar_pausa(mostrar: bool) -> void:
 	_painel_pausa.visible = mostrar

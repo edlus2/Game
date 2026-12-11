@@ -105,8 +105,11 @@ func _ready() -> void:
 	elif Jogo.versus:
 		subt.text = "A base do Jogador 2 foi destruída." if Jogo.versus_vencedor == 1 else "A base do Jogador 1 foi destruída."
 	elif Jogo.modo == "boss_rush":
-		# Boss Rush (v10/v11): até onde chegou, ou os 5 chefes.
-		subt.text = "Você derrotou os 5 chefes!" if vitoria else "Você derrotou %d de 5 chefes." % Jogo.boss_rush_derrotados
+		# Boss Rush (v10/v11/v16): até onde chegou, ou os 7 chefes.
+		subt.text = "Você derrotou os 7 chefes!" if vitoria else "Você derrotou %d de 7 chefes." % Jogo.boss_rush_derrotados
+	elif Jogo.modo == "bandeira":
+		# Captura a Bandeira (v16): placar final das bandeiras.
+		subt.text = "Placar de bandeiras: AZUL %d × %d VERMELHO." % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo]
 	elif Jogo.modo == "sobrevivencia":
 		if Jogo.dois_jogadores:
 			subt.text = "Vocês sobreviveram a %d ondas." % Jogo.ondas_sobrevividas if vitoria else "A base de vocês foi destruída na onda %d." % maxi(1, Jogo.ondas_sobrevividas + 1)
@@ -134,7 +137,7 @@ func _ready() -> void:
 	conteudo.add_child(subt)
 	var minutos := int(Jogo.tempo_partida) / 60
 	var segundos := int(Jogo.tempo_partida) % 60
-	var modo_txt := "Torneio Versus 2P" if Jogo.modo == "torneio_versus" else ("Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência 2P" if Jogo.modo == "sobrevivencia" and Jogo.dois_jogadores else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else ("Torneio" if Jogo.modo == "torneio" else ("Boss Rush" if Jogo.modo == "boss_rush" else ("Defesa da Base 2P" if Jogo.modo == "defesa" and Jogo.defesa_2p else ("Defesa da Base" if Jogo.modo == "defesa" else ("Missão da História" if Jogo.modo == "missao" else ("Personalizado" if Jogo.modo == "personalizado" else "Batalha Rápida")))))))))))))
+	var modo_txt := "Torneio Versus 2P" if Jogo.modo == "torneio_versus" else ("Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência 2P" if Jogo.modo == "sobrevivencia" and Jogo.dois_jogadores else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else ("Torneio" if Jogo.modo == "torneio" else ("Boss Rush" if Jogo.modo == "boss_rush" else ("Defesa da Base 2P" if Jogo.modo == "defesa" and Jogo.defesa_2p else ("Defesa da Base" if Jogo.modo == "defesa" else ("Missão da História" if Jogo.modo == "missao" else ("Captura a Bandeira" if Jogo.modo == "bandeira" else ("Personalizado" if Jogo.modo == "personalizado" else "Batalha Rápida"))))))))))))))
 	var linhas: Array = [
 		"Modo: %s  •  Mapa: %s  •  Dificuldade: %s" % [modo_txt, Jogo.mapa, String(Dados.DIFICULDADES[Jogo.dificuldade_ultima]["nome"]) if Jogo.dificuldade_ultima != "" and Dados.DIFICULDADES.has(Jogo.dificuldade_ultima) else Jogo.nome_dificuldade()],
 		"Tempo de partida: %02d:%02d" % [minutos, segundos],
@@ -173,12 +176,15 @@ func _ready() -> void:
 			linhas.append("Torneio: você chegou à rodada %d de 5." % maxi(1, Jogo.torneio_rodada))
 		else:
 			linhas.append("Torneio encerrado na rodada %d de 5." % maxi(1, Jogo.torneio_rodada))
-	# Boss Rush (v10/v11): até onde chegou e, se venceu os 5, o prêmio.
+	# Boss Rush (v10/v11/v16): até onde chegou e, se venceu os 7, o prêmio.
 	if Jogo.modo == "boss_rush":
 		if vitoria and Jogo.boss_rush_vencidos > 0:
 			linhas.append("🏆 CAÇADOR DE CHEFES LENDÁRIO! Prêmio: +%d moedas" % Dados.BOSS_RUSH_PREMIO)
 		else:
-			linhas.append("Boss Rush: você derrotou %d de 5 chefes." % Jogo.boss_rush_derrotados)
+			linhas.append("Boss Rush: você derrotou %d de 7 chefes." % Jogo.boss_rush_derrotados)
+	# Captura a Bandeira (v16): placar final.
+	if Jogo.modo == "bandeira":
+		linhas.append("Bandeiras entregues: AZUL %d × %d VERMELHO" % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo])
 	# 2 jogadores (v7/v10): comparação dos dois jogadores logo após
 	# as linhas do modo, para caber na tela em 1152x648 sem rolar.
 	# Versus (v7): estatísticas dos dois jogadores (bases, tropas, dano).
@@ -367,6 +373,8 @@ func _ao_jogar_novamente() -> void:
 	elif Jogo.modo == "sobrevivencia" and Jogo.sobrevivencia_2p:
 		# Sobrevivência 2P (v10): rejoga com os dois jogadores.
 		Jogo.iniciar_sobrevivencia_2p()
+	elif Jogo.modo == "bandeira":
+		Jogo.iniciar_bandeira()
 	elif Jogo.modo == "personalizado":
 		Jogo.iniciar_personalizado()
 	elif Jogo.modo == "defesa":

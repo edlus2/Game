@@ -7,11 +7,17 @@ var _streams: Dictionary = {}
 ## Último som tocado (o teste confere o som certo de cada evento;
 ## ouvir de verdade só dá no computador do jogador).
 var ultimo_tocado: String = ""
+var historico_tocados: Array[String] = [] # Últimos efeitos (teste v16).
 ## Música por mapa (v6): tema atual e o tocador dedicado (volume
 ## mais baixo que os efeitos, para não abafar nada).
 var musica_atual: String = ""
 var _tocador_musica: AudioStreamPlayer = null
 var _musicas: Dictionary = {}
+## Ambiente por mapa (v16): loop suave separado da música; segue o
+## volume de efeitos. ambiente_atual ajuda o teste a conferir.
+var ambiente_atual: String = ""
+var _tocador_ambiente: AudioStreamPlayer = null
+var _ambientes: Dictionary = {}
 
 func _ready() -> void:
 	for i in range(6):
@@ -23,6 +29,10 @@ func _ready() -> void:
 	_tocador_musica.bus = "Master"
 	_tocador_musica.volume_db = -16.0
 	add_child(_tocador_musica)
+	_tocador_ambiente = AudioStreamPlayer.new()
+	_tocador_ambiente.bus = "Master"
+	_tocador_ambiente.volume_db = -22.0
+	add_child(_tocador_ambiente)
 	_streams["clique"] = _gerar_tom([880.0], 0.07, 0.5, false)
 	_streams["tiro"] = _gerar_tom([220.0], 0.12, 0.6, true)
 	_streams["explosao"] = _gerar_tom([90.0], 0.45, 0.9, true)
@@ -39,14 +49,24 @@ func _ready() -> void:
 	_streams["desbloqueio"] = _gerar_tom([659.0, 784.0, 988.0, 1319.0], 0.55, 0.6, false)
 	# Sons novos da v5 (todos sintetizados por código, sem arquivos).
 	_streams["chefe"] = _gerar_tom([110.0, 98.0, 82.0, 65.0], 0.9, 0.8, true)
-	_streams["missil"] = _gerar_tom([1200.0, 900.0, 600.0], 0.35, 0.6, true)
-	_streams["escudo"] = _gerar_tom([440.0, 660.0, 880.0], 0.4, 0.6, false)
-	_streams["reparo"] = _gerar_tom([523.0, 784.0, 1046.0], 0.4, 0.6, false)
+	# Poderes mais marcantes (v16): míssil descendo com estrondo,
+	# escudo subindo em acorde e reparo em arpejo brilhante.
+	_streams["missil"] = _gerar_tom([1560.0, 1180.0, 820.0, 460.0, 180.0], 0.62, 0.78, true)
+	_streams["escudo"] = _gerar_tom([392.0, 587.0, 784.0, 1175.0], 0.58, 0.68, false)
+	_streams["reparo"] = _gerar_tom([523.0, 659.0, 784.0, 1046.0, 1319.0], 0.62, 0.68, false)
 	# Sons novos da v6 (todos sintetizados por código, sem arquivos).
 	_streams["conquista"] = _gerar_tom([523.0, 659.0, 784.0, 1046.0, 1319.0], 0.6, 0.6, false)
 	_streams["construir"] = _gerar_tom([220.0, 330.0, 440.0], 0.3, 0.6, false)
 	# Trovão do Pântano (v15): estrondo grave sintetizado.
 	_streams["trovao"] = _gerar_trovao()
+	# Efeitos próprios por unidade/evento (v16), todos sintetizados.
+	_streams["tiro_pesado"] = _gerar_tom([74.0, 58.0], 0.34, 0.92, true)
+	_streams["granada"] = _gerar_tom([118.0, 76.0, 52.0], 0.52, 0.9, true)
+	_streams["golpe_robo"] = _gerar_tom([180.0, 96.0, 64.0], 0.28, 0.82, true)
+	_streams["cura"] = _gerar_tom([784.0, 988.0, 1175.0], 0.42, 0.52, false)
+	_streams["congelar"] = _gerar_tom([1568.0, 1319.0, 1046.0, 784.0], 0.72, 0.62, false)
+	_streams["fogo_serpente"] = _gerar_tom([96.0, 128.0, 84.0], 0.55, 0.72, true)
+	_streams["bandeira"] = _gerar_tom([659.0, 784.0, 988.0, 1319.0], 0.55, 0.66, false)
 	aplicar_volumes()
 
 ## Volumes separados (v7): música e efeitos com volume próprio
@@ -56,6 +76,9 @@ func aplicar_volumes() -> void:
 		_tocador_musica.volume_db = -80.0 if Jogo.volume_musica <= 0.01 else -16.0 + linear_to_db(Jogo.volume_musica)
 	for p in _jogadores:
 		p.volume_db = -80.0 if Jogo.volume_efeitos <= 0.01 else linear_to_db(Jogo.volume_efeitos)
+	if _tocador_ambiente != null:
+		# Ambiente segue o volume de efeitos, 22 dB abaixo dele.
+		_tocador_ambiente.volume_db = -80.0 if Jogo.volume_efeitos <= 0.01 else -22.0 + linear_to_db(Jogo.volume_efeitos)
 
 func _gerar_tom(freqs: Array, dur: float, volume: float, ruido: bool) -> AudioStreamWAV:
 	var taxa := 22050
@@ -111,6 +134,9 @@ func tocar(nome: String) -> void:
 	if not _streams.has(nome):
 		return
 	ultimo_tocado = nome
+	historico_tocados.append(nome)
+	if historico_tocados.size() > 60:
+		historico_tocados.remove_at(0)
 	for p in _jogadores:
 		if not p.playing:
 			p.stream = _streams[nome]
@@ -140,6 +166,89 @@ func parar_musica() -> void:
 	musica_atual = ""
 	if _tocador_musica != null:
 		_tocador_musica.stop()
+
+## Ambiente do tema do mapa (v16): chuva, vento, cidade distante
+## ou zumbido da estação, em loop suave. Tema sem ambiente para.
+func tocar_ambiente_tema(tema: String) -> void:
+	tocar_ambiente(String(Dados.AMBIENTES.get(tema, "")))
+
+func tocar_ambiente(nome: String) -> void:
+	if nome == "":
+		parar_ambiente()
+		return
+	if ambiente_atual == nome and _tocador_ambiente != null and _tocador_ambiente.playing:
+		return
+	ambiente_atual = nome
+	if _tocador_ambiente == null:
+		return
+	if not _ambientes.has(nome):
+		_ambientes[nome] = _gerar_ambiente(nome)
+	_tocador_ambiente.stream = _ambientes[nome]
+	_tocador_ambiente.play()
+
+func parar_ambiente() -> void:
+	ambiente_atual = ""
+	if _tocador_ambiente != null:
+		_tocador_ambiente.stop()
+
+## Loop ambiente de 4 s com crossfade nas pontas para não estalar.
+## Chuva/vento/cidade usam ruído filtrado determinístico; a estação
+## usa zumbido grave + harmônico. Tudo por código, sem arquivo.
+func _gerar_ambiente(nome: String) -> AudioStreamWAV:
+	var taxa := 22050
+	var dur := 4.0
+	var n := int(taxa * dur)
+	var amostras: Array[float] = []
+	amostras.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 16000 + nome.hash()
+	var filtrado := 0.0
+	var filtrado_lento := 0.0
+	for i in range(n):
+		var t := float(i) / taxa
+		var ruido := rng.randf_range(-1.0, 1.0)
+		var s := 0.0
+		match nome:
+			"chuva":
+				filtrado = lerpf(filtrado, ruido, 0.22)
+				s = filtrado * 0.34 + ruido * 0.08
+			"vento":
+				filtrado = lerpf(filtrado, ruido, 0.025)
+				var rajada := 0.55 + 0.45 * sin(TAU * 0.18 * t) * sin(TAU * 0.07 * t + 1.3)
+				s = filtrado * 1.15 * rajada
+			"cidade":
+				filtrado = lerpf(filtrado, ruido, 0.045)
+				filtrado_lento = lerpf(filtrado_lento, ruido, 0.008)
+				var sirene := sin(TAU * (620.0 + 90.0 * sin(TAU * 0.22 * t)) * t) * 0.025
+				s = filtrado * 0.55 + filtrado_lento * 0.45 + sirene
+			"estacao":
+				s = sin(TAU * 55.0 * t) * 0.20 + sin(TAU * 110.0 * t) * 0.10 + sin(TAU * 220.0 * t) * 0.035
+				filtrado = lerpf(filtrado, ruido, 0.012)
+				s += filtrado * 0.10
+			_:
+				s = 0.0
+		amostras[i] = clampf(s, -0.85, 0.85)
+	# Crossfade de 0,35 s entre o fim e o começo: loop sem clique.
+	var fade := int(taxa * 0.35)
+	for i in range(fade):
+		var a := float(i) / float(fade)
+		var idx_fim := n - fade + i
+		var mistura := amostras[idx_fim] * (1.0 - a) + amostras[i] * a
+		amostras[idx_fim] = mistura
+		amostras[i] = mistura
+	var dados := PackedByteArray()
+	dados.resize(n * 2)
+	for i in range(n):
+		dados.encode_s16(i * 2, int(clampf(amostras[i], -1.0, 1.0) * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = taxa
+	wav.stereo = false
+	wav.data = dados
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = n
+	return wav
 
 ## Gera o loop do tema: notas da melodia + baixo (metade da
 ## frequência, mais baixo) e, na Selva, um grave de tambor a cada

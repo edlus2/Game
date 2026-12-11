@@ -1,5 +1,5 @@
 class_name Dados
-## Definições do AirMech 3D (v15). Tudo em código, sem binários.
+## Definições do AirMech 3D (v16). Tudo em código, sem binários.
 ## dono: 0 = jogador (azul), 1 = inimigo (vermelho), 2 = neutro (cinza).
 ## preco_moedas: 0 = já é sua; maior que 0 = precisa comprar na loja.
 ## Mapa de lado (v3): 160 de largura em X por 60 em Z; bases ao
@@ -54,9 +54,13 @@ const NAVES := {
 	# Preços iniciais (chute).
 	"libelula": {"nome": "Libélula", "preco": 900, "vel_mult": 1.7, "hp_mult": 0.6, "dano_mult": 0.8, "int_mult": 0.45, "descricao": "Metralhadora voadora: veloz e com ataque rapidíssimo, mas frágil."},
 	"mamute": {"nome": "Mamute", "preco": 1800, "vel_mult": 0.5, "hp_mult": 1.6, "dano_mult": 1.8, "int_mult": 1.6, "descricao": "Ataque lento e devastador, muita blindagem. Uma muralha com canhão."},
+	# Naves novas da v16. Preços iniciais (chute): Condor forte e
+	# equilibrada; Arraia lenta, blindada e com tiro em área.
+	"condor": {"nome": "Condor", "preco": 1100, "vel_mult": 0.9, "hp_mult": 1.2, "dano_mult": 1.3, "int_mult": 1.0, "descricao": "Asas enormes, dano +30% e HP +20%; velocidade -10%. Forte e equilibrada."},
+	"arraia": {"nome": "Arraia", "preco": 1400, "vel_mult": 0.8, "hp_mult": 1.4, "dano_mult": 1.0, "int_mult": 1.0, "area_ataque": 3.5, "descricao": "HP +40%, velocidade -20% e ataque em área pequena ao redor do alvo."},
 }
 
-const ORDEM_NAVES := ["falcao", "trovao", "tita", "vespa", "colosso", "fenix", "sentinela", "relampago", "fortaleza", "libelula", "mamute"]
+const ORDEM_NAVES := ["falcao", "trovao", "tita", "vespa", "colosso", "fenix", "sentinela", "relampago", "fortaleza", "libelula", "mamute", "condor", "arraia"]
 
 ## Skins: só mudam as cores (por código) da nave e das tropas do jogador.
 const SKINS := {
@@ -119,17 +123,21 @@ const CHEFE_ESCOLTA := ["soldado", "tanque", "artilharia", "soldado"]
 ## veneno a cada 6 s: 5 de dano/s por 4 s em quem estiver no raio
 ## de 10 m) e Núcleo Ômega na onda 30 (escudo regenerativo de 200
 ## que volta após 8 s sem tomar dano; invoca 2 soldados a cada
-## 10 s). Depois da 30, o ciclo alterna os 5 chefes a cada 5 ondas
-## (Destruidor 35, Rainha 40, Titã 45, Leviatã 50, Ômega 55...).
+## 10 s). Chefes novos da v16: Serpente de Lava na onda 35
+## (rastro de fogo de 5 s, 8 HP/s) e Rainha do Gelo na onda 40
+## (onda de gelo a cada 8 s: congela por 2 s num raio de 12 m).
+## Depois da 40, o ciclo alterna os 7 chefes a cada 5 ondas.
 const CHEFES := {
 	"destruidor": {"nome": "Destruidor", "hp": 800.0, "dano": 25.0, "velocidade": 10.0, "escala": 2.2, "cor": Color(0.5, 0.12, 0.65), "invocar_intervalo": 20.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "tanque"], "escolta": ["soldado", "tanque", "artilharia", "soldado"], "resistente_missil": false},
 	"rainha": {"nome": "Rainha da Colmeia", "hp": 600.0, "dano": 18.0, "velocidade": 14.0, "escala": 1.9, "cor": Color(0.65, 0.15, 0.8), "invocar_intervalo": 15.0, "invocar_qtd": 3, "invocar_tipos": ["drone", "drone", "drone"], "escolta": ["drone", "drone", "soldado", "soldado"], "resistente_missil": false},
 	"tita": {"nome": "Titã de Aço", "hp": 1200.0, "dano": 40.0, "velocidade": 6.0, "escala": 2.8, "cor": Color(0.55, 0.55, 0.6), "invocar_intervalo": 25.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "tanque"], "escolta": ["tanque", "tanque", "soldado", "soldado"], "resistente_missil": true},
 	"leviata": {"nome": "Leviatã do Pântano", "hp": 900.0, "dano": 22.0, "velocidade": 8.0, "escala": 2.4, "cor": Color(0.15, 0.5, 0.25), "invocar_intervalo": 20.0, "invocar_qtd": 0, "invocar_tipos": ["soldado"], "escolta": ["soldado", "tanque", "soldado", "soldado"], "resistente_missil": false, "veneno_intervalo": 6.0, "veneno_dps": 5.0, "veneno_duracao": 4.0, "veneno_raio": 10.0},
 	"omega": {"nome": "Núcleo Ômega", "hp": 1500.0, "dano": 30.0, "velocidade": 7.0, "escala": 2.6, "cor": Color(0.55, 0.2, 0.9), "invocar_intervalo": 10.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "soldado"], "escolta": ["soldado", "tanque", "tanque", "soldado"], "resistente_missil": false, "escudo": 200.0, "escudo_regen_tempo": 8.0},
+	"serpente": {"nome": "Serpente de Lava", "hp": 1100.0, "dano": 22.0, "velocidade": 9.0, "escala": 2.3, "cor": Color(0.95, 0.32, 0.06), "invocar_intervalo": 22.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "fogueteiro"], "escolta": ["soldado", "tanque", "fogueteiro", "soldado"], "resistente_missil": false, "fogo_duracao": 5.0, "fogo_dps": 8.0, "fogo_raio": 2.4},
+	"rainha_gelo": {"nome": "Rainha do Gelo", "hp": 1300.0, "dano": 24.0, "velocidade": 7.0, "escala": 2.5, "cor": Color(0.35, 0.75, 1.0), "invocar_intervalo": 20.0, "invocar_qtd": 2, "invocar_tipos": ["atirador", "soldado"], "escolta": ["atirador", "tanque", "soldado", "soldado"], "resistente_missil": false, "gelo_intervalo": 8.0, "gelo_duracao": 2.0, "gelo_raio": 12.0},
 }
 
-const ORDEM_CHEFES := ["destruidor", "rainha", "tita", "leviata", "omega"]
+const ORDEM_CHEFES := ["destruidor", "rainha", "tita", "leviata", "omega", "serpente", "rainha_gelo"]
 
 ## Rei da Colina (v8): base central neutra e fortificada (HP 200);
 ## quem segurar ela por 60 s acumulados vence a partida.
@@ -195,22 +203,23 @@ const SOBREVIVENCIA_PREPARO := 10.0
 const MOEDAS_POR_ONDA := 20
 const MOEDAS_VITORIA_SOBREVIVENCIA := 100
 
-## Boss Rush (v10, atualizado na v11): só chefes, um atrás do
-## outro — os 5 chefes (Destruidor, Rainha da Colmeia, Titã de
-## Aço, Leviatã do Pântano e Núcleo Ômega). Entre as lutas, 10 s
-## de preparo e a nave recupera +50% do HP máx. Cada chefe dá
-## +100 moedas; vencer os 5 paga +500 extras e a conquista
+## Boss Rush (v10; 7 chefes na v16): só chefes, um atrás do
+## outro — Destruidor, Rainha da Colmeia, Titã de Aço, Leviatã
+## do Pântano, Núcleo Ômega, Serpente de Lava e Rainha do Gelo.
+## Entre as lutas, 10 s de preparo e a nave recupera +50% do HP
+## máx. Cada chefe dá +100 moedas; vencer os 7 paga +700 extras
+## (total +1400) e a conquista
 ## "Caçador de Chefes Lendário" (quem já tinha a conquista dos 3
 ## chefes mantém). A derrota em qualquer chefe encerra mostrando
 ## até onde chegou. Arena da Planície, sem bases neutras.
 const BOSS_RUSH_PREPARO := 10.0
 const BOSS_RUSH_MOEDAS_POR_CHEFE := 100
-const BOSS_RUSH_PREMIO := 500
+const BOSS_RUSH_PREMIO := 700
 
 ## Defesa da Base (v12; 2P cooperativo na v15): defender só a
 ## base da esquerda contra ondas cada vez mais fortes vindas da
 ## direita (sem base inimiga para atacar). Cada onda vencida paga
-## +20 moedas; a cada 5 ondas vem um chefe (ciclo dos 5). Acaba
+## +20 moedas; a cada 5 ondas vem um chefe (ciclo dos 7). Acaba
 ## quando a base cai; os recordes 1P e 2P ficam salvos separados
 ## no config. As bases neutras existem e podem ser capturadas
 ## para gerar energia extra.
@@ -389,23 +398,23 @@ const CONQUISTAS := {
 	"cacador_rainha": {"nome": "Caçador da Rainha", "descricao": "Derrote a Rainha da Colmeia no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "rainha_derrotados", "meta": 1},
 	"destruidor_titas": {"nome": "Destruidor de Titãs", "descricao": "Derrote o Titã de Aço no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "tita_derrotados", "meta": 1},
 	"campeao_torneio": {"nome": "Campeão do Torneio", "descricao": "Vença as 5 rodadas do Torneio.", "recompensa": 50, "tipo": "progresso", "chave": "torneios_vencidos", "meta": 1},
-	# Conquista da v10, atualizada na v11: vencer o Boss Rush (os
-	# 5 chefes em sequência) dá a conquista "Caçador de Chefes
-	# Lendário". Quem já tinha a conquista (quando eram 3 chefes)
-	# mantém — o id e o contador são os mesmos.
-	"cacador_lendario": {"nome": "Caçador de Chefes Lendário", "descricao": "Vença o Boss Rush: derrote os 5 chefes em sequência.", "recompensa": 50, "tipo": "progresso", "chave": "boss_rush_vencidos", "meta": 1},
+	# Conquista da v10, atualizada na v16: vencer o Boss Rush (os
+	# 7 chefes em sequência) dá a conquista "Caçador de Chefes
+	# Lendário". Quem já tinha a conquista mantém — o id e o
+	# contador são os mesmos.
+	"cacador_lendario": {"nome": "Caçador de Chefes Lendário", "descricao": "Vença o Boss Rush: derrote os 7 chefes em sequência.", "recompensa": 50, "tipo": "progresso", "chave": "boss_rush_vencidos", "meta": 1},
 	# Conquistas novas da v11 (+50 moedas cada): total passa a 18.
 	# "Colecionador" (5 naves) é retroativa: quem já tem 5 naves
 	# desbloqueia ao abrir o jogo (verificar_conquistas no load).
 	"colecionador_5": {"nome": "Colecionador", "descricao": "Tenha 5 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 5},
 	"guardiao": {"nome": "Guardião", "descricao": "Vença a Sobrevivência 2P cooperativo.", "recompensa": 50, "tipo": "progresso", "chave": "sobrevivencia_2p_vencidas", "meta": 1},
 	"rei_torneio_2p": {"nome": "Rei do Torneio 2P", "descricao": "Vença o Torneio Versus 2P (melhor de 3).", "recompensa": 50, "tipo": "progresso", "chave": "torneios_versus_vencidos", "meta": 1},
-	"exterminador_chefes": {"nome": "Exterminador de Chefes", "descricao": "Derrote os 5 chefes diferentes (em qualquer modo).", "recompensa": 50, "tipo": "progresso", "chave": "chefes_tipos", "meta": 5},
+	"exterminador_chefes": {"nome": "Exterminador de Chefes", "descricao": "Derrote os 7 chefes diferentes (em qualquer modo).", "recompensa": 50, "tipo": "progresso", "chave": "chefes_tipos", "meta": 7},
 	# Conquistas novas da v15 (+50 moedas cada): total passa a 22.
 	# "Colecionador Supremo" é retroativa (verificar_conquistas no load).
 	"defensor_lendario": {"nome": "Defensor Lendário", "descricao": "Chegue à onda 15 na Defesa da Base (1P ou 2P).", "recompensa": 50, "tipo": "progresso", "chave": "defesa_maior_onda", "meta": 15},
 	"historiador": {"nome": "Historiador", "descricao": "Complete os 10 capítulos das Missões da História.", "recompensa": 50, "tipo": "progresso", "chave": "capitulos_historia", "meta": 10},
-	"colecionador_supremo": {"nome": "Colecionador Supremo", "descricao": "Tenha as 11 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 11},
+	"colecionador_supremo": {"nome": "Colecionador Supremo", "descricao": "Tenha as 13 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 13},
 	"guardiao_cidade": {"nome": "Guardião da Cidade", "descricao": "Vença o Mapa 8 - Cidade em Ruínas.", "recompensa": 50, "tipo": "progresso", "chave": "mapa8_vencidos", "meta": 1},
 }
 
@@ -440,6 +449,30 @@ const TORNEIO_VERSUS_VITORIAS := 2
 const EDITOR_NEUTRAS_OPCOES := [0, 2, 4]
 const EDITOR_NEUTRAS_2 := [Vector2(-20, 0), Vector2(20, 0)]
 const EDITOR_NEUTRAS_4 := [Vector2(-22, 6), Vector2(22, -6), Vector2(-22, -6), Vector2(22, 6)]
+
+## Editor avançado (v16): decorações clicáveis no mapa do editor,
+## só visuais na batalha (sem colisão), e 3 slots de save. O save
+## antigo de 1 slot vira o slot 1 ao carregar o config.
+const EDITOR_DECORACOES := {
+	"arvore": {"nome": "Árvore", "icone": "🌳"},
+	"pedra": {"nome": "Pedra", "icone": "🪨"},
+	"predio": {"nome": "Prédio", "icone": "🏢"},
+	"lago": {"nome": "Lago", "icone": "💧"},
+	"poste": {"nome": "Poste", "icone": "💡"},
+}
+const ORDEM_DECORACOES_EDITOR := ["arvore", "pedra", "predio", "lago", "poste"]
+const EDITOR_MAX_DECORACOES := 80
+const EDITOR_SLOTS := 3
+
+## Captura a Bandeira (v16): só o mech pega a bandeira inimiga;
+## carregando, a nave/mech fica 30% mais lento. Primeiro a 3
+## pontos vence e recebe +150 moedas.
+const BANDEIRA_PONTOS_VITORIA := 3
+const BANDEIRA_MOEDAS_VITORIA := 150
+const BANDEIRA_MOEDAS_DERROTA := 25
+const BANDEIRA_LENTIDAO := 0.7
+const BANDEIRA_RAIO_PEGAR := 3.2
+const BANDEIRA_RAIO_ENTREGA := 8.0
 
 ## Upgrades permanentes da nave (v6): nova aba MELHORIAS na loja.
 ## O upgrade é do jogador (vale para qualquer nave equipada), com
@@ -483,6 +516,22 @@ const MUSICAS := {
 	# Tema da Cidade em Ruínas (v15): tensa e urbana — notas graves
 	# curtas com tambor, como sirenes longe entre os prédios.
 	"cidade": {"nome": "Sirenes da Cidade", "notas": [[196.0, 0.28], [196.0, 0.28], [233.0, 0.28], [196.0, 0.28], [165.0, 0.42], [0.0, 0.14], [196.0, 0.28], [262.0, 0.28], [233.0, 0.28], [208.0, 0.42], [196.0, 0.28], [147.0, 0.28], [165.0, 0.56], [0.0, 0.28]], "tambor": true},
+	# Músicas de modo (v16): torneio, defesa e captura a bandeira
+	# têm tema próprio, independente do mapa da batalha.
+	"torneio": {"nome": "Arena do Torneio", "notas": [[392.0, 0.24], [523.0, 0.24], [659.0, 0.24], [784.0, 0.36], [659.0, 0.24], [784.0, 0.24], [880.0, 0.36], [784.0, 0.24], [659.0, 0.24], [587.0, 0.24], [523.0, 0.48], [0.0, 0.24]], "tambor": true},
+	"defesa": {"nome": "Muralha Final", "notas": [[262.0, 0.42], [262.0, 0.42], [311.0, 0.42], [349.0, 0.63], [311.0, 0.42], [262.0, 0.42], [233.0, 0.42], [196.0, 0.84], [220.0, 0.42], [262.0, 0.84]], "tambor": true},
+	"bandeira": {"nome": "Corrida da Bandeira", "notas": [[523.0, 0.18], [659.0, 0.18], [784.0, 0.18], [1046.0, 0.27], [784.0, 0.18], [880.0, 0.18], [1046.0, 0.36], [880.0, 0.18], [784.0, 0.18], [659.0, 0.18], [587.0, 0.27], [523.0, 0.45]], "tambor": true},
+}
+
+## Ambiente sonoro por tema (v16): loop sintetizado em sons.gd.
+## Temas sem ambiente próprio ficam em silêncio ambiente.
+const AMBIENTES := {
+	"pantano": "chuva",
+	"selva": "chuva",
+	"deserto": "vento",
+	"neve": "vento",
+	"cidade": "cidade",
+	"orbital": "estacao",
 }
 
 const CORES_DONO := {
