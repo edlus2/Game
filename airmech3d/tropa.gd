@@ -298,6 +298,29 @@ func _construir_visual() -> void:
 		mat_mira.emission = Color(0.1, 0.7, 0.9)
 		mat_mira.emission_energy_multiplier = 1.4
 		_adicionar_caixa(Vector3(0.3, 0.3, 0.3), Vector3(0, 0.45, 0.55), mat_mira, "MiraAntiaerea", Vector3.ZERO, _torre_veiculo)
+	elif tipo == "robo_assalto":
+		# Robô de Assalto (v15): blindado corpo a corpo — torso
+		# largo, visor e núcleo brilhando, ombreiras enormes.
+		_adicionar_caixa(Vector3(1.18, 1.28, 0.72), Vector3(0, 1.28, 0), mat, "TorsoRoboAssaltoV15")
+		_adicionar_caixa(Vector3(0.82, 0.42, 0.58), Vector3(0, 0.58, 0), mat_escuro, "QuadrilRoboAssaltoV15")
+		_adicionar_caixa(Vector3(0.64, 0.52, 0.58), Vector3(0, 2.18, 0), mat_escuro, "CabecaRoboAssaltoV15")
+		var mat_visor_robo := _mat_tropa(Color(0.25, 0.95, 1.0), 2.2)
+		_adicionar_caixa(Vector3(0.50, 0.13, 0.07), Vector3(0, 2.22, -0.31), mat_visor_robo, "VisorRoboAssaltoV15")
+		_esfera_tropa("NucleoRoboAssaltoV15", 0.24, Vector3(0, 1.38, -0.40), _mat_tropa(Color(1.0, 0.62, 0.16), 2.4), Vector3(1.0, 1.0, 0.45))
+		_adicionar_caixa(Vector3(0.92, 0.20, 0.10), Vector3(0, 1.78, -0.38), mat_escuro, "PlacaPeitoRoboAssaltoV15")
+		_cilindro_tropa("AntenaRoboAssaltoV15", 0.025, 0.04, 0.85, Vector3(0.34, 2.72, 0.12), mat_escuro, Vector3(0.12, 0, -0.18))
+		_esfera_tropa("LuzAntenaRoboAssaltoV15", 0.09, Vector3(0.42, 3.12, 0.18), _mat_tropa(Color(1.0, 0.35, 0.20), 2.2))
+	elif tipo == "lanca_granadas":
+		# Lança-granadas (v15): tubo grosso e curto inclinado,
+		# tambor lateral e granadas no cinto/mochila.
+		_adicionar_caixa(Vector3(0.82, 1.02, 0.52), Vector3(0, 1.0, 0), mat, "TorsoLancaGranadasV15")
+		_adicionar_caixa(Vector3(0.46, 0.46, 0.46), Vector3(0, 1.76, 0), mat_escuro, "CabecaLancaGranadasV15")
+		var tubo_granada := _cilindro_tropa("TuboLancaGranadasV15", 0.20, 0.24, 1.25, Vector3(0.30, 1.28, -0.62), mat_escuro, Vector3(PI * 0.5 - 0.42, 0, 0))
+		_cano_visual = tubo_granada
+		_cilindro_tropa("TamborLancaGranadasV15", 0.34, 0.34, 0.28, Vector3(0.52, 0.96, -0.18), _mat_tropa(Color(0.22, 0.38, 0.18)), Vector3(0, 0, PI * 0.5))
+		_adicionar_caixa(Vector3(0.58, 0.72, 0.30), Vector3(0, 1.12, 0.42), _mat_tropa(Color(0.22, 0.38, 0.18)), "MochilaLancaGranadasV15")
+		for i in range(4):
+			_esfera_tropa("GranadaCintoV15", 0.13, Vector3(-0.30 + 0.20 * float(i), 0.62, -0.30), _mat_tropa(Color(0.25, 0.45, 0.20), 0.35))
 	elif tipo == "medico":
 		# Médico de Combate (v11): uniforme branco com cruz vermelha
 		# no peito e nas costas + mochila de primeiros socorros.
@@ -465,7 +488,7 @@ func _esfera_tropa(nome: String, raio: float, pos: Vector3, mat: Material, escal
 func _adicionar_detalhes(mat: Material, mat_escuro: Material, cor: Color) -> void:
 	var mat_luz := _mat_tropa(Color(1.0, 0.86, 0.42), 1.8)
 	var mat_vidro := _mat_tropa(Color(0.35, 0.85, 1.0), 0.8, 0.62)
-	var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico"]
+	var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico", "lanca_granadas"]
 	var veiculo := tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia"]
 	if infantaria:
 		# Capacete do time, visor, ombreiras, mochila, pernas e botas.
@@ -496,6 +519,39 @@ func _adicionar_detalhes(mat: Material, mat_escuro: Material, cor: Color) -> voi
 			_adicionar_caixa(Vector3(0.34, 0.16, 0.58), Vector3(0, -0.59, -0.10), mat_escuro, "BotaSoldado", Vector3.ZERO, perna)
 		_adicionar_caixa(Vector3(0.58, 0.72, 0.28), Vector3(0, 1.08, 0.42), mat, "MochilaSoldado")
 		_adicionar_caixa(Vector3(0.84, 0.16, 0.06), Vector3(0, 1.28, -0.29), mat_luz, "FaixaTime")
+	elif tipo == "robo_assalto":
+		# Braços/pernas grandes em pivôs (v15): passo pesado, punhos
+		# de demolição e garras — o ataque é corpo a corpo.
+		for lado in [-1.0, 1.0]:
+			var braco_robo := Node3D.new()
+			braco_robo.name = "PivoBracoRoboV15_%d" % _bracos.size()
+			braco_robo.position = Vector3(lado * 0.78, 1.72, 0)
+			_visual.add_child(braco_robo)
+			_bracos.append(braco_robo)
+			var ombreira_robo := MeshInstance3D.new()
+			ombreira_robo.name = "OmbreiraRoboAssaltoV15"
+			var esf_omb_robo := SphereMesh.new()
+			esf_omb_robo.radius = 0.42
+			esf_omb_robo.height = 0.84
+			ombreira_robo.mesh = esf_omb_robo
+			ombreira_robo.scale = Vector3(1.0, 0.82, 1.0)
+			ombreira_robo.material_override = mat
+			braco_robo.add_child(ombreira_robo)
+			_adicionar_caixa(Vector3(0.36, 0.88, 0.40), Vector3(0, -0.58, 0), mat_escuro, "BracoRoboAssaltoV15", Vector3.ZERO, braco_robo)
+			_adicionar_caixa(Vector3(0.52, 0.48, 0.55), Vector3(0, -1.16, -0.05), mat, "PunhoRoboAssaltoV15", Vector3.ZERO, braco_robo)
+			for garra in range(3):
+				_cilindro_tropa("GarraRoboAssaltoV15", 0.015, 0.055, 0.42, Vector3(lado * 0.78 - 0.16 + 0.16 * float(garra), 0.48, -0.42), mat_escuro, Vector3(PI * 0.5, 0, 0))
+			var perna_robo := Node3D.new()
+			perna_robo.name = "PivoPernaRoboV15_%d" % _pernas.size()
+			perna_robo.position = Vector3(lado * 0.34, 0.72, 0)
+			_visual.add_child(perna_robo)
+			_pernas.append(perna_robo)
+			_adicionar_caixa(Vector3(0.42, 0.72, 0.48), Vector3(0, -0.34, 0), mat_escuro, "PernaRoboAssaltoV15", Vector3.ZERO, perna_robo)
+			_adicionar_caixa(Vector3(0.54, 0.20, 0.78), Vector3(0, -0.66, -0.10), mat, "PeRoboAssaltoV15", Vector3.ZERO, perna_robo)
+		_adicionar_caixa(Vector3(0.72, 0.82, 0.34), Vector3(0, 1.34, 0.52), mat_escuro, "MochilaRoboAssaltoV15")
+		for lado in [-0.24, 0.24]:
+			_cilindro_tropa("PropulsorRoboAssaltoV15", 0.13, 0.19, 0.62, Vector3(lado, 1.72, 0.58), mat_luz)
+		_adicionar_caixa(Vector3(1.20, 0.16, 0.07), Vector3(0, 1.02, -0.39), mat_luz, "FaixaTimeRoboAssaltoV15")
 	elif veiculo:
 		# Esteiras com rodas, placas laterais, faróis, antena e escape.
 		var largura := 1.05
@@ -597,7 +653,7 @@ func _adicionar_detalhes(mat: Material, mat_escuro: Material, cor: Color) -> voi
 func _criar_farol() -> void:
 	_mat_cone_farol = _mat_tropa(Color(1.0, 0.88, 0.55), 1.5, 0.0)
 	_mat_cone_farol.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico"]
+	var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico", "lanca_granadas", "robo_assalto"]
 	var pos_cone := Vector3(0, 0.95, -2.35)
 	var raio_cone := 0.78
 	var comprimento := 3.2
@@ -649,7 +705,7 @@ func _atualizar_visual(delta: float) -> void:
 		var velocidade_xz := Vector2(velocity.x, velocity.z).length()
 		var velocidade_max := maxf(1.0, float(def.get("velocidade", 5.0)))
 		var amplitude := clampf(velocidade_xz / velocidade_max, 0.0, 1.0)
-		var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico"]
+		var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico", "lanca_granadas", "robo_assalto"]
 		var veiculo := tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia"]
 		if infantaria:
 			if velocidade_xz > 0.25:
@@ -805,9 +861,14 @@ func _atacar() -> void:
 		mult = 1.5
 	# Clarão + recuo visual (v13); dano/intervalo iguais.
 	var frente := -_visual.global_transform.basis.z
-	var cor_clarao := Color(1.0, 0.48, 0.10) if tipo == "lanca_chamas" else Color(1.0, 0.78, 0.28)
-	Efeitos.clarao_cano(get_parent(), global_position + frente * 1.55 + Vector3(0, 1.35, 0), cor_clarao, 1.15 if tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia"] else 0.8)
-	_recuo_visual = 0.16
+	if tipo == "robo_assalto":
+		# Golpe corpo a corpo (v15): impacto no alvo, sem clarão.
+		Efeitos.impacto(get_parent(), alvo.global_position + Vector3(0, 1.1, 0), Color(1.0, 0.72, 0.25))
+		_recuo_visual = 0.24
+	else:
+		var cor_clarao := Color(1.0, 0.48, 0.10) if tipo == "lanca_chamas" else Color(1.0, 0.78, 0.28)
+		Efeitos.clarao_cano(get_parent(), global_position + frente * 1.55 + Vector3(0, 1.35, 0), cor_clarao, 1.15 if tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia"] else 0.8)
+		_recuo_visual = 0.16
 	if float(def["alcance"]) <= 4.0:
 		if alvo.has_method("sofrer_dano"):
 			alvo.sofrer_dano(float(def["dano"]) * dano_mult * mult, self)
@@ -817,6 +878,11 @@ func _atacar() -> void:
 		p.alvo = alvo
 		p.dano = float(def["dano"]) * dano_mult * mult
 		p.raio_area = float(def.get("area", 0.0))
+		if tipo == "lanca_granadas":
+			# Granada visível (v15): maior, verde-laranja e mais lenta.
+			p.cor = Color(0.55, 0.95, 0.30)
+			p.raio = 0.34
+			p.velocidade = 22.0
 		p.fonte = self
 		get_parent().add_child(p)
 		p.global_position = global_position + Vector3(0, 1.4, 0)
@@ -881,7 +947,7 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 		# inimigas destruídas na partida.
 		if dono == 1:
 			Jogo.tropas_inimigas_derrotadas += 1
-		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono], 1.25 if tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "bombardeiro", "caca"] else 0.92)
+		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono], 1.25 if tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "bombardeiro", "caca", "robo_assalto"] else 0.92)
 		Sons.tocar("explosao")
 		morreu.emit(self)
 		queue_free()

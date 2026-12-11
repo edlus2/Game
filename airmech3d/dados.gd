@@ -1,5 +1,5 @@
 class_name Dados
-## Definições do AirMech 3D (v4). Tudo em código, sem binários.
+## Definições do AirMech 3D (v15). Tudo em código, sem binários.
 ## dono: 0 = jogador (azul), 1 = inimigo (vermelho), 2 = neutro (cinza).
 ## preco_moedas: 0 = já é sua; maior que 0 = precisa comprar na loja.
 ## Mapa de lado (v3): 160 de largura em X por 60 em Z; bases ao
@@ -23,11 +23,15 @@ const TROPAS := {
 	# de Combate (não ataca, cura aliados). Preços iniciais (chute).
 	"antiaerea": {"nome": "Antiaérea", "custo": 40, "hp": 60, "dano": 25, "velocidade": 4.0, "alcance": 12.0, "visao": 16.0, "cooldown": 3.0, "preco_moedas": 600, "area": 0.0, "antiaerea": true, "descricao": "Só acerta unidades voadoras. Ignora alvos terrestres."},
 	"medico": {"nome": "Médico de Combate", "custo": 30, "hp": 50, "dano": 0, "velocidade": 5.0, "alcance": 3.0, "visao": 10.0, "cooldown": 2.0, "preco_moedas": 500, "area": 0.0, "cura": 8.0, "cura_raio": 6.0, "descricao": "Não ataca. Cura aliados próximos (8 HP/s)."},
+	# Tropas novas da v15. Preços iniciais (chute): Robô de Assalto
+	# é o tanque corpo a corpo; Lança-granadas acerta grupos em área.
+	"robo_assalto": {"nome": "Robô de Assalto", "custo": 50, "hp": 120, "dano": 18, "velocidade": 6.0, "alcance": 2.0, "visao": 13.0, "cooldown": 4.0, "preco_moedas": 700, "area": 0.0, "descricao": "Robô blindado corpo a corpo. Aguenta a linha de frente e esmaga de perto."},
+	"lanca_granadas": {"nome": "Lança-granadas", "custo": 45, "hp": 55, "dano": 15, "velocidade": 4.0, "alcance": 9.0, "visao": 13.0, "cooldown": 3.0, "preco_moedas": 550, "area": 4.0, "descricao": "Granadas com dano em área de 4 m. Ótimo contra grupos juntos."},
 }
 
 const ORDEM_TROPAS := ["soldado", "tanque", "artilharia"]
-const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas", "antiaerea", "medico"]
-const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas", "antiaerea", "medico"]
+const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas", "antiaerea", "medico", "robo_assalto", "lanca_granadas"]
+const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas", "antiaerea", "medico", "robo_assalto", "lanca_granadas"]
 
 ## Naves comandantes: multiplicadores sobre a base do Falcão
 ## (velocidade 20, HP 120, dano 10, intervalo de ataque 0,8 s).
@@ -174,13 +178,16 @@ const MAPAS := {
 	"mapa5": {"nome": "Selva", "tema": "selva", "intervalo_ia": 5.0, "hp_mult_inimigo": 1.4, "proximo": "mapa6", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
 	# Mapa 6 - Pântano (v10): IA com spawn a cada 4,5 s e +50% de HP.
 	"mapa6": {"nome": "Pântano", "tema": "pantano", "intervalo_ia": 4.5, "hp_mult_inimigo": 1.5, "proximo": "mapa7", "neutras": [Vector2(-22, -6), Vector2(22, 6)]},
-	# Mapa 7 - Estação Orbital (v12): o mais forte da campanha —
-	# IA com spawn a cada 4 s e +75% de HP. Último mapa: o final
-	# da campanha é vencer este mapa.
-	"mapa7": {"nome": "Estação Orbital", "tema": "orbital", "intervalo_ia": 4.0, "hp_mult_inimigo": 1.75, "proximo": "", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
+	# Mapa 7 - Estação Orbital (v12): IA com spawn a cada 4 s e
+	# +75% de HP. Na v15 ela desbloqueia a Cidade em Ruínas.
+	"mapa7": {"nome": "Estação Orbital", "tema": "orbital", "intervalo_ia": 4.0, "hp_mult_inimigo": 1.75, "proximo": "mapa8", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
+	# Mapa 8 - Cidade em Ruínas (v15): ruas de asfalto, prédios
+	# quebrados e escombros; a IA mais forte da campanha (spawn a
+	# cada 3,5 s e +100% de HP). Três bases neutras no meio da cidade.
+	"mapa8": {"nome": "Cidade em Ruínas", "tema": "cidade", "intervalo_ia": 3.5, "hp_mult_inimigo": 2.0, "proximo": "", "neutras": [Vector2(-24, -6), Vector2(0, 8), Vector2(24, -6)]},
 }
 
-const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3", "mapa4", "mapa5", "mapa6", "mapa7"]
+const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3", "mapa4", "mapa5", "mapa6", "mapa7", "mapa8"]
 
 ## Sobrevivência (v3): 10 ondas para vencer (depois, infinito).
 const SOBREVIVENCIA_ONDAS_VITORIA := 10
@@ -200,19 +207,23 @@ const BOSS_RUSH_PREPARO := 10.0
 const BOSS_RUSH_MOEDAS_POR_CHEFE := 100
 const BOSS_RUSH_PREMIO := 500
 
-## Defesa da Base (v12): defender só a base da esquerda contra
-## ondas cada vez mais fortes vindas da direita (sem base inimiga
-## para atacar). Cada onda vencida paga +20 moedas; a cada 5 ondas
-## vem um chefe (ciclo dos 5). Acaba quando a base cai; o recorde
-## de ondas fica salvo no config. As bases neutras existem e podem
-## ser capturadas para gerar energia extra.
+## Defesa da Base (v12; 2P cooperativo na v15): defender só a
+## base da esquerda contra ondas cada vez mais fortes vindas da
+## direita (sem base inimiga para atacar). Cada onda vencida paga
+## +20 moedas; a cada 5 ondas vem um chefe (ciclo dos 5). Acaba
+## quando a base cai; os recordes 1P e 2P ficam salvos separados
+## no config. As bases neutras existem e podem ser capturadas
+## para gerar energia extra.
 const DEFESA_PREPARO := 10.0
 const DEFESA_MOEDAS_POR_ONDA := 20
 
-## Missões da História (v12): 5 capítulos jogáveis com objetivo
-## próprio e diálogo curto antes/depois. Desbloqueiam em sequência;
-## a primeira vitória paga +150 moedas, repetir paga +30. O HUD
-## mostra o objetivo e o progresso durante a missão.
+## Missões da História (v12; capítulos 6 a 10 na v15): 10
+## capítulos jogáveis com objetivo próprio e diálogo curto
+## antes/depois. Desbloqueiam em sequência; a primeira vitória
+## paga +150 moedas, repetir paga +30. O HUD mostra o objetivo
+## e o progresso durante a missão. "neutras" (opcional) troca só
+## as bases neutras daquela missão, sem mudar o mapa da campanha;
+## "chefe" diz qual chefe entra nas missões de derrotar chefe.
 const MISSAO_RECOMPENSA_PRIMEIRA := 150
 const MISSAO_RECOMPENSA_REPETIR := 30
 const MISSOES_HISTORIA := [
@@ -252,7 +263,7 @@ const MISSOES_HISTORIA := [
 		],
 	},
 	{
-		"nome": "A Fúria do Vulcão", "mapa": "mapa4", "tipo": "derrotar_chefe", "meta": 1,
+		"nome": "A Fúria do Vulcão", "mapa": "mapa4", "tipo": "derrotar_chefe", "meta": 1, "chefe": "destruidor",
 		"objetivo": "Derrote o Destruidor",
 		"antes": [
 			["vermelha", "O Vulcão esconde a minha maior arma: o Destruidor. Ele vai esmagar a sua frota!"],
@@ -275,6 +286,70 @@ const MISSOES_HISTORIA := [
 			["vermelha", "Você venceu esta batalha... mas eu ainda tenho o céu."],
 		],
 	},
+	# Capítulos 6 a 10 (v15): a guerra continua depois do Pântano.
+	{
+		# A Selva da campanha tem 2 neutras; nesta missão entram 3
+		# bases neutras próprias para o objetivo ser possível.
+		"nome": "Maré Alta", "mapa": "mapa5", "tipo": "capturar", "meta": 3,
+		"neutras": [Vector2(-26, 6), Vector2(0, -8), Vector2(26, 6)],
+		"objetivo": "Capture 3 bases neutras",
+		"antes": [
+			["azul", "A maré subiu na Selva e abriu três postos novos. Capture as três bases neutras antes que a General feche o rio."],
+			["vermelha", "Três bases, Comandante? Você vai se afogar tentando."],
+		],
+		"depois": [
+			["azul", "As três bases são nossas. O rio da Selva está aberto."],
+			["vermelha", "Aproveite a maré... ela sempre baixa."],
+		],
+	},
+	{
+		"nome": "Noite sem Fim", "mapa": "mapa6", "tipo": "sobreviver", "meta": 240,
+		"objetivo": "Sobreviva 4 minutos defendendo sua base",
+		"antes": [
+			["vermelha", "No Pântano, a noite não acaba, Comandante. Quatro minutos vão parecer uma eternidade."],
+			["azul", "Então seguramos a base até o amanhecer. Quatro minutos, sem recuar."],
+		],
+		"depois": [
+			["azul", "Quatro minutos de pé. A noite do Pântano finalmente acabou."],
+			["vermelha", "Você sobreviveu... desta vez."],
+		],
+	},
+	{
+		"nome": "Duelo Orbital", "mapa": "mapa7", "tipo": "derrotar_tropas", "meta": 25,
+		"objetivo": "Destrua 25 tropas inimigas",
+		"antes": [
+			["vermelha", "Minha frota orbital vai cobrir o céu de destroços, Comandante."],
+			["azul", "Pode mandar: destrua 25 tropas inimigas e a órbita fica limpa."],
+		],
+		"depois": [
+			["azul", "Vinte e cinco tropas destruídas. A Estação Orbital está em silêncio."],
+			["vermelha", "Minha frota... eu ainda tenho a cidade."],
+		],
+	},
+	{
+		"nome": "O Cerco", "mapa": "mapa8", "tipo": "derrotar_chefe", "meta": 1, "chefe": "rainha",
+		"objetivo": "Derrote a Rainha da Colmeia",
+		"antes": [
+			["azul", "A General se refugiou na Cidade em Ruínas e soltou a Rainha da Colmeia entre os prédios."],
+			["vermelha", "A Rainha cerca cada rua, Comandante. Ninguém passa pelo cerco."],
+		],
+		"depois": [
+			["azul", "A Rainha da Colmeia caiu. O cerco da cidade quebrou."],
+			["vermelha", "Então venha para a última batalha... se tiver coragem."],
+		],
+	},
+	{
+		"nome": "A Última Batalha", "mapa": "mapa8", "tipo": "capturar_todas", "meta": 3,
+		"objetivo": "Capture todas as bases neutras antes de destruir a base inimiga",
+		"antes": [
+			["azul", "Última batalha, na Cidade em Ruínas. Capture todas as bases neutras primeiro: a General não pode escapar de novo."],
+			["vermelha", "Se destruir a minha base antes de tomar a cidade, eu sumo entre as ruínas."],
+		],
+		"depois": [
+			["azul", "Todas as bases capturadas e a base inimiga destruída. As oito terras estão livres!"],
+			["vermelha", "Você venceu, Comandante... desta vez."],
+		],
+	},
 ]
 
 ## Missões diárias (v4): as mesmas 3 para todo mundo naquele dia,
@@ -289,7 +364,8 @@ const MISSOES := {
 
 const ORDEM_MISSOES := ["vencer_batalha", "capturar_neutras", "onda5"]
 
-## Conquistas e troféus (v6): 10 conquistas persistidas no config.
+## Conquistas e troféus (v6; 22 conquistas na v15), persistidas
+## no config.
 ## recompensa: moedas ao desbloquear (Magnata paga +100, as outras +50).
 ## "tipo" diz onde a condição é checada: "estat" lê Jogo.estatisticas,
 ## "progresso" lê o progresso geral (naves, moedas, mapas).
@@ -307,7 +383,9 @@ const CONQUISTAS := {
 	"colecionador": {"nome": "Colecionador Iniciante", "descricao": "Tenha 3 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 3},
 	"magnata": {"nome": "Magnata", "descricao": "Junte 2000 moedas de uma vez.", "recompensa": 100, "tipo": "progresso", "chave": "moedas", "meta": 2000},
 	"conquistador": {"nome": "Conquistador", "descricao": "Capture 10 bases neutras no total.", "recompensa": 50, "tipo": "estat", "chave": "bases_capturadas", "meta": 10},
-	"explorador": {"nome": "Explorador", "descricao": "Desbloqueie os 7 mapas.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 7},
+	# Na v15 o Explorador passou a pedir os 8 mapas; quem já tinha
+	# desbloqueado com 7 mantém a conquista (o id é o mesmo).
+	"explorador": {"nome": "Explorador", "descricao": "Desbloqueie os 8 mapas.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 8},
 	"cacador_rainha": {"nome": "Caçador da Rainha", "descricao": "Derrote a Rainha da Colmeia no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "rainha_derrotados", "meta": 1},
 	"destruidor_titas": {"nome": "Destruidor de Titãs", "descricao": "Derrote o Titã de Aço no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "tita_derrotados", "meta": 1},
 	"campeao_torneio": {"nome": "Campeão do Torneio", "descricao": "Vença as 5 rodadas do Torneio.", "recompensa": 50, "tipo": "progresso", "chave": "torneios_vencidos", "meta": 1},
@@ -323,9 +401,15 @@ const CONQUISTAS := {
 	"guardiao": {"nome": "Guardião", "descricao": "Vença a Sobrevivência 2P cooperativo.", "recompensa": 50, "tipo": "progresso", "chave": "sobrevivencia_2p_vencidas", "meta": 1},
 	"rei_torneio_2p": {"nome": "Rei do Torneio 2P", "descricao": "Vença o Torneio Versus 2P (melhor de 3).", "recompensa": 50, "tipo": "progresso", "chave": "torneios_versus_vencidos", "meta": 1},
 	"exterminador_chefes": {"nome": "Exterminador de Chefes", "descricao": "Derrote os 5 chefes diferentes (em qualquer modo).", "recompensa": 50, "tipo": "progresso", "chave": "chefes_tipos", "meta": 5},
+	# Conquistas novas da v15 (+50 moedas cada): total passa a 22.
+	# "Colecionador Supremo" é retroativa (verificar_conquistas no load).
+	"defensor_lendario": {"nome": "Defensor Lendário", "descricao": "Chegue à onda 15 na Defesa da Base (1P ou 2P).", "recompensa": 50, "tipo": "progresso", "chave": "defesa_maior_onda", "meta": 15},
+	"historiador": {"nome": "Historiador", "descricao": "Complete os 10 capítulos das Missões da História.", "recompensa": 50, "tipo": "progresso", "chave": "capitulos_historia", "meta": 10},
+	"colecionador_supremo": {"nome": "Colecionador Supremo", "descricao": "Tenha as 11 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 11},
+	"guardiao_cidade": {"nome": "Guardião da Cidade", "descricao": "Vença o Mapa 8 - Cidade em Ruínas.", "recompensa": 50, "tipo": "progresso", "chave": "mapa8_vencidos", "meta": 1},
 }
 
-const ORDEM_CONQUISTAS := ["primeira_vitoria", "veterano", "imparavel", "cacador_chefes", "sobrevivente", "dificil_e_facil", "colecionador", "magnata", "conquistador", "explorador", "cacador_rainha", "destruidor_titas", "campeao_torneio", "cacador_lendario", "colecionador_5", "guardiao", "rei_torneio_2p", "exterminador_chefes"]
+const ORDEM_CONQUISTAS := ["primeira_vitoria", "veterano", "imparavel", "cacador_chefes", "sobrevivente", "dificil_e_facil", "colecionador", "magnata", "conquistador", "explorador", "cacador_rainha", "destruidor_titas", "campeao_torneio", "cacador_lendario", "colecionador_5", "guardiao", "rei_torneio_2p", "exterminador_chefes", "defensor_lendario", "historiador", "colecionador_supremo", "guardiao_cidade"]
 
 ## Torneio / liga (v9): 5 rodadas contra a IA com dificuldade
 ## crescente (rodada 1 Fácil no Mapa 1 ... rodada 5 Difícil no Mapa 5).
@@ -396,6 +480,9 @@ const MUSICAS := {
 	# Tema da Estação Orbital (v12): eletrônica lenta — notas
 	# agudas e espaçadas sobre graves longos, sem tambor.
 	"orbital": {"nome": "Órbita", "notas": [[1318.0, 0.6], [0.0, 0.3], [1046.0, 0.6], [0.0, 0.3], [784.0, 0.9], [880.0, 0.6], [0.0, 0.3], [1046.0, 0.9], [1174.0, 0.6], [0.0, 0.3], [880.0, 0.6], [659.0, 1.2], [0.0, 0.6]], "tambor": false},
+	# Tema da Cidade em Ruínas (v15): tensa e urbana — notas graves
+	# curtas com tambor, como sirenes longe entre os prédios.
+	"cidade": {"nome": "Sirenes da Cidade", "notas": [[196.0, 0.28], [196.0, 0.28], [233.0, 0.28], [196.0, 0.28], [165.0, 0.42], [0.0, 0.14], [196.0, 0.28], [262.0, 0.28], [233.0, 0.28], [208.0, 0.42], [196.0, 0.28], [147.0, 0.28], [165.0, 0.56], [0.0, 0.28]], "tambor": true},
 }
 
 const CORES_DONO := {
@@ -424,7 +511,7 @@ const ORDEM_DESAFIOS := ["vencer_dificil", "derrotar_destruidor", "capturar_neut
 ## Cada fala é ["azul"|"vermelha", texto].
 const HISTORIA := {
 	"mapa1": [
-		["azul", "A General Vermelha tomou as sete terras. Começamos aqui, na Planície — a primeira batalha da reconquista."],
+		["azul", "A General Vermelha tomou as oito terras. Começamos aqui, na Planície — a primeira batalha da reconquista."],
 		["vermelha", "Você acha mesmo que vai me parar, Comandante? Minhas bases cobrem todo o mapa."],
 		["azul", "Cada base neutra que eu capturar me deixa mais forte. Vamos lá."],
 	],
@@ -447,22 +534,29 @@ const HISTORIA := {
 	# Mapa 6 - Pântano (v10): a General se esconde no pântano.
 	"mapa6": [
 		["azul", "O Pântano... a névoa esconde tudo. É aqui que a General se esconde."],
-		["vermelha", "Você me achou. Mas o Pântano é meu — e o mais forte dos meus exércitos está aqui."],
-		["azul", "Então é aqui que a guerra termina. Pelas seis terras!"],
+		["vermelha", "Você me achou. Mas o Pântano é meu — e um dos mais fortes dos meus exércitos está aqui."],
+		["azul", "Então lutamos aqui. Pelas terras que faltam!"],
 	],
 	# Mapa 7 - Estação Orbital (v12): a General fugiu para a
-	# estação orbital; o final da campanha é vencer este mapa.
+	# estação orbital. Na v15, vencê-la só abre caminho para a cidade.
 	"mapa7": [
-		["vermelha", "Você tomou as seis terras, Comandante... mas o céu ainda é meu. A Estação Orbital é a minha última fortaleza!"],
-		["azul", "Então subimos. A guerra termina aqui em cima, General."],
+		["vermelha", "Você tomou as terras lá embaixo, Comandante... mas o céu ainda é meu. A Estação Orbital é a minha fortaleza!"],
+		["azul", "Então subimos. Depois daqui, só resta o seu refúgio na cidade."],
 		["vermelha", "Venha, então. Meus canhões orbitais estão apontados para você."],
+	],
+	# Mapa 8 - Cidade em Ruínas (v15): a General se refugia na
+	# cidade; o final da campanha é vencer este mapa.
+	"mapa8": [
+		["vermelha", "A órbita caiu, mas a Cidade em Ruínas ainda é minha. Cada rua quebrada é uma armadilha, Comandante."],
+		["azul", "Então é aqui que a guerra termina. As oito terras vão ficar livres."],
+		["vermelha", "Venha para a última batalha, então. Não vou entregar a cidade sem lutar."],
 	],
 }
 
-## Final da campanha (v7, atualizado na v12): ao vencer o Mapa 7 -
-## Estação Orbital. Antes era ao vencer o Mapa 6 - Pântano.
+## Final da campanha (v7; na v15 ao vencer o Mapa 8 - Cidade em
+## Ruínas). Antes era ao vencer o Mapa 7 - Estação Orbital.
 const HISTORIA_FINAL := [
-	["azul", "A guerra acabou. As sete terras — e o céu — estão livres!"],
+	["azul", "A guerra acabou. As oito terras estão livres!"],
 	["vermelha", "Você venceu, Comandante... desta vez. Mas eu voltarei."],
 	["azul", "Que venha. O AirMech 3D estará pronto."],
 ]

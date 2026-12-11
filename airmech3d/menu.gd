@@ -17,11 +17,11 @@ func _ready() -> void:
 	Terreno.definir_tema(tema_menu)
 	Terreno.definir_bases(Terreno.POS_BASES)
 	add_child(Efeitos.criar_ambiente(tema_menu, Jogo.qualidade))
-	if Jogo.qualidade > 0:
-		var clima := Efeitos.criar_clima(tema_menu, Jogo.qualidade)
-		# Preso à câmera (que orbita): o clima acompanha a vista.
-		add_child(clima)
-		_clima_menu = clima
+	var clima := Efeitos.criar_clima(tema_menu, Jogo.qualidade)
+	# Preso à câmera (que orbita): o clima acompanha a vista.
+	# Qualidade Baixa reduz as partículas (v15), sem sumir de vez.
+	add_child(clima)
+	_clima_menu = clima
 	Sons.tocar_musica(tema_menu)
 	var luz := Efeitos.criar_luz(tema_menu, Jogo.qualidade)
 	add_child(luz)
@@ -140,7 +140,7 @@ func _construir_ui() -> void:
 	rot_patente.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
 	v.add_child(rot_patente)
 	var rodape := Label.new()
-	rodape.text = "Godot 4.6  •  v14  •  RTS / Tower Offense 3D"
+	rodape.text = "Godot 4.6  •  v15  •  RTS / Tower Offense 3D"
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rodape.add_theme_font_size_override("font_size", 14)
 	rodape.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))

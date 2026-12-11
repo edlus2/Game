@@ -45,6 +45,8 @@ func _ready() -> void:
 	# Sons novos da v6 (todos sintetizados por código, sem arquivos).
 	_streams["conquista"] = _gerar_tom([523.0, 659.0, 784.0, 1046.0, 1319.0], 0.6, 0.6, false)
 	_streams["construir"] = _gerar_tom([220.0, 330.0, 440.0], 0.3, 0.6, false)
+	# Trovão do Pântano (v15): estrondo grave sintetizado.
+	_streams["trovao"] = _gerar_trovao()
 	aplicar_volumes()
 
 ## Volumes separados (v7): música e efeitos com volume próprio
@@ -69,6 +71,34 @@ func _gerar_tom(freqs: Array, dur: float, volume: float, ruido: bool) -> AudioSt
 			s = s * 0.5 + randf_range(-0.5, 0.5)
 		var env := 1.0 - float(i) / float(n)
 		var v := int(clampf(s * env * volume, -1.0, 1.0) * 32767.0)
+		dados.encode_s16(i * 2, v)
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = taxa
+	wav.stereo = false
+	wav.data = dados
+	return wav
+
+## Trovão (v15): ruído filtrado bem grave com ataque rápido e
+## cauda longa de estrondo, sem arquivo de áudio.
+func _gerar_trovao() -> AudioStreamWAV:
+	var taxa := 22050
+	var dur := 1.6
+	var n := int(taxa * dur)
+	var dados := PackedByteArray()
+	dados.resize(n * 2)
+	var filtrado := 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 15015
+	for i in range(n):
+		var t := float(i) / taxa
+		# Filtro passa-baixas simples: sobra só o estrondo grave.
+		filtrado = lerpf(filtrado, rng.randf_range(-1.0, 1.0), 0.045)
+		var ataque := minf(1.0, t / 0.035)
+		var cauda := exp(-t * 2.4)
+		var grave := sin(TAU * 46.0 * t) * 0.35 * cauda
+		var s := (filtrado * 1.9 + grave) * ataque * cauda
+		var v := int(clampf(s, -1.0, 1.0) * 32767.0)
 		dados.encode_s16(i * 2, v)
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS

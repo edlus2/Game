@@ -113,8 +113,11 @@ func _ready() -> void:
 		else:
 			subt.text = "Você sobreviveu a %d ondas." % Jogo.ondas_sobrevividas if vitoria else "Sua base foi destruída na onda %d." % maxi(1, Jogo.ondas_sobrevividas + 1)
 	elif Jogo.modo == "defesa":
-		# Defesa da Base (v12): ondas sobrevividas e recorde.
-		subt.text = "Você sobreviveu a %d ondas. Recorde: %d ondas." % [Jogo.ondas_sobrevividas, Jogo.defesa_recorde]
+		# Defesa da Base (v12; 2P na v15): ondas e recorde do formato.
+		if Jogo.defesa_2p:
+			subt.text = "Vocês defenderam juntos por %d ondas. Recorde 2P: %d ondas." % [Jogo.ondas_sobrevividas, Jogo.defesa_recorde_2p]
+		else:
+			subt.text = "Você sobreviveu a %d ondas. Recorde: %d ondas." % [Jogo.ondas_sobrevividas, Jogo.defesa_recorde]
 	elif Jogo.modo == "missao":
 		# Missões da História (v12): objetivo cumprido ou o motivo
 		# da falha (a batalha guarda em missao_motivo_falha).
@@ -131,7 +134,7 @@ func _ready() -> void:
 	conteudo.add_child(subt)
 	var minutos := int(Jogo.tempo_partida) / 60
 	var segundos := int(Jogo.tempo_partida) % 60
-	var modo_txt := "Torneio Versus 2P" if Jogo.modo == "torneio_versus" else ("Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência 2P" if Jogo.modo == "sobrevivencia" and Jogo.dois_jogadores else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else ("Torneio" if Jogo.modo == "torneio" else ("Boss Rush" if Jogo.modo == "boss_rush" else ("Defesa da Base" if Jogo.modo == "defesa" else ("Missão da História" if Jogo.modo == "missao" else ("Personalizado" if Jogo.modo == "personalizado" else "Batalha Rápida"))))))))))))
+	var modo_txt := "Torneio Versus 2P" if Jogo.modo == "torneio_versus" else ("Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência 2P" if Jogo.modo == "sobrevivencia" and Jogo.dois_jogadores else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else ("Torneio" if Jogo.modo == "torneio" else ("Boss Rush" if Jogo.modo == "boss_rush" else ("Defesa da Base 2P" if Jogo.modo == "defesa" and Jogo.defesa_2p else ("Defesa da Base" if Jogo.modo == "defesa" else ("Missão da História" if Jogo.modo == "missao" else ("Personalizado" if Jogo.modo == "personalizado" else "Batalha Rápida")))))))))))))
 	var linhas: Array = [
 		"Modo: %s  •  Mapa: %s  •  Dificuldade: %s" % [modo_txt, Jogo.mapa, String(Dados.DIFICULDADES[Jogo.dificuldade_ultima]["nome"]) if Jogo.dificuldade_ultima != "" and Dados.DIFICULDADES.has(Jogo.dificuldade_ultima) else Jogo.nome_dificuldade()],
 		"Tempo de partida: %02d:%02d" % [minutos, segundos],
@@ -151,7 +154,7 @@ func _ready() -> void:
 		linhas.append("Ondas sobrevividas: %d" % Jogo.ondas_sobrevividas)
 	# Defesa da Base (v12): ondas, moedas e recorde.
 	if Jogo.modo == "defesa":
-		linhas.append("Ondas sobrevividas: %d  •  Recorde: %d ondas" % [Jogo.ondas_sobrevividas, Jogo.defesa_recorde])
+		linhas.append("Ondas sobrevividas: %d  •  Recorde%s: %d ondas" % [Jogo.ondas_sobrevividas, " 2P" if Jogo.defesa_2p else "", Jogo.defesa_recorde_atual()])
 	# Missões da História (v12): capítulo, recompensa e próximo.
 	if Jogo.modo == "missao":
 		var info_l := Jogo.missao_info(Jogo.missao_capitulo)
@@ -183,8 +186,8 @@ func _ready() -> void:
 		linhas.append("Jogador 1 — %d base(s) • %d tropas • %d dano" % [Jogo.capturas_p1, Jogo.tropas_p1, int(Jogo.dano_p1)])
 		linhas.append("Jogador 2 — %d base(s) • %d tropas • %d dano" % [Jogo.capturas_p2, Jogo.tropas_p2, int(Jogo.dano_p2)])
 	# Cooperativo (v6): quem capturou mais bases neutras.
-	if Jogo.dois_jogadores and Jogo.modo == "sobrevivencia":
-		# Sobrevivência 2P (v10): dano e tropas de cada jogador.
+	if Jogo.dois_jogadores and (Jogo.modo == "sobrevivencia" or Jogo.modo == "defesa"):
+		# Sobrevivência 2P (v10) e Defesa 2P (v15): os dois jogadores.
 		linhas.append("Jogador 1 — %d dano • %d tropas" % [int(Jogo.dano_p1), Jogo.tropas_p1])
 		linhas.append("Jogador 2 — %d dano • %d tropas" % [int(Jogo.dano_p2), Jogo.tropas_p2])
 		if Jogo.dano_p1 > Jogo.dano_p2:
@@ -367,8 +370,12 @@ func _ao_jogar_novamente() -> void:
 	elif Jogo.modo == "personalizado":
 		Jogo.iniciar_personalizado()
 	elif Jogo.modo == "defesa":
-		# Defesa da Base (v12): recomeça da onda 1.
-		Jogo.iniciar_defesa()
+		# Defesa da Base (v12; 2P na v15): recomeça da onda 1
+		# no mesmo formato (1P ou 2P cooperativo).
+		if Jogo.defesa_2p:
+			Jogo.iniciar_defesa_2p()
+		else:
+			Jogo.iniciar_defesa()
 	elif Jogo.modo == "missao":
 		# Missões da História (v12): repete o mesmo capítulo (com o
 		# diálogo de antes de novo).

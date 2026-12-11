@@ -20,6 +20,11 @@ var e_jogador: bool = false
 var jogador_num: int = 1 # 1P ou 2P no cooperativo (v6).
 var cor_principal: Color = Color(0.25, 0.55, 1.0) # Cor visível da nave (skin, se jogador).
 var modo: String = "nave" # "nave" | "mech"
+# Vitrine 3D da loja (v15): modelo só visual girando no painel.
+# Sem colisão, sem barra de HP, sem física e sem tomar dano.
+var vitrine := false
+var vitrine_nave_id := ""
+var vitrine_skin_id := ""
 
 const ALTURA_MIN := 2.0
 const ALTURA_MAX := 13.0
@@ -117,6 +122,18 @@ var _escala_visual_base := Vector3.ONE
 var _escala_mech_base := Vector3.ONE
 
 func _ready() -> void:
+	if vitrine:
+		# Vitrine da loja (v15): só o visual da nave/skin escolhida.
+		e_jogador = true
+		_construir_visual()
+		if _rastro_motor != null:
+			_rastro_motor.emitting = false
+		if _fumaca_hp != null:
+			_fumaca_hp.emitting = false
+		set_meta("vitrine", true)
+		set_meta("vitrine_nave_id", _nave_id())
+		set_meta("vitrine_skin_id", _skin_id())
+		return
 	# A nave do jogador usa os atributos da nave equipada na loja.
 	# No cooperativo (v6), o jogador 2 usa a segunda nave possuída.
 	if e_jogador and Dados.NAVES.has(_nave_id()):
@@ -170,9 +187,25 @@ func esta_morto() -> bool:
 ## Nave que esta unidade usa: a equipada (P1) ou a segunda
 ## possuída (P2 no cooperativo, v6).
 func _nave_id() -> String:
+	if vitrine and Dados.NAVES.has(vitrine_nave_id):
+		return vitrine_nave_id
 	if jogador_num == 2:
 		return Jogo.nave_p2_id()
 	return Jogo.nave_equipada
+
+## Skin visível: a da vitrine (v15) ou a equipada do jogador.
+func _skin_id() -> String:
+	if vitrine and Dados.SKINS.has(vitrine_skin_id):
+		return vitrine_skin_id
+	return Jogo.skin_equipada
+
+## Animação da vitrine (v15): luzes, chamas e skin animada, sem
+## física nem movimento — quem gira é o pivô da loja.
+func atualizar_vitrine(delta: float) -> void:
+	if not vitrine:
+		return
+	_atualizar_visual(delta)
+	_atualizar_skin(delta)
 
 func e_mech() -> bool:
 	return modo == "mech"
@@ -325,10 +358,10 @@ func _construir_visual() -> void:
 	add_child(_visual)
 	# Nave do jogador: cor da skin equipada; jogador 2 (v6): verde,
 	# para distinguir do P1. Inimigo: vermelho. Chefe: cor do tipo.
-	if dono == 0 and jogador_num == 2:
+	if dono == 0 and jogador_num == 2 and not vitrine:
 		cor_principal = Color(0.2, 0.85, 0.4)
-	elif dono == 0 and Dados.SKINS.has(Jogo.skin_equipada):
-		cor_principal = Color(Dados.SKINS[Jogo.skin_equipada]["cor"])
+	elif (vitrine or dono == 0) and Dados.SKINS.has(_skin_id()):
+		cor_principal = Color(Dados.SKINS[_skin_id()]["cor"])
 	elif e_chefe:
 		cor_principal = chefe_cor
 	else:
@@ -340,8 +373,8 @@ func _construir_visual() -> void:
 	# Skin animada (v11): só a nave do Jogador 1 anima (o P2 é verde
 	# fixo e o inimigo é vermelho). O material fica guardado para o
 	# _physics_process pulsar a cor/emissão.
-	if dono == 0 and jogador_num == 1 and Dados.SKINS.has(Jogo.skin_equipada):
-		_skin_efeito = String(Dados.SKINS[Jogo.skin_equipada].get("efeito", ""))
+	if (vitrine or (dono == 0 and jogador_num == 1)) and Dados.SKINS.has(_skin_id()):
+		_skin_efeito = String(Dados.SKINS[_skin_id()].get("efeito", ""))
 		if _skin_efeito != "":
 			_mat_skin = mat
 			if _skin_efeito == "neon" or _skin_efeito == "galaxia":
@@ -886,7 +919,7 @@ func _atualizar_visual(delta: float) -> void:
 		_cano_mech.position.z = -0.6 + _recuo_visual * 0.75
 
 func _physics_process(delta: float) -> void:
-	if _morto:
+	if vitrine or _morto:
 		return
 	_cooldown_ataque = maxf(0.0, _cooldown_ataque - delta)
 	_atualizar_visual(delta)
@@ -1296,7 +1329,7 @@ func _atirar() -> void:
 ## Dano recebido. "silencioso" (veneno do Leviatã, v11): sem número
 ## de dano nem faísca a cada tick — só a barra de HP mostra.
 func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> void:
-	if _morto:
+	if vitrine or _morto:
 		return
 	# Escudo ativo (poder E): bloqueia o dano por inteiro.
 	if _escudo_ativo > 0.0:
@@ -1333,4 +1366,7 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 			var pai_chefe := get_parent()
 			if pai_chefe != null and pai_chefe.has_method("tremer_camera"):
 				pai_chefe.tremer_camera(0.62, 0.58)
+			# Zoom dramático ao cair o chefe (v15), antes de liberar.
+			if pai_chefe != null and pai_chefe.has_method("chefe_caiu"):
+				pai_chefe.chefe_caiu(global_position)
 		queue_free()

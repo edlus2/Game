@@ -70,16 +70,24 @@ static func criar_ambiente(tema: String = "planicie", qualidade: int = 2) -> Wor
 	var inicio_nevoa := 98.0
 	var fim_nevoa := 265.0
 	var energia_ambiente := 0.36
+	var energia_nevoa := 0.55
+	var densidade_nevoa := 0.006
+	var nevoa_no_ceu := 0.18
 	match tema:
 		"deserto":
 			ceu.sky_top_color = Color(0.24, 0.42, 0.78)
 			ceu.sky_horizon_color = Color(1.0, 0.62, 0.34)
 			ceu.ground_bottom_color = Color(0.30, 0.20, 0.10)
 			ceu.ground_horizon_color = Color(0.92, 0.62, 0.36)
-			cor_nevoa = Color(0.96, 0.68, 0.42)
-			inicio_nevoa = 88.0
-			fim_nevoa = 235.0
-			energia_ambiente = 0.40
+			# Tempestade de areia (v15): névoa alaranjada bem mais
+			# presente, só visual (visão/alcance/IA não mudam).
+			cor_nevoa = Color(0.98, 0.58, 0.28)
+			inicio_nevoa = 52.0
+			fim_nevoa = 185.0
+			energia_ambiente = 0.42
+			energia_nevoa = 0.72
+			densidade_nevoa = 0.011
+			nevoa_no_ceu = 0.42
 		"neve":
 			ceu.sky_top_color = Color(0.34, 0.52, 0.84)
 			ceu.sky_horizon_color = Color(0.88, 0.92, 1.0)
@@ -116,6 +124,9 @@ static func criar_ambiente(tema: String = "planicie", qualidade: int = 2) -> Wor
 			inicio_nevoa = 68.0
 			fim_nevoa = 195.0
 			energia_ambiente = 0.34
+			energia_nevoa = 0.42
+			densidade_nevoa = 0.009
+			nevoa_no_ceu = 0.34
 		"orbital":
 			ceu.sky_top_color = Color(0.005, 0.01, 0.04)
 			ceu.sky_horizon_color = Color(0.04, 0.07, 0.16)
@@ -125,6 +136,20 @@ static func criar_ambiente(tema: String = "planicie", qualidade: int = 2) -> Wor
 			inicio_nevoa = 125.0
 			fim_nevoa = 370.0
 			energia_ambiente = 0.30
+		"cidade":
+			# Cidade em Ruínas (v15): céu cinza-azulado de fim de
+			# tarde, poeira no ar e horizonte quente de incêndios longe.
+			ceu.sky_top_color = Color(0.16, 0.20, 0.30)
+			ceu.sky_horizon_color = Color(0.78, 0.58, 0.42)
+			ceu.ground_bottom_color = Color(0.08, 0.08, 0.10)
+			ceu.ground_horizon_color = Color(0.38, 0.34, 0.30)
+			cor_nevoa = Color(0.62, 0.52, 0.42)
+			inicio_nevoa = 68.0
+			fim_nevoa = 210.0
+			energia_ambiente = 0.34
+			energia_nevoa = 0.58
+			densidade_nevoa = 0.008
+			nevoa_no_ceu = 0.30
 		_:
 			ceu.sky_top_color = Color(0.18, 0.45, 0.92)
 			ceu.sky_horizon_color = Color(0.68, 0.82, 0.96)
@@ -163,10 +188,10 @@ static func criar_ambiente(tema: String = "planicie", qualidade: int = 2) -> Wor
 	amb.fog_enabled = true
 	amb.fog_mode = Environment.FOG_MODE_DEPTH
 	amb.fog_light_color = cor_nevoa
-	amb.fog_light_energy = 0.55 if tema != "pantano" else 0.42
+	amb.fog_light_energy = energia_nevoa
 	amb.fog_sun_scatter = 0.22
-	amb.fog_density = 0.006 if tema != "pantano" else 0.009
-	amb.fog_sky_affect = 0.18 if tema != "pantano" else 0.34
+	amb.fog_density = densidade_nevoa
+	amb.fog_sky_affect = nevoa_no_ceu
 	amb.fog_depth_begin = inicio_nevoa
 	amb.fog_depth_end = fim_nevoa
 	amb.fog_depth_curve = 1.15
@@ -179,11 +204,12 @@ static func criar_ambiente(tema: String = "planicie", qualidade: int = 2) -> Wor
 	w.set_meta("nevoa_fim", fim_nevoa)
 	return w
 
-## Clima por mapa (v6): partículas caindo/subindo sobre o campo de
-## batalha (e no fundo do menu). O nó deve ser posicionado sobre a
-## câmera (a batalha atualiza a posição a cada frame). Planície não
-## tem clima (céu limpo). GPUParticles3D com caixa de emissão larga
-## (140 x 30 m) para cobrir a tela inteira na vista de lado.
+## Clima por mapa (v6; reforçado na v15): chuva com respingos,
+## neve com flocos maiores, tempestade de areia, brasas subindo e
+## poeira da cidade. Só visual: não muda visão, alcance nem IA.
+## O nó deve ser posicionado sobre a câmera (a batalha atualiza a
+## posição a cada frame). Planície não tem clima (céu limpo).
+## Qualidade Baixa reduz muito as partículas e desliga respingos.
 static func criar_clima(tema: String, qualidade: int = 2) -> Node3D:
 	var raiz := Node3D.new()
 	raiz.name = "Clima"
@@ -191,63 +217,173 @@ static func criar_clima(tema: String, qualidade: int = 2) -> Node3D:
 	raiz.set_meta("qualidade", qualidade)
 	match tema:
 		"neve":
-			raiz.add_child(_particulas_clima(150, 6.0, Vector3(0, -4.0, 0), Vector3(70, 2, 15), Color(0.95, 0.97, 1.0), 0.12, 0.22, Vector3.ZERO))
+			# Flocos maiores (v15) caindo com balanço lateral.
+			raiz.add_child(_particulas_clima("NeveForteV15", 280, 7.0, Vector3(1.2, -4.6, 0), Vector3(70, 2, 15), Color(0.96, 0.98, 1.0), 0.24, 0.46, Vector3.ZERO, qualidade, {"alpha": 0.92, "emissao": 0.35, "spread": 16.0, "orbita": 0.18}))
 		"deserto":
-			raiz.add_child(_particulas_clima(80, 5.0, Vector3(-9.0, 0.5, 0), Vector3(70, 6, 15), Color(0.85, 0.7, 0.45), 0.3, 0.6, Vector3.ZERO))
+			# Tempestade de areia (v15): riscos horizontais rápidos
+			# + nuvens grandes de névoa alaranjada.
+			raiz.add_child(_particulas_clima("TempestadeAreiaV15", 360, 4.5, Vector3(-31.0, 1.4, 0), Vector3(70, 7, 15), Color(0.98, 0.66, 0.34), 0.8, 1.9, Vector3.ZERO, qualidade, {"forma": "risco", "alpha": 0.50, "emissao": 0.30, "spread": 5.0, "alinhar": true}))
+			raiz.add_child(_particulas_clima("NevoaAreiaV15", 48, 7.0, Vector3(-10.0, 0.4, 0), Vector3(70, 6, 15), Color(0.96, 0.62, 0.32), 2.4, 4.8, Vector3.ZERO, qualidade, {"alpha": 0.15, "emissao": 0.18, "spread": 8.0}))
 		"vulcao":
-			# Cinzas subindo + brasas laranja subindo mais rápido.
-			raiz.add_child(_particulas_clima(90, 5.0, Vector3(0, 2.5, 0), Vector3(70, 2, 15), Color(0.4, 0.35, 0.35), 0.15, 0.3, Vector3.ZERO))
-			raiz.add_child(_particulas_clima(40, 4.0, Vector3(0, 5.0, 0), Vector3(70, 2, 15), Color(1.0, 0.45, 0.1), 0.1, 0.2, Vector3.ZERO))
+			# Cinzas subindo + brasas laranja subindo mais rápido (v15).
+			raiz.add_child(_particulas_clima("CinzasVulcaoV15", 110, 5.0, Vector3(0.6, 2.8, 0), Vector3(70, 2, 15), Color(0.42, 0.36, 0.36), 0.16, 0.34, Vector3.ZERO, qualidade, {"alpha": 0.75, "emissao": 0.10, "spread": 14.0}))
+			raiz.add_child(_particulas_clima("BrasasVulcaoV15", 150, 4.0, Vector3(0.8, 7.2, 0), Vector3(70, 2, 15), Color(1.0, 0.42, 0.08), 0.14, 0.32, Vector3(0, 1.2, 0), qualidade, {"alpha": 0.96, "emissao": 2.3, "spread": 18.0}))
 		"selva":
-			# Chuva rápida + folhas verdes caindo devagar.
-			raiz.add_child(_particulas_clima(220, 1.1, Vector3(0, -26.0, 0), Vector3(70, 8, 15), Color(0.7, 0.85, 1.0), 0.05, 0.09, Vector3.ZERO))
-			raiz.add_child(_particulas_clima(40, 7.0, Vector3(-1.5, -2.0, 0), Vector3(70, 6, 15), Color(0.25, 0.55, 0.2), 0.2, 0.35, Vector3.ZERO))
+			# Chuva forte em riscos + respingos no chão + folhas.
+			raiz.add_child(_particulas_clima("ChuvaForteV15", 440, 0.85, Vector3(-2.5, -34.0, 0), Vector3(70, 8, 15), Color(0.72, 0.86, 1.0), 0.75, 1.25, Vector3.ZERO, qualidade, {"forma": "risco", "alpha": 0.55, "emissao": 0.30, "spread": 2.0, "alinhar": true}))
+			if qualidade > 0:
+				raiz.add_child(_respingos_chuva(qualidade))
+			raiz.add_child(_particulas_clima("FolhasSelvaV15", 42, 7.0, Vector3(-1.5, -2.0, 0), Vector3(70, 6, 15), Color(0.25, 0.55, 0.2), 0.2, 0.38, Vector3.ZERO, qualidade, {"alpha": 0.9, "emissao": 0.15, "spread": 20.0}))
 		"pantano":
-			# Chuva fina (v10): muitas gotas pequenas caindo devagar,
-			# + névoa flutuando rente ao chão.
-			raiz.add_child(_particulas_clima(300, 1.6, Vector3(0, -14.0, 0), Vector3(70, 8, 15), Color(0.7, 0.85, 1.0), 0.03, 0.05, Vector3.ZERO))
-			raiz.add_child(_particulas_clima(24, 9.0, Vector3(-1.5, 0.0, 0), Vector3(70, 4, 15), Color(0.6, 0.7, 0.55), 0.8, 1.5, Vector3.ZERO))
+			# Chuva forte (v15) + respingos + névoa rente ao chão.
+			# Os relâmpagos ocasionais são disparados pela batalha.
+			raiz.add_child(_particulas_clima("ChuvaForteV15", 540, 1.0, Vector3(-1.8, -29.0, 0), Vector3(70, 8, 15), Color(0.72, 0.86, 1.0), 0.70, 1.15, Vector3.ZERO, qualidade, {"forma": "risco", "alpha": 0.52, "emissao": 0.28, "spread": 2.0, "alinhar": true}))
+			if qualidade > 0:
+				raiz.add_child(_respingos_chuva(qualidade))
+			raiz.add_child(_particulas_clima("NevoaPantanoV15", 28, 9.0, Vector3(-1.5, 0.0, 0), Vector3(70, 4, 15), Color(0.6, 0.7, 0.55), 0.9, 1.7, Vector3.ZERO, qualidade, {"alpha": 0.30, "emissao": 0.08, "spread": 10.0}))
 		"orbital":
 			# Chuva de meteoros (v12): riscos de luz rápidos e
 			# diagonais cruzando o céu da estação.
-			raiz.add_child(_particulas_clima(26, 1.4, Vector3(-22.0, -16.0, 0), Vector3(70, 10, 15), Color(1.0, 0.85, 0.6), 0.06, 0.12, Vector3.ZERO))
-			raiz.add_child(_particulas_clima(14, 2.0, Vector3(-14.0, -10.0, 0), Vector3(70, 10, 15), Color(0.7, 0.9, 1.0), 0.04, 0.08, Vector3.ZERO))
+			raiz.add_child(_particulas_clima("MeteorosOrbitalV15", 30, 1.4, Vector3(-22.0, -16.0, 0), Vector3(70, 10, 15), Color(1.0, 0.85, 0.6), 0.7, 1.2, Vector3.ZERO, qualidade, {"forma": "risco", "alpha": 0.85, "emissao": 1.6, "spread": 3.0, "alinhar": true}))
+			raiz.add_child(_particulas_clima("MeteorosAzuisV15", 16, 2.0, Vector3(-14.0, -10.0, 0), Vector3(70, 10, 15), Color(0.7, 0.9, 1.0), 0.55, 0.95, Vector3.ZERO, qualidade, {"forma": "risco", "alpha": 0.8, "emissao": 1.3, "spread": 3.0, "alinhar": true}))
+		"cidade":
+			# Poeira da Cidade em Ruínas (v15): vento horizontal
+			# cinza-areia entre os prédios, menos forte que o Deserto.
+			raiz.add_child(_particulas_clima("PoeiraCidadeV15", 190, 5.0, Vector3(-13.0, 0.8, 0), Vector3(70, 6, 15), Color(0.78, 0.70, 0.58), 0.65, 1.35, Vector3.ZERO, qualidade, {"forma": "risco", "alpha": 0.38, "emissao": 0.16, "spread": 6.0, "alinhar": true}))
+			raiz.add_child(_particulas_clima("NevoaCidadeV15", 30, 8.0, Vector3(-5.0, 0.3, 0), Vector3(70, 5, 15), Color(0.66, 0.58, 0.48), 2.0, 4.0, Vector3.ZERO, qualidade, {"alpha": 0.13, "emissao": 0.08, "spread": 8.0}))
 		_:
 			pass # Planície: céu limpo, sem clima.
+	raiz.set_meta("sistemas", raiz.get_child_count())
 	return raiz
 
-static func _particulas_clima(qtd: int, vida: float, vel: Vector3, caixa: Vector3, cor: Color, esc_min: float, esc_max: float, gravidade: Vector3) -> GPUParticles3D:
+## Respingos da chuva no chão (v15): gotinhas que pulam de volta
+## rente ao solo. O emissor fica ~13 m abaixo da raiz do clima
+## (que a batalha mantém a 14 m de altura sobre a câmera).
+static func _respingos_chuva(qualidade: int) -> GPUParticles3D:
+	var p := _particulas_clima("RespingosChuvaV15", 260, 0.38, Vector3(0, 2.6, 0), Vector3(70, 0.25, 15), Color(0.78, 0.90, 1.0), 0.07, 0.15, Vector3(0, -10.0, 0), qualidade, {"alpha": 0.75, "emissao": 0.45, "spread": 38.0})
+	p.position = Vector3(0, -13.1, 0)
+	return p
+
+static func _particulas_clima(nome: String, qtd: int, vida: float, vel: Vector3, caixa: Vector3, cor: Color, esc_min: float, esc_max: float, gravidade: Vector3, qualidade: int = 2, opcoes: Dictionary = {}) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
-	p.amount = maxi(4, int(round(float(qtd) * (0.38 if qualidade_visual() == 0 else (1.15 if qualidade_visual() >= 2 else 0.75)))))
+	p.name = nome
+	var fator := 0.28 if qualidade <= 0 else (1.15 if qualidade >= 2 else 0.75)
+	p.amount = maxi(4, int(round(float(qtd) * fator)))
 	p.lifetime = vida
 	p.preprocess = vida # Já começa cheio: sem "começar do zero".
+	p.local_coords = false
 	var mat := ParticleProcessMaterial.new()
-	mat.direction = Vector3(0, -1, 0)
-	mat.spread = 0.0
-	mat.initial_velocity_min = vel.length() * 0.8
-	mat.initial_velocity_max = vel.length() * 1.2
-	if vel.length() > 0.01:
-		mat.direction = vel.normalized()
+	mat.direction = vel.normalized() if vel.length() > 0.01 else Vector3(0, -1, 0)
+	mat.spread = float(opcoes.get("spread", 0.0))
+	mat.initial_velocity_min = vel.length() * 0.82
+	mat.initial_velocity_max = vel.length() * 1.18
 	mat.gravity = gravidade
 	mat.scale_min = esc_min
 	mat.scale_max = esc_max
-	mat.color = cor
+	var alpha := float(opcoes.get("alpha", 1.0))
+	mat.color = Color(cor.r, cor.g, cor.b, alpha)
 	mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	mat.emission_box_extents = caixa
+	if bool(opcoes.get("alinhar", false)):
+		mat.set_particle_flag(ParticleProcessMaterial.PARTICLE_FLAG_ALIGN_Y_TO_VELOCITY, true)
+	var orbita := float(opcoes.get("orbita", 0.0))
+	if orbita > 0.0:
+		mat.orbit_velocity_min = -orbita
+		mat.orbit_velocity_max = orbita
 	p.process_material = mat
-	var malha := SphereMesh.new()
-	malha.radius = 0.5
-	malha.height = 1.0
+	var emissao := float(opcoes.get("emissao", 0.4))
 	var m := StandardMaterial3D.new()
-	m.albedo_color = cor
-	m.emission_enabled = true
-	m.emission = cor
-	m.emission_energy_multiplier = 0.4
-	malha.material = m
-	p.draw_pass_1 = malha
+	m.albedo_color = Color(cor.r, cor.g, cor.b, alpha)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if alpha < 0.999:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if emissao > 0.0:
+		m.emission_enabled = true
+		m.emission = cor
+		m.emission_energy_multiplier = emissao
+	if String(opcoes.get("forma", "esfera")) == "risco":
+		# Risco alongado (chuva/areia/poeira/meteoro): caixa fina
+		# com o eixo Y alinhado à velocidade da partícula.
+		var risco := BoxMesh.new()
+		risco.size = Vector3(0.035, 1.0, 0.035)
+		risco.material = m
+		p.draw_pass_1 = risco
+	else:
+		var malha := SphereMesh.new()
+		malha.radius = 0.5
+		malha.height = 1.0
+		malha.radial_segments = 8
+		malha.rings = 4
+		malha.material = m
+		p.draw_pass_1 = malha
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.emitting = true
+	p.set_meta("qualidade", qualidade)
+	p.set_meta("quantidade_base", qtd)
 	return p
+
+## Relâmpago do Pântano (v15): raio em zigue-zague por código +
+## clarão de luz. Só visual; quem chama toca o trovão sintetizado.
+## Some sozinho em ~0,45 s e nunca bloqueia a batalha.
+static func criar_relampago(pai: Node, pos: Vector3) -> Node3D:
+	if pai == null or not pai.is_inside_tree():
+		return null
+	var raiz := Node3D.new()
+	raiz.name = "RelampagoV15"
+	pai.add_child(raiz)
+	raiz.global_position = pos
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.88, 0.94, 1.0, 0.96)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.emission_enabled = true
+	mat.emission = Color(0.78, 0.88, 1.0)
+	mat.emission_energy_multiplier = 4.0
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	# Tronco principal: do céu (y≈34) até perto do chão, em zigue-zague.
+	var pontos: Array[Vector3] = []
+	var x := 0.0
+	for i in range(9):
+		pontos.append(Vector3(x, 34.0 - float(i) * 4.1, 0))
+		x += rng.randf_range(-2.6, 2.6)
+	var segmentos := 0
+	for i in range(pontos.size() - 1):
+		_segmento_raio(raiz, pontos[i], pontos[i + 1], 0.52, mat)
+		segmentos += 1
+	# Dois galhos menores saindo do meio do tronco.
+	for galho in range(2):
+		var origem: Vector3 = pontos[2 + galho * 2]
+		var dir := Vector3(rng.randf_range(4.0, 8.0) * (1.0 if galho == 0 else -1.0), -6.0, 0)
+		_segmento_raio(raiz, origem, origem + dir * 0.55, 0.20, mat)
+		_segmento_raio(raiz, origem + dir * 0.55, origem + dir, 0.14, mat)
+		segmentos += 2
+	var clarao := OmniLight3D.new()
+	clarao.name = "ClaraoRelampagoV15"
+	clarao.position = Vector3(0, 20, 6)
+	clarao.light_color = Color(0.78, 0.88, 1.0)
+	clarao.light_energy = 5.0
+	clarao.omni_range = 95.0
+	clarao.shadow_enabled = false
+	raiz.add_child(clarao)
+	raiz.set_meta("segmentos", segmentos)
+	var tw := raiz.create_tween()
+	tw.tween_property(clarao, "light_energy", 0.0, 0.42)
+	var t := pai.get_tree().create_timer(0.48)
+	t.timeout.connect(raiz.queue_free)
+	return raiz
+
+static func _segmento_raio(pai: Node3D, a: Vector3, b: Vector3, grossura: float, mat: Material) -> void:
+	var seg := MeshInstance3D.new()
+	seg.name = "SegmentoRaioV15"
+	var caixa := BoxMesh.new()
+	caixa.size = Vector3(grossura, a.distance_to(b), grossura)
+	caixa.material = mat
+	seg.mesh = caixa
+	seg.position = (a + b) * 0.5
+	seg.rotation.z = -atan2(b.x - a.x, b.y - a.y)
+	seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(seg)
 
 ## Sol por mapa (v13): cor, ângulo e energia mudam com o tema;
 ## sombras dinâmicas com alcance para o mapa inteiro. A qualidade
@@ -280,6 +416,10 @@ static func criar_luz(tema: String = "planicie", qualidade: int = 2) -> Directio
 			luz.rotation_degrees = Vector3(-52, -42, 0)
 			luz.light_color = Color(0.88, 0.94, 1.0)
 			luz.light_energy = 1.28
+		"cidade": # Fim de tarde empoeirado entre os prédios (v15).
+			luz.rotation_degrees = Vector3(-40, -58, 0)
+			luz.light_color = Color(1.0, 0.80, 0.58)
+			luz.light_energy = 1.04
 		_: # Planície: manhã clara.
 			luz.rotation_degrees = Vector3(-52, -30, 0)
 			luz.light_color = Color(1.0, 0.94, 0.82)

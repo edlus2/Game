@@ -650,7 +650,7 @@ static func retrato_nave(nave_id: String, skin_id: String, tempo: float = 0.0) -
 	return tex
 
 ## Miniatura de tropa para o botão do deck (v14): desenho próprio
-## de cada uma das 15 tropas, na cor azul do jogador.
+## de cada uma das 17 tropas, na cor azul do jogador.
 static func miniatura_tropa(tipo: String) -> Texture2D:
 	var chave := "miniatura_tropa_" + tipo
 	if _icones.has(chave):
@@ -667,7 +667,7 @@ static func miniatura_tropa(tipo: String) -> Texture2D:
 	var laranja := Color(1.0, 0.48, 0.12)
 	# Chão.
 	_retangulo_img(img, 0.04, 0.86, 0.92, 0.07, Color(0.18, 0.34, 0.20))
-	var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico"]
+	var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico", "lanca_granadas"]
 	if infantaria:
 		var corpo := branco if tipo == "medico" else azul
 		_elipse_img(img, Vector2(0.42, 0.24), Vector2(0.13, 0.17), escuro)
@@ -703,6 +703,27 @@ static func miniatura_tropa(tipo: String) -> Texture2D:
 				_retangulo_img(img, 0.37, 0.44, 0.11, 0.24, vermelho)
 				_retangulo_img(img, 0.31, 0.50, 0.23, 0.10, vermelho)
 				_retangulo_img(img, 0.12, 0.42, 0.17, 0.30, branco)
+			"lanca_granadas":
+				# Tubo grosso inclinado, tambor e granada voando (v15).
+				_linha_img(img, Vector2(0.52, 0.58), Vector2(0.90, 0.34), 0.075, escuro)
+				_elipse_img(img, Vector2(0.58, 0.66), Vector2(0.11, 0.14), verde.darkened(0.25))
+				_elipse_img(img, Vector2(0.95, 0.24), Vector2(0.055, 0.07), verde)
+				for gx in [0.32, 0.42, 0.52]:
+					_elipse_img(img, Vector2(gx, 0.76), Vector2(0.04, 0.05), verde)
+	elif tipo == "robo_assalto":
+		# Robô de Assalto (v15): torso largo, visor, núcleo e punhos.
+		_retangulo_img(img, 0.30, 0.30, 0.38, 0.42, azul)
+		_retangulo_img(img, 0.36, 0.12, 0.26, 0.20, escuro)
+		_retangulo_img(img, 0.39, 0.19, 0.20, 0.05, Color(0.30, 0.95, 1.0))
+		_elipse_img(img, Vector2(0.49, 0.50), Vector2(0.08, 0.10), laranja)
+		_elipse_img(img, Vector2(0.24, 0.34), Vector2(0.11, 0.13), azul_claro)
+		_elipse_img(img, Vector2(0.74, 0.34), Vector2(0.11, 0.13), azul_claro)
+		_linha_img(img, Vector2(0.24, 0.44), Vector2(0.16, 0.72), 0.07, escuro)
+		_linha_img(img, Vector2(0.74, 0.44), Vector2(0.86, 0.68), 0.07, escuro)
+		_retangulo_img(img, 0.08, 0.68, 0.16, 0.16, azul)
+		_retangulo_img(img, 0.78, 0.62, 0.16, 0.16, azul)
+		_linha_img(img, Vector2(0.40, 0.72), Vector2(0.34, 0.94), 0.07, escuro)
+		_linha_img(img, Vector2(0.58, 0.72), Vector2(0.66, 0.94), 0.07, escuro)
 	elif tipo in ["tanque", "tanque_pesado", "cerco", "artilharia", "antiaerea"]:
 		var pesado := tipo == "tanque_pesado"
 		_retangulo_img(img, 0.10, 0.68, 0.72, 0.20, escuro)

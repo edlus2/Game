@@ -1,11 +1,71 @@
-# AirMech 3D — v14 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v15 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v14 (local — ainda não enviado)
+## Novidades da v15 (local — ainda não enviado)
+
+Câmera, clima, vitrine e conteúdo novo. Progresso preservado;
+preços das tropas novas são chute inicial.
+
+- **Câmera cinematográfica** (só visual): abertura da batalha com
+  voo rápido sobre o mapa (~2 s na Alta, ~1,5 s na Média, desligado
+  na Baixa), pulável com qualquer tecla ou clique; zoom dramático
+  curto quando um chefe cai; câmera lenta breve no golpe final que
+  destrói a base inimiga ou vence o Boss Rush (0,3× por 1,5 s na
+  Alta; reduzida na Média/Baixa). Nunca trava o jogo ao pular.
+- **Clima mais forte** (só visual): chuva forte com respingos no
+  chão no Pântano e na Selva; neve com flocos maiores e acúmulo
+  branco nas decorações; tempestade de areia com névoa alaranjada e
+  partículas horizontais no Deserto; relâmpagos ocasionais com
+  clarão e trovão sintetizado no Pântano; brasas subindo no Vulcão;
+  poeira urbana na Cidade. Não muda visão, alcance nem IA;
+  qualidade Baixa reduz/desliga.
+- **Vitrine 3D na loja**: painel com o modelo 3D da nave girando
+  devagar (SubViewport por código). Botão "VER NA VITRINE" em cada
+  nave/skin; skin selecionada aparece aplicada na nave equipada
+  (inclusive skins de conquista trancadas). Comprar/equipar também
+  atualiza a vitrine. Abas e rolagem continuam funcionando em
+  1152x648.
+- **Mapa 8 — Cidade em Ruínas**: ruas de asfalto com faixas,
+  prédios quebrados, postes, escombros e carros queimados por
+  código; poeira e música própria tensa ("Sirenes da Cidade").
+  Desbloqueia ao vencer a Estação Orbital; IA com spawn a cada
+  3,5 s e +100% de HP (a mais forte). A General Vermelha se refugia
+  na cidade e o final da campanha passa para o Mapa 8 ("as oito
+  terras estão livres"). "Explorador" agora pede os 8 mapas (quem
+  já tinha mantém).
+- **Novas tropas**: Robô de Assalto (700 moedas: HP 120, dano 18
+  corpo a corpo, alcance 2, vel 6, cooldown 4 s, custo $50) e
+  Lança-granadas (550 moedas: HP 55, dano 15 em área de 4 m,
+  alcance 9, vel 4, cooldown 3 s, custo $45). Terrestres, no Hangar
+  após a compra, deck máximo continua 3. Totais: 11 naves,
+  17 tropas, 8 mapas.
+- **Missões da História, capítulos 6–10**: Cap. 6 "Maré Alta"
+  (Selva: capture 3 bases neutras — o capítulo tem 3 neutras
+  próprias), Cap. 7 "Noite sem Fim" (Pântano: sobreviva 4 min),
+  Cap. 8 "Duelo Orbital" (Estação Orbital: destrua 25 tropas),
+  Cap. 9 "O Cerco" (Cidade: derrote a Rainha da Colmeia) e
+  Cap. 10 "A Última Batalha" (Cidade: capture todas as neutras
+  antes de destruir a base inimiga). Desbloqueio sequencial,
+  +150 na primeira vitória / +30 ao repetir, diálogo antes/depois
+  e objetivo no HUD.
+- **Defesa da Base 2P cooperativo**: botão "DEFESA DA BASE —
+  2 JOGADORES" nos modos; P1 e P2 defendem juntos (controles 2P de
+  sempre), energia e moedas compartilhadas, recorde 2P separado no
+  config e tela de fim mostrando os dois jogadores.
+- **Conquistas novas** (+50 moedas cada; total 22): Defensor
+  Lendário (chegar à onda 15 na Defesa, 1P ou 2P), Historiador
+  (completar os 10 capítulos), Colecionador Supremo (ter as
+  11 naves, retroativa) e Guardião da Cidade (vencer o Mapa 8).
+- **Telas**: modos em duas colunas (mapas × modos especiais) e
+  missões em duas colunas de 5 capítulos, cabendo em 1152x648;
+  editor com os 8 temas; página do portfólio atualizada para a v15
+  (envio separado, após aprovação).
+
+## Novidades da v14
 
 Segunda passada **puramente visual**, sem mudar nenhuma regra,
 preço, HP, dano, cooldown, recompensa ou desbloqueio. Progresso

@@ -611,9 +611,9 @@ func atualizar() -> void:
 			# Defesa da Base (v12): onda atual e recorde salvo.
 			_rotulo_onda.visible = true
 			if batalha.em_preparo:
-				_rotulo_onda.text = "DEFESA  •  PREPARO — ONDA %d EM %ds  •  RECORDE %d" % [batalha.onda_atual + 1, int(ceil(batalha.tempo_preparo)), Jogo.defesa_recorde]
+				_rotulo_onda.text = "DEFESA%s  •  PREPARO — ONDA %d EM %ds  •  RECORDE %d" % [" 2P" if Jogo.defesa_2p else "", batalha.onda_atual + 1, int(ceil(batalha.tempo_preparo)), Jogo.defesa_recorde_atual()]
 			else:
-				_rotulo_onda.text = "DEFESA DA BASE  •  ONDA %d  •  RECORDE %d" % [batalha.onda_atual, Jogo.defesa_recorde]
+				_rotulo_onda.text = "DEFESA DA BASE%s  •  ONDA %d  •  RECORDE %d" % [" 2P" if Jogo.defesa_2p else "", batalha.onda_atual, Jogo.defesa_recorde_atual()]
 		elif Jogo.modo == "missao":
 			# Missões da História (v12): objetivo e progresso no topo.
 			_rotulo_onda.visible = true

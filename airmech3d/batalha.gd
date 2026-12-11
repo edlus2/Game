@@ -77,12 +77,41 @@ var _intervalo_spawn_onda := 0.4
 var _zoom_atual := 1.0
 const ZOOM_MECH := 0.87
 const TEMPO_ZOOM := 0.4
+# Câmera cinematográfica (v15, só visual): voo de abertura pulável,
+# zoom curto quando um chefe cai e câmera lenta no golpe final.
+# Qualidade Baixa desliga abertura/zoom e suaviza a câmera lenta.
+var _tema_batalha := "planicie"
+var abertura_ativa := false
+var abertura_tempo := 0.0
+var abertura_duracao := 0.0
+var abertura_pulada := false
+var _abertura_inicio := Vector3(58, 30, 58)
+var _abertura_alvo_inicio := Vector3(35, 3, 0)
+var _letterbox: CanvasLayer = null
+var zoom_chefe_ativo := false
+var zoom_chefe_tempo := 0.0
+var zoom_chefe_duracao := 0.0
+var zoom_chefe_fator := 1.0
+var zoom_chefe_alvo := Vector3.ZERO
+var camera_lenta_ativa := false
+var camera_lenta_restante := 0.0
+var camera_lenta_duracao := 0.0
+var camera_lenta_fator := 1.0
+var _tempo_escala_base := 1.0
+var _ultimo_tick_real_ms := 0
+var _delta_real_frame := 0.0
+# Relâmpagos do Pântano (v15): clarão + trovão ocasional, só visual.
+var relampagos_disparados := 0
+var _tempo_relampago := -1.0
+var _flash_relampago: ColorRect = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Tema e neutras da batalha (v9): o mapa personalizado do editor
 	# traz tema e neutras próprios; os outros modos usam o mapa.
 	var tema_bat := Jogo.tema_batalha()
+	_tema_batalha = tema_bat
+	_ultimo_tick_real_ms = Time.get_ticks_msec()
 	var neutras_bat: Array = Jogo.neutras_batalha()
 	Terreno.definir_tema(tema_bat)
 	if Jogo.modo == "sobrevivencia":
@@ -112,11 +141,13 @@ func _ready() -> void:
 	# Estação Orbital (v12): planeta com anel e estrelas ao fundo.
 	if tema_bat == "orbital":
 		add_child(Efeitos.criar_ceu_orbital())
-	# Clima do mapa (v6): neve, poeira, cinzas ou chuva; a posição
-	# segue a câmera a cada frame. Qualidade baixa desliga o clima.
-	if Jogo.qualidade > 0:
-		_clima = Efeitos.criar_clima(tema_bat, Jogo.qualidade)
-		add_child(_clima)
+	# Clima do mapa (v6; reforçado na v15): a posição segue a câmera
+	# a cada frame. Qualidade Baixa reduz muito, mas não some de vez.
+	_clima = Efeitos.criar_clima(tema_bat, Jogo.qualidade)
+	add_child(_clima)
+	if tema_bat == "pantano" and Jogo.qualidade > 0:
+		_tempo_relampago = randf_range(4.5, 9.0)
+		_criar_flash_relampago()
 	# Música do mapa (v6): tema próprio, sintetizado, em loop.
 	Sons.tocar_musica(tema_bat)
 	luz = Efeitos.criar_luz(tema_bat, Jogo.qualidade)
@@ -163,11 +194,11 @@ func _ready() -> void:
 		em_preparo = true
 		tempo_preparo = Dados.DEFESA_PREPARO
 	if Jogo.modo == "missao" and String(Jogo.missao_info(Jogo.missao_capitulo).get("tipo", "")) == "derrotar_chefe":
-		# Cap. 4 "A Fúria do Vulcão" (v12): o Destruidor já entra
-		# na arena; derrotá-lo cumpre o objetivo.
-		_chefe_tipo_atual = "destruidor"
+		# Cap. 4 (Destruidor) e Cap. 9 (Rainha da Colmeia, v15): o
+		# chefe do capítulo já entra na arena; derrotá-lo cumpre.
+		_chefe_tipo_atual = String(Jogo.missao_info(Jogo.missao_capitulo).get("chefe", "destruidor"))
 		_chefe_contado = false
-		_criar_chefe("destruidor")
+		_criar_chefe(_chefe_tipo_atual)
 	# Dicas só na primeira batalha do jogador (partidas == 0), com
 	# os nomes das teclas atuais do P1 (remapeáveis, v7).
 	_dicas_textos = [
@@ -176,6 +207,7 @@ func _ready() -> void:
 		"Teclas %s/%s/%s lançam tropas — %s, %s e %s são os poderes" % [Jogo.tecla_nome_p1("tropa1"), Jogo.tecla_nome_p1("tropa2"), Jogo.tecla_nome_p1("tropa3"), Jogo.tecla_nome_p1("missil"), Jogo.tecla_nome_p1("escudo"), Jogo.tecla_nome_p1("reparo")],
 	]
 	_dicas_ativas = int(Jogo.estatisticas.get("partidas", 0)) == 0
+	_iniciar_abertura_cinematica()
 	pronto = true
 
 func _construir_terreno() -> void:
@@ -323,7 +355,177 @@ func _criar_naves() -> void:
 	nave_inimiga.definir_patrulha([Vector3(40, 0, 0), Vector3(20, 0, 6), Vector3(48, 0, -6)])
 	naves.append(nave_inimiga)
 
+## Qualquer tecla/clique pula a abertura (v15), exceto pausa.
+## O controle nunca fica preso: a batalha roda durante o voo.
+func _input(event: InputEvent) -> void:
+	if not abertura_ativa:
+		return
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		pular_abertura_cinematica()
+	elif event is InputEventKey:
+		var tecla := event as InputEventKey
+		if tecla.pressed and not tecla.echo and tecla.keycode not in [KEY_ESCAPE, KEY_P]:
+			pular_abertura_cinematica()
+
+func _iniciar_abertura_cinematica() -> void:
+	abertura_pulada = false
+	abertura_duracao = 0.0 if Jogo.qualidade <= 0 else (1.5 if Jogo.qualidade == 1 else 2.0)
+	abertura_tempo = abertura_duracao
+	abertura_ativa = abertura_duracao > 0.0
+	if not abertura_ativa:
+		_atualizar_camera(1.0)
+		return
+	_criar_letterbox()
+	if camera != null:
+		camera.global_position = _abertura_inicio
+		camera.look_at(_abertura_alvo_inicio, Vector3.UP)
+
+func pular_abertura_cinematica() -> void:
+	if not abertura_ativa:
+		return
+	abertura_ativa = false
+	abertura_pulada = true
+	abertura_tempo = 0.0
+	if _letterbox != null and is_instance_valid(_letterbox):
+		_letterbox.visible = false
+	_atualizar_camera(1.0)
+
+func _criar_letterbox() -> void:
+	_letterbox = CanvasLayer.new()
+	_letterbox.name = "LetterboxCinematicoV15"
+	_letterbox.layer = 40
+	add_child(_letterbox)
+	for topo in [true, false]:
+		var barra := ColorRect.new()
+		barra.name = "BarraCinematicaV15"
+		barra.color = Color(0, 0, 0, 0.88)
+		barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		barra.set_anchors_preset(Control.PRESET_TOP_WIDE if topo else Control.PRESET_BOTTOM_WIDE)
+		if topo:
+			barra.offset_bottom = 54
+		else:
+			barra.offset_top = -54
+		_letterbox.add_child(barra)
+	var rotulo := Label.new()
+	rotulo.name = "RotuloAberturaV15"
+	rotulo.text = "%s  •  qualquer tecla ou clique pula" % Jogo.mapa.to_upper()
+	rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rotulo.add_theme_font_size_override("font_size", 20)
+	rotulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	rotulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rotulo.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	rotulo.offset_top = 12
+	rotulo.offset_bottom = 44
+	_letterbox.add_child(rotulo)
+
+## Chefe caiu (v15): zoom dramático curto nele. Baixa desliga.
+func chefe_caiu(pos: Vector3) -> void:
+	if Jogo.qualidade <= 0:
+		zoom_chefe_ativo = false
+		return
+	zoom_chefe_ativo = true
+	zoom_chefe_tempo = 0.0
+	zoom_chefe_duracao = 0.7 if Jogo.qualidade == 1 else 1.0
+	zoom_chefe_fator = 0.80 if Jogo.qualidade == 1 else 0.68
+	zoom_chefe_alvo = pos
+
+## Câmera lenta do golpe final (v15): 0,3x por 1,5 s na Alta,
+## reduzida na Média/Baixa. Preserva a escala anterior do motor
+## (o teste roda a 1,8x) e sempre restaura ao terminar/sair.
+func iniciar_camera_lenta() -> void:
+	if camera_lenta_ativa:
+		return
+	_tempo_escala_base = Engine.time_scale
+	camera_lenta_fator = 0.6 if Jogo.qualidade <= 0 else (0.4 if Jogo.qualidade == 1 else 0.3)
+	camera_lenta_duracao = 0.7 if Jogo.qualidade <= 0 else (1.2 if Jogo.qualidade == 1 else 1.5)
+	camera_lenta_restante = camera_lenta_duracao
+	camera_lenta_ativa = true
+	Engine.time_scale = _tempo_escala_base * camera_lenta_fator
+
+func restaurar_camera_lenta() -> void:
+	if not camera_lenta_ativa:
+		return
+	camera_lenta_ativa = false
+	camera_lenta_restante = 0.0
+	Engine.time_scale = _tempo_escala_base
+
+func _atualizar_camera_lenta(delta_real: float) -> void:
+	if not camera_lenta_ativa or _pausado:
+		return
+	camera_lenta_restante -= delta_real
+	if camera_lenta_restante <= 0.0:
+		restaurar_camera_lenta()
+
+## Agenda a tela de fim esperando a câmera lenta acabar (v15),
+## com relógio real para nunca travar nem cortar o efeito.
+func _agendar_fim(atraso: float = 1.0) -> void:
+	var espera := atraso
+	if camera_lenta_ativa:
+		espera = maxf(espera, camera_lenta_restante + 0.25)
+	var t := get_tree().create_timer(espera, true, false, true)
+	t.timeout.connect(_ir_para_fim)
+
+func estado_cinematica() -> Dictionary:
+	return {
+		"abertura_ativa": abertura_ativa,
+		"abertura_duracao": abertura_duracao,
+		"abertura_pulada": abertura_pulada,
+		"zoom_chefe_ativo": zoom_chefe_ativo,
+		"zoom_chefe_fator": zoom_chefe_fator,
+		"camera_lenta_ativa": camera_lenta_ativa,
+		"camera_lenta_fator": camera_lenta_fator,
+		"camera_lenta_restante": camera_lenta_restante,
+		"relampagos": relampagos_disparados,
+	}
+
+func _criar_flash_relampago() -> void:
+	var camada := CanvasLayer.new()
+	camada.name = "FlashRelampagoV15"
+	camada.layer = 35
+	add_child(camada)
+	_flash_relampago = ColorRect.new()
+	_flash_relampago.name = "ClaraoRelampagoV15"
+	_flash_relampago.color = Color(0.82, 0.90, 1.0, 0.0)
+	_flash_relampago.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash_relampago.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flash_relampago.anchor_right = 1.0
+	_flash_relampago.anchor_bottom = 1.0
+	_flash_relampago.offset_right = 0.0
+	_flash_relampago.offset_bottom = 0.0
+	camada.add_child(_flash_relampago)
+
+## Dispara um relâmpago agora (v15): raio ao fundo, clarão na tela
+## e trovão sintetizado. Só no Pântano e fora da qualidade Baixa.
+func disparar_relampago_visual() -> bool:
+	if _tema_batalha != "pantano" or Jogo.qualidade <= 0:
+		return false
+	var x := (camera.global_position.x if camera != null else 0.0) + randf_range(-16.0, 16.0)
+	Efeitos.criar_relampago(self, Vector3(clampf(x, -72.0, 72.0), 0, -18))
+	if _flash_relampago != null and is_instance_valid(_flash_relampago):
+		_flash_relampago.color.a = 0.45
+	Sons.tocar("trovao")
+	relampagos_disparados += 1
+	_tempo_relampago = randf_range(6.0, 12.0)
+	return true
+
+func _atualizar_relampagos(delta_real: float) -> void:
+	if _flash_relampago != null and is_instance_valid(_flash_relampago) and _flash_relampago.color.a > 0.0:
+		_flash_relampago.color.a = maxf(0.0, _flash_relampago.color.a - delta_real * 1.15)
+	if _tempo_relampago < 0.0 or _pausado:
+		return
+	_tempo_relampago -= delta_real
+	if _tempo_relampago <= 0.0:
+		disparar_relampago_visual()
+
+func _exit_tree() -> void:
+	restaurar_camera_lenta()
+
 func _process(delta: float) -> void:
+	var agora_ms := Time.get_ticks_msec()
+	_delta_real_frame = clampf(float(agora_ms - _ultimo_tick_real_ms) / 1000.0, 0.0, 0.25) if _ultimo_tick_real_ms > 0 else delta
+	_ultimo_tick_real_ms = agora_ms
+	_atualizar_camera_lenta(_delta_real_frame)
+	_atualizar_relampagos(_delta_real_frame)
 	if Input.is_action_just_pressed("pausar"):
 		alternar_pausa()
 	# Versus (v7): P1 com as ações p1_* (remapeáveis) e P2 com as
@@ -394,7 +596,14 @@ func _process(delta: float) -> void:
 				_usar_poder_jogador2("escudo")
 			if Input.is_action_just_pressed("p2_poder_reparo"):
 				_usar_poder_jogador2("reparo")
-	if not pronto or _pausado or Jogo.estado != Jogo.Estado.JOGANDO:
+	if not pronto or _pausado:
+		return
+	if Jogo.estado != Jogo.Estado.JOGANDO:
+		# Fim da partida: zoom do chefe/câmera lenta/clima seguem
+		# vivos até a tela de fim, sem avançar regra nenhuma.
+		_atualizar_camera(delta)
+		if _clima != null and camera != null:
+			_clima.global_position = Vector3(camera.global_position.x, 14.0, 0)
 		return
 	Jogo.tick(delta)
 	# Treino (v8): energia infinita de verdade.
@@ -532,11 +741,48 @@ func _atualizar_camera(delta: float) -> void:
 	_zoom_atual = move_toward(_zoom_atual, alvo_zoom, (1.0 - ZOOM_MECH) * delta / TEMPO_ZOOM)
 	var cam_x := clampf(centro_x, -30.0, 30.0)
 	var desejada := Vector3(cam_x, 3.0 + 35.0 * _zoom_atual, 66.0 * _zoom_atual)
+	var alvo_olhar := Vector3(cam_x, 3.0, 0)
+	# Abertura cinematográfica (v15): voo rápido do lado inimigo até
+	# o enquadramento normal. O destino acompanha o jogador, então
+	# mover durante o voo não atrasa nem prende o controle.
+	if abertura_ativa:
+		abertura_tempo = maxf(0.0, abertura_tempo - _delta_real_frame)
+		var t := 1.0 - abertura_tempo / maxf(0.01, abertura_duracao)
+		var suave := t * t * (3.0 - 2.0 * t)
+		var controle := Vector3(0, 50, 84)
+		var a := _abertura_inicio.lerp(controle, suave)
+		var b := controle.lerp(desejada, suave)
+		camera.global_position = a.lerp(b, suave)
+		camera.look_at(_abertura_alvo_inicio.lerp(alvo_olhar, suave), Vector3.UP)
+		if abertura_tempo <= 0.0:
+			abertura_ativa = false
+			if _letterbox != null and is_instance_valid(_letterbox):
+				_letterbox.visible = false
+		_aplicar_tremida(delta)
+		return
+	# Zoom dramático ao cair o chefe (v15): aproxima nele e volta.
+	if zoom_chefe_ativo:
+		zoom_chefe_tempo += _delta_real_frame
+		var progresso := clampf(zoom_chefe_tempo / maxf(0.01, zoom_chefe_duracao), 0.0, 1.0)
+		var envelope := sin(progresso * PI)
+		var fator := lerpf(1.0, zoom_chefe_fator, envelope)
+		var centro_zoom := lerpf(cam_x, clampf(zoom_chefe_alvo.x, -68.0, 68.0), envelope)
+		desejada = Vector3(centro_zoom, 3.0 + 35.0 * _zoom_atual * fator, 66.0 * _zoom_atual * fator)
+		alvo_olhar = Vector3(centro_zoom, 3.0 + envelope * 2.0, 0)
+		if progresso >= 1.0:
+			zoom_chefe_ativo = false
 	# Foco do mini-mapa (v8): transição rápida (~0,3 s) até o ponto.
 	var taxa := 12.0 if _camera_foco_ativo else 3.0
+	if zoom_chefe_ativo:
+		taxa = 10.0
 	camera.global_position = camera.global_position.lerp(desejada, minf(1.0, delta * taxa))
-	camera.look_at(Vector3(cam_x, 3.0, 0), Vector3.UP)
-	# Tremida curta (v13): decai até zero e volta exatamente ao normal.
+	camera.look_at(alvo_olhar, Vector3.UP)
+	_aplicar_tremida(delta)
+
+## Tremida curta (v13): decai até zero e volta exatamente ao normal.
+func _aplicar_tremida(delta: float) -> void:
+	if camera == null:
+		return
 	if _tremida_tempo > 0.0:
 		_tremida_tempo = maxf(0.0, _tremida_tempo - delta)
 		var fracao := _tremida_tempo / maxf(0.01, _tremida_duracao)
@@ -620,15 +866,13 @@ func _atualizar_colina(delta: float) -> void:
 		Jogo.fim_por_colina = true
 		Jogo.terminar("vitoria")
 		Sons.tocar("vitoria")
-		var t := get_tree().create_timer(1.0)
-		t.timeout.connect(_ir_para_fim)
+		_agendar_fim()
 	elif float(tempo_colina[1]) >= Dados.COLINA_TEMPO_VITORIA:
 		_fim_agendado = true
 		Jogo.fim_por_colina = true
 		Jogo.terminar("derrota")
 		Sons.tocar("derrota")
-		var t2 := get_tree().create_timer(1.0)
-		t2.timeout.connect(_ir_para_fim)
+		_agendar_fim()
 
 func _ao_base_capturada(_base: Base, _novo_dono: int) -> void:
 	if not _base.e_principal:
@@ -745,6 +989,12 @@ func _remover_torretas_da_base(b: Base) -> void:
 func _ao_base_destruida(base: Base) -> void:
 	if not base.e_principal:
 		return
+	# Câmera lenta no golpe final (v15): destruir a base inimiga
+	# (ou qualquer principal no torneio versus). Na missão de
+	# capturar todas, destruir cedo é falha — sem câmera lenta.
+	var falha_capturar_todas := Jogo.modo == "missao" and base.dono == 1 and String(Jogo.missao_info(Jogo.missao_capitulo).get("tipo", "")) == "capturar_todas" and neutras_do_jogador() < int(Jogo.missao_info(Jogo.missao_capitulo).get("meta", 2))
+	if not falha_capturar_todas and (base.dono == 1 or (Jogo.modo == "torneio_versus" and Jogo.torneio_versus_ativo)):
+		iniciar_camera_lenta()
 	# Torneio versus 2P (v11): espera um instante antes de fechar a
 	# partida — se a OUTRA base principal também cair nesse tempo,
 	# é empate (não conta ponto e a partida se repete).
@@ -752,7 +1002,7 @@ func _ao_base_destruida(base: Base) -> void:
 		if _fim_agendado:
 			return
 		_fim_agendado = true
-		var t_empate := get_tree().create_timer(0.6)
+		var t_empate := get_tree().create_timer(0.6, true, false, true)
 		t_empate.timeout.connect(_resolver_fim_torneio_versus)
 		return
 	if _fim_agendado:
@@ -774,8 +1024,7 @@ func _ao_base_destruida(base: Base) -> void:
 	else:
 		Jogo.terminar("vitoria")
 		Sons.tocar("vitoria")
-	var t := get_tree().create_timer(1.0)
-	t.timeout.connect(_ir_para_fim)
+	_agendar_fim()
 
 ## Fecha a partida do torneio versus (v11): as duas bases caídas =
 ## empate (sem terminar a partida: sem ponto, sem moedas, repete);
@@ -799,17 +1048,17 @@ func _resolver_fim_torneio_versus() -> void:
 	else:
 		_fim_agendado = false
 		return
-	var t := get_tree().create_timer(1.0)
-	t.timeout.connect(_ir_para_fim)
+	_agendar_fim()
 
 func _ir_para_fim() -> void:
+	restaurar_camera_lenta()
 	get_tree().paused = false
-	# Final da campanha (v7, atualizado na v12): ao vencer o Mapa 7
-	# - Estação Orbital, a tela de história do final aparece antes
-	# da tela de fim de partida. Antes era ao vencer o Mapa 6.
-	if Jogo.modo == "campanha" and Jogo.mapa_id == "mapa7" and Jogo.ultimo_resultado == "vitoria":
+	# Final da campanha (v7; na v15 ao vencer o Mapa 8 - Cidade em
+	# Ruínas): a tela de história do final aparece antes da tela de
+	# fim de partida. Antes era ao vencer o Mapa 7.
+	if Jogo.modo == "campanha" and Jogo.mapa_id == "mapa8" and Jogo.ultimo_resultado == "vitoria":
 		Jogo.historia_modo = "final"
-		Jogo.historia_mapa = "mapa7"
+		Jogo.historia_mapa = "mapa8"
 		get_tree().change_scene_to_file("res://historia.tscn")
 		return
 	# Missões da História (v12): vencer o capítulo mostra o diálogo
@@ -857,6 +1106,9 @@ func _composicao_onda(n: int) -> Array[String]:
 func _iniciar_onda(n: int) -> void:
 	onda_atual = n
 	_chefe_contado = false
+	if Jogo.modo == "defesa":
+		# Conquista "Defensor Lendário" (v15): conta ao ABRIR a onda.
+		Jogo.registrar_onda_defesa(n)
 	# Defesa da Base (v12): chefe a cada 5 ondas (5, 10, 15...),
 	# alternando o ciclo dos 5 chefes. Sobrevivência: chefe na
 	# onda 10 e a cada 5 depois dela.
@@ -1013,8 +1265,7 @@ func _atualizar_sobrevivencia(delta: float) -> void:
 			_fim_agendado = true
 			Jogo.terminar("vitoria")
 			Sons.tocar("vitoria")
-			var t := get_tree().create_timer(1.0)
-			t.timeout.connect(_ir_para_fim)
+			_agendar_fim()
 			return
 		em_preparo = true
 		tempo_preparo = Dados.SOBREVIVENCIA_PREPARO
@@ -1090,8 +1341,7 @@ func _atualizar_missao() -> void:
 		_fim_agendado = true
 		Jogo.terminar("vitoria")
 		Sons.tocar("vitoria")
-		var t := get_tree().create_timer(1.0)
-		t.timeout.connect(_ir_para_fim)
+		_agendar_fim()
 
 ## --- Boss Rush (v10): só chefes, um atrás do outro ---
 
@@ -1129,10 +1379,11 @@ func _atualizar_boss_rush(delta: float) -> void:
 	Jogo.chefe_boss_rush_derrotado(_chefe_tipo_atual)
 	if Jogo.boss_rush_derrotados >= Dados.ORDEM_CHEFES.size():
 		_fim_agendado = true
+		# Câmera lenta ao vencer o Boss Rush (v15).
+		iniciar_camera_lenta()
 		Jogo.terminar("vitoria")
 		Sons.tocar("vitoria")
-		var t := get_tree().create_timer(1.0)
-		t.timeout.connect(_ir_para_fim)
+		_agendar_fim()
 		return
 	# Cura parcial da nave (+50% do HP máx) antes do próximo chefe.
 	if nave_jogador != null and is_instance_valid(nave_jogador):
@@ -1303,6 +1554,7 @@ func alternar_pausa() -> void:
 	Sons.tocar("clique")
 
 func sair_para_menu() -> void:
+	restaurar_camera_lenta()
 	get_tree().paused = false
 	_pausado = false
 	# Sair no meio do torneio versus (v11) encerra sem prêmio.

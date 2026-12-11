@@ -1,6 +1,6 @@
 extends Control
 const EstiloVisual := preload("res://estilo_visual.gd")
-## Loja (v9): 4 abas — Naves, Soldados, Skins e Melhorias (upgrades
+## Loja (v9; vitrine 3D na v15): 4 abas — Naves, Soldados, Skins e Melhorias (upgrades
 ## permanentes da nave). Tudo com moedas do jogo (ganhas em batalha
 ## + bônus de lançamento da v2); nada de dinheiro real. Comprar
 ## desbloqueia; Equipar escolhe o que vai para a batalha. Sem saldo,
@@ -16,65 +16,78 @@ var _linha: GridContainer
 var _rotulo_moedas: Label
 var _botoes_aba: Dictionary = {}
 var _botoes_item: Dictionary = {}
+var _rolagem: ScrollContainer = null
+# Vitrine 3D (v15): modelo da nave/skin selecionada girando num
+# SubViewport por código, ao lado da grade (rolagem intacta).
+var _vitrine_nave_id := ""
+var _vitrine_skin_id := ""
+var _vitrine_pivo: Node3D = null
+var _vitrine_modelo: Nave = null
+var _vitrine_nome: Label = null
+var _vitrine_detalhe: Label = null
+var _vitrine_status: Label = null
+var _botoes_vitrine: Dictionary = {}
+var _cartoes: Dictionary = {}
 
 func _ready() -> void:
 	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
-	# Estrutura igual à do tutorial/opções (v7): área de rolagem com
-	# o conteúdo e o VOLTAR fixo embaixo — com 8 tropas na grade,
-	# tudo cabe em 1152x648.
+	_vitrine_nave_id = Jogo.nave_equipada
+	_vitrine_skin_id = Jogo.skin_equipada
+	# Layout v15: grade à esquerda (com rolagem) + vitrine 3D fixa
+	# à direita. Cabe em 1152x648 sem cortar o VOLTAR.
+	var margem := MarginContainer.new()
+	margem.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margem.add_theme_constant_override(lado, 14)
+	add_child(margem)
+	var horizontal := HBoxContainer.new()
+	horizontal.add_theme_constant_override("separation", 14)
+	margem.add_child(horizontal)
 	var v := VBoxContainer.new()
-	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 8)
-	add_child(v)
-	var rolagem := ScrollContainer.new()
-	rolagem.name = "RolagemLoja"
-	rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(rolagem)
-	var centro := CenterContainer.new()
-	rolagem.add_child(centro)
-	var conteudo := VBoxContainer.new()
-	conteudo.add_theme_constant_override("separation", 12)
-	conteudo.alignment = BoxContainer.ALIGNMENT_CENTER
-	centro.add_child(conteudo)
+	horizontal.add_child(v)
 	var titulo := Label.new()
 	titulo.text = "LOJA"
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 36)
+	titulo.add_theme_font_size_override("font_size", 34)
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	conteudo.add_child(titulo)
+	v.add_child(titulo)
 	_rotulo_moedas = Label.new()
 	_rotulo_moedas.name = "RotuloMoedas"
 	_rotulo_moedas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rotulo_moedas.add_theme_font_size_override("font_size", 20)
+	_rotulo_moedas.add_theme_font_size_override("font_size", 19)
 	_rotulo_moedas.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	conteudo.add_child(_rotulo_moedas)
+	v.add_child(_rotulo_moedas)
 	var abas := HBoxContainer.new()
 	abas.alignment = BoxContainer.ALIGNMENT_CENTER
 	abas.add_theme_constant_override("separation", 10)
-	conteudo.add_child(abas)
+	v.add_child(abas)
 	var grupo := ButtonGroup.new()
 	for par in [["nave", "NAVES"], ["tropa", "SOLDADOS"], ["skin", "SKINS"], ["melhoria", "MELHORIAS"]]:
 		var b := Button.new()
 		b.text = String(par[1])
-		EstiloVisual.aplicar_icone(b, "hangar" if String(par[0]) == "nave" else ("tropa" if String(par[0]) == "tropa" else ("conquistas" if String(par[0]) == "skin" else "opcoes")), 24)
+		EstiloVisual.aplicar_icone(b, "hangar" if String(par[0]) == "nave" else ("tropa" if String(par[0]) == "tropa" else ("conquistas" if String(par[0]) == "skin" else "opcoes")), 22)
 		b.toggle_mode = true
 		b.button_group = grupo
 		b.button_pressed = String(par[0]) == _aba
-		b.custom_minimum_size = Vector2(180, 46)
-		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(172, 44)
+		b.add_theme_font_size_override("font_size", 17)
 		var tipo := String(par[0])
 		b.pressed.connect(func() -> void: _trocar_aba(tipo))
 		abas.add_child(b)
 		_botoes_aba[tipo] = b
+	_rolagem = ScrollContainer.new()
+	_rolagem.name = "RolagemLoja"
+	_rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(_rolagem)
 	var centro_linha := CenterContainer.new()
-	conteudo.add_child(centro_linha)
-	# Grade de até 4 colunas (v7): com 13 tropas e 11 skins, 3-4
-	# fileiras de 4 — os nomes cabem (antes, 8 cartas de 118 px
-	# cortavam o nome e o VOLTAR caía fora da tela em 1152x648).
+	_rolagem.add_child(centro_linha)
+	# Grade de 3 colunas ao lado da vitrine (v15).
 	_linha = GridContainer.new()
-	_linha.columns = 4
+	_linha.columns = 3
 	_linha.add_theme_constant_override("h_separation", 14)
 	_linha.add_theme_constant_override("v_separation", 14)
 	centro_linha.add_child(_linha)
@@ -83,27 +96,232 @@ func _ready() -> void:
 	var b_voltar := Button.new()
 	b_voltar.text = "VOLTAR"
 	EstiloVisual.aplicar_icone(b_voltar, "voltar", 22)
-	b_voltar.custom_minimum_size = Vector2(460, 48)
+	b_voltar.custom_minimum_size = Vector2(420, 46)
 	b_voltar.add_theme_font_size_override("font_size", 18)
 	b_voltar.pressed.connect(_ao_voltar)
 	centro_botao.add_child(b_voltar)
+	horizontal.add_child(_criar_painel_vitrine())
 	# Skins por conquista (v9): quem já cumpriu a conquista antes
 	# da v9 ganha a skin na hora ao abrir a loja.
 	Jogo.verificar_skins_conquista()
 	_atualizar()
+	_selecionar_vitrine("nave", _vitrine_nave_id, false)
+
+func _process(delta: float) -> void:
+	if _vitrine_pivo != null and is_instance_valid(_vitrine_pivo):
+		_vitrine_pivo.rotation.y += delta * 0.55
+	if _vitrine_modelo != null and is_instance_valid(_vitrine_modelo):
+		_vitrine_modelo.atualizar_vitrine(delta)
+
+## Painel da vitrine 3D (v15): SubViewport próprio com luz, câmera,
+## plataforma e o modelo da nave girando devagar.
+func _criar_painel_vitrine() -> PanelContainer:
+	var painel := PanelContainer.new()
+	painel.name = "Vitrine3DLojaV15"
+	painel.custom_minimum_size = Vector2(312, 0)
+	EstiloVisual.aplicar_moldura(painel)
+	var margem := MarginContainer.new()
+	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margem.add_theme_constant_override(lado, 12)
+	painel.add_child(margem)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	margem.add_child(v)
+	var titulo := Label.new()
+	titulo.text = "VITRINE 3D"
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titulo.add_theme_font_size_override("font_size", 22)
+	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(titulo)
+	var container := SubViewportContainer.new()
+	container.name = "ContainerVitrineV15"
+	container.custom_minimum_size = Vector2(286, 302)
+	container.stretch = true
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(container)
+	var viewport := SubViewport.new()
+	viewport.name = "SubViewportVitrineV15"
+	viewport.size = Vector2i(572, 604)
+	viewport.own_world_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	container.add_child(viewport)
+	var ambiente := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.004, 0.008, 0.02)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.68, 0.92)
+	env.ambient_light_energy = 0.75
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.glow_enabled = Jogo.qualidade >= 2
+	ambiente.environment = env
+	viewport.add_child(ambiente)
+	var luz := DirectionalLight3D.new()
+	luz.rotation_degrees = Vector3(-42, -34, 0)
+	luz.light_energy = 1.25
+	luz.shadow_enabled = false
+	viewport.add_child(luz)
+	var preenchimento := OmniLight3D.new()
+	preenchimento.position = Vector3(-4, 3, 6)
+	preenchimento.light_color = Color(0.45, 0.75, 1.0)
+	preenchimento.light_energy = 1.1
+	preenchimento.omni_range = 16.0
+	viewport.add_child(preenchimento)
+	var camera := Camera3D.new()
+	camera.name = "CameraVitrineV15"
+	camera.position = Vector3(0, 2.9, 10.6)
+	camera.fov = 42.0
+	viewport.add_child(camera)
+	camera.environment = env
+	camera.look_at(Vector3(0, 1.05, 0), Vector3.UP)
+	# Plataforma e anel dourado sob a nave.
+	var plataforma := MeshInstance3D.new()
+	plataforma.name = "PlataformaVitrineV15"
+	var cilindro := CylinderMesh.new()
+	cilindro.top_radius = 3.15
+	cilindro.bottom_radius = 3.5
+	cilindro.height = 0.28
+	plataforma.mesh = cilindro
+	plataforma.position.y = -1.05
+	var mat_plataforma := StandardMaterial3D.new()
+	mat_plataforma.albedo_color = Color(0.10, 0.14, 0.22)
+	mat_plataforma.roughness = 0.45
+	mat_plataforma.metallic = 0.35
+	plataforma.material_override = mat_plataforma
+	viewport.add_child(plataforma)
+	var anel := MeshInstance3D.new()
+	anel.name = "AnelVitrineV15"
+	var toro := TorusMesh.new()
+	toro.inner_radius = 2.92
+	toro.outer_radius = 3.14
+	anel.mesh = toro
+	anel.rotation.x = PI * 0.5
+	anel.position.y = -0.88
+	var mat_anel := StandardMaterial3D.new()
+	mat_anel.albedo_color = Color(1.0, 0.78, 0.28)
+	mat_anel.emission_enabled = true
+	mat_anel.emission = Color(0.95, 0.62, 0.14)
+	mat_anel.emission_energy_multiplier = 1.4
+	anel.material_override = mat_anel
+	viewport.add_child(anel)
+	_vitrine_pivo = Node3D.new()
+	_vitrine_pivo.name = "ModeloVitrineV15"
+	_vitrine_pivo.rotation.y = 0.65
+	viewport.add_child(_vitrine_pivo)
+	_vitrine_nome = Label.new()
+	_vitrine_nome.name = "RotuloVitrineNomeV15"
+	_vitrine_nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_vitrine_nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_vitrine_nome.add_theme_font_size_override("font_size", 20)
+	_vitrine_nome.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(_vitrine_nome)
+	_vitrine_detalhe = Label.new()
+	_vitrine_detalhe.name = "RotuloVitrineDetalheV15"
+	_vitrine_detalhe.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_vitrine_detalhe.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_vitrine_detalhe.add_theme_font_size_override("font_size", 15)
+	v.add_child(_vitrine_detalhe)
+	_vitrine_status = Label.new()
+	_vitrine_status.name = "RotuloVitrineStatusV15"
+	_vitrine_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_vitrine_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_vitrine_status.add_theme_font_size_override("font_size", 16)
+	_vitrine_status.add_theme_color_override("font_color", Color(0.55, 0.95, 0.65))
+	v.add_child(_vitrine_status)
+	var dica := Label.new()
+	dica.text = "Toque em VER NA VITRINE numa nave ou skin."
+	dica.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dica.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dica.add_theme_font_size_override("font_size", 13)
+	dica.add_theme_color_override("font_color", Color(0.78, 0.84, 0.95))
+	v.add_child(dica)
+	return painel
+
+## Seleciona nave/skin na vitrine (v15) e troca o modelo na hora.
+## Nave selecionada usa a skin equipada; skin selecionada usa a
+## nave equipada com aquela skin aplicada (mesmo trancada).
+func _selecionar_vitrine(tipo: String, id: String, tocar: bool = true) -> void:
+	if tipo == "nave" and Dados.NAVES.has(id):
+		_vitrine_nave_id = id
+		_vitrine_skin_id = Jogo.skin_equipada
+	elif tipo == "skin" and Dados.SKINS.has(id):
+		_vitrine_nave_id = Jogo.nave_equipada
+		_vitrine_skin_id = id
+	else:
+		return
+	if tocar:
+		Sons.tocar("clique")
+	_atualizar_modelo_vitrine()
+	_atualizar_destaques_vitrine()
+
+func _atualizar_modelo_vitrine() -> void:
+	if _vitrine_pivo == null or not is_instance_valid(_vitrine_pivo):
+		return
+	for filho in _vitrine_pivo.get_children():
+		_vitrine_pivo.remove_child(filho)
+		filho.queue_free()
+	_vitrine_modelo = Nave.new()
+	_vitrine_modelo.name = "NaveVitrineV15"
+	_vitrine_modelo.vitrine = true
+	_vitrine_modelo.vitrine_nave_id = _vitrine_nave_id
+	_vitrine_modelo.vitrine_skin_id = _vitrine_skin_id
+	_vitrine_modelo.dono = 0
+	_vitrine_modelo.e_jogador = true
+	_vitrine_modelo.position.y = 1.1
+	_vitrine_modelo.scale = Vector3.ONE * 1.02
+	_vitrine_pivo.add_child(_vitrine_modelo)
+	_vitrine_pivo.set_meta("nave_id", _vitrine_nave_id)
+	_vitrine_pivo.set_meta("skin_id", _vitrine_skin_id)
+	var nome_nave := String(Dados.NAVES[_vitrine_nave_id]["nome"])
+	var nome_skin := String(Dados.SKINS[_vitrine_skin_id]["nome"])
+	if _vitrine_nome != null:
+		_vitrine_nome.text = "%s\nSkin: %s" % [nome_nave.to_upper(), nome_skin]
+	if _vitrine_detalhe != null:
+		_vitrine_detalhe.text = "%s\n%s" % [String(Dados.NAVES[_vitrine_nave_id]["descricao"]), "  •  ".join(PackedStringArray(_linhas_nave(_vitrine_nave_id)))]
+	if _vitrine_status != null:
+		if _vitrine_nave_id == Jogo.nave_equipada and _vitrine_skin_id == Jogo.skin_equipada:
+			_vitrine_status.text = "Equipada agora ✓"
+		elif Dados.SKINS_CONQUISTA.has(_vitrine_skin_id) and not Jogo.possui("skin", _vitrine_skin_id):
+			_vitrine_status.text = "🔒 %s" % String(Dados.SKINS_CONQUISTA[_vitrine_skin_id]["requisito"])
+		elif not Jogo.possui("nave", _vitrine_nave_id):
+			_vitrine_status.text = "Nave: %d moedas" % Jogo.preco_de("nave", _vitrine_nave_id)
+		elif not Jogo.possui("skin", _vitrine_skin_id):
+			_vitrine_status.text = "Skin: %d moedas" % Jogo.preco_de("skin", _vitrine_skin_id)
+		else:
+			_vitrine_status.text = "Já é sua — equipe no cartão."
+
+func _atualizar_destaques_vitrine() -> void:
+	for chave in _botoes_vitrine.keys():
+		var partes := String(chave).split(":")
+		var selecionado := (partes[0] == "nave" and partes[1] == _vitrine_nave_id and _aba == "nave") or (partes[0] == "skin" and partes[1] == _vitrine_skin_id and _aba == "skin")
+		var b := _botoes_vitrine[chave] as Button
+		if b != null and is_instance_valid(b):
+			b.text = "NA VITRINE ✓" if selecionado else "👁 VER NA VITRINE"
+	for chave in _cartoes.keys():
+		var partes := String(chave).split(":")
+		var selecionado := (partes[0] == "nave" and partes[1] == _vitrine_nave_id and _aba == "nave") or (partes[0] == "skin" and partes[1] == _vitrine_skin_id and _aba == "skin")
+		var painel := _cartoes[chave] as PanelContainer
+		if painel != null and is_instance_valid(painel):
+			painel.modulate = Color(1.18, 1.12, 0.92) if selecionado else Color.WHITE
 
 func _trocar_aba(tipo: String) -> void:
 	Sons.tocar("clique")
 	_aba = tipo
-	_atualizar()
+	_atualizar(false)
+	if _rolagem != null:
+		_rolagem.scroll_vertical = 0
+	_atualizar_destaques_vitrine()
 
-func _atualizar() -> void:
+func _atualizar(restaurar_rolagem: bool = true) -> void:
 	_rotulo_moedas.text = "MOEDAS: %d" % Jogo.moedas
+	var rolagem_antes := _rolagem.scroll_vertical if _rolagem != null else 0
 	for f in _linha.get_children():
+		_linha.remove_child(f)
 		f.queue_free()
 	_botoes_item.clear()
-	# Largura adaptativa para a grade de até 4 colunas (v7): 4 cartas
-	# de ~250 px por fileira, com o nome legível.
+	_botoes_vitrine.clear()
+	_cartoes.clear()
+	# Grade de 3 colunas ao lado da vitrine (v15).
 	var qtd := 0
 	match _aba:
 		"nave":
@@ -114,9 +332,9 @@ func _atualizar() -> void:
 			qtd = Dados.ORDEM_SKINS.size()
 		"melhoria":
 			qtd = Dados.ORDEM_MELHORIAS.size()
-	var colunas := mini(qtd, 4)
+	var colunas := mini(qtd, 3)
 	_linha.columns = colunas
-	var largura := clampi(int((1060 - (colunas - 1) * 14) / colunas), 110, 280)
+	var largura := clampi(int((762 - (colunas - 1) * 14) / colunas), 150, 280)
 	match _aba:
 		"nave":
 			for id in Dados.ORDEM_NAVES:
@@ -130,6 +348,15 @@ func _atualizar() -> void:
 		"melhoria":
 			for id in Dados.ORDEM_MELHORIAS:
 				_linha.add_child(_cartao_melhoria(id, largura))
+	_atualizar_destaques_vitrine()
+	if restaurar_rolagem and _rolagem != null and rolagem_antes > 0:
+		_restaurar_rolagem.call_deferred(rolagem_antes)
+
+func _restaurar_rolagem(valor: int) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _rolagem != null and is_instance_valid(_rolagem):
+		_rolagem.scroll_vertical = valor
 
 func _linhas_nave(id: String) -> Array:
 	var d: Dictionary = Dados.NAVES[id]
@@ -149,7 +376,11 @@ func _pct(mult: float) -> String:
 
 func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, tipo: String, id: String, largura: int = 280, amostra_cor: Color = Color(-1, -1, -1), travado: bool = false) -> PanelContainer:
 	var painel := PanelContainer.new()
-	painel.custom_minimum_size = Vector2(largura, 310)
+	painel.name = "CartaoLoja_%s_%s" % [tipo, id]
+	painel.set_meta("tipo", tipo)
+	painel.set_meta("item_id", id)
+	painel.custom_minimum_size = Vector2(largura, 442 if tipo in ["nave", "skin"] else 392)
+	_cartoes["%s:%s" % [tipo, id]] = painel
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	painel.add_child(v)
@@ -186,6 +417,18 @@ func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, ti
 	rot_preco.add_theme_font_size_override("font_size", 16)
 	rot_preco.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(rot_preco)
+	if tipo in ["nave", "skin"]:
+		var b_vitrine := Button.new()
+		b_vitrine.name = "BotaoVitrine_%s_%s" % [tipo, id]
+		b_vitrine.text = "👁 VER NA VITRINE"
+		b_vitrine.custom_minimum_size = Vector2(0, 38)
+		b_vitrine.add_theme_font_size_override("font_size", 14)
+		b_vitrine.clip_text = true
+		var tipo_v := tipo
+		var id_v := id
+		b_vitrine.pressed.connect(func() -> void: _selecionar_vitrine(tipo_v, id_v))
+		v.add_child(b_vitrine)
+		_botoes_vitrine["%s:%s" % [tipo, id]] = b_vitrine
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 44)
 	b.add_theme_font_size_override("font_size", 15)
@@ -236,6 +479,8 @@ func _atualizar_botao(tipo: String, id: String, b: Button) -> void:
 		b.disabled = false
 
 func _acao_item(tipo: String, id: String) -> void:
+	if tipo in ["nave", "skin"]:
+		_selecionar_vitrine(tipo, id, false)
 	if tipo == "melhoria":
 		if Jogo.comprar_melhoria(id):
 			Sons.tocar("comprar")

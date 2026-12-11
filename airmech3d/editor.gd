@@ -33,7 +33,7 @@ func _ready() -> void:
 	titulo.add_theme_font_size_override("font_size", 40)
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(titulo)
-	# Tema: os 5 temas do jogo (o terreno e o clima seguem o tema).
+	# Tema: os 8 temas do jogo (Cidade em Ruínas na v15) (o terreno e o clima seguem o tema).
 	# Os nomes vêm de Dados.MAPAS (Terreno.TEMAS só tem cores e
 	# relevo, sem nome de exibição).
 	var temas: Array = []
@@ -103,7 +103,7 @@ func _criar_grupo(pai: Control, rotulo: String, opcoes: Array, atual: Variant) -
 	pai.add_child(l)
 	var linha := HBoxContainer.new()
 	linha.alignment = BoxContainer.ALIGNMENT_CENTER
-	linha.add_theme_constant_override("separation", 10)
+	linha.add_theme_constant_override("separation", 6 if opcoes.size() > 6 else 10)
 	pai.add_child(linha)
 	var grupo := ButtonGroup.new()
 	var botoes: Dictionary = {}
@@ -114,8 +114,10 @@ func _criar_grupo(pai: Control, rotulo: String, opcoes: Array, atual: Variant) -
 		b.toggle_mode = true
 		b.button_group = grupo
 		b.button_pressed = valor == atual
-		b.custom_minimum_size = Vector2(150, 34)
-		b.add_theme_font_size_override("font_size", 16)
+		# Com 8 temas (v15), botões mais estreitos para caberem.
+		b.custom_minimum_size = Vector2(128, 34) if opcoes.size() > 6 else Vector2(150, 34)
+		b.add_theme_font_size_override("font_size", 13 if opcoes.size() > 6 else 16)
+		b.clip_text = true
 		var v2: Variant = valor
 		b.pressed.connect(func() -> void: _ao_opcao(rotulo, v2))
 		linha.add_child(b)

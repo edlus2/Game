@@ -70,6 +70,8 @@ func _process(delta: float) -> void:
 		if fonte != null and is_instance_valid(fonte):
 			f = fonte
 		if raio_area > 0.0:
+			# Explosão visível do dano em área (v15, granada inclusa).
+			Efeitos.explosao(get_parent(), alvo.global_position + Vector3(0, 0.9, 0), cor, clampf(raio_area * 0.24, 0.65, 1.25))
 			_dano_area(alvo.global_position, f)
 		elif alvo.has_method("sofrer_dano"):
 			alvo.sofrer_dano(_dano_para(alvo), f)

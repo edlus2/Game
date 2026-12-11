@@ -154,11 +154,19 @@ var torneio_versus_placar_p2: int = 0
 var torneio_versus_empate: bool = false
 var torneio_versus_campeao: int = 0
 var torneios_versus_vencidos: int = 0
-# Defesa da Base (v12): recorde de ondas sobrevividas (persistido).
-# As ondas da partida atual vivem em ondas_sobrevividas, como no
-# Sobrevivência (+20 moedas por onda no terminar()).
+# Defesa da Base (v12; 2P cooperativo na v15): recordes de ondas
+# sobrevividas 1P e 2P separados (persistidos). As ondas da partida
+# atual vivem em ondas_sobrevividas, como no Sobrevivência (+20
+# moedas por onda no terminar()). defesa_2p marca a partida atual;
+# defesa_maior_onda guarda a maior onda ALCANÇADA (1P ou 2P), para
+# a conquista "Defensor Lendário" (chegar à onda 15).
 var defesa_recorde: int = 0
-# Missões da História (v12): capítulo atual da partida (1-5),
+var defesa_recorde_2p: int = 0
+var defesa_2p: bool = false
+var defesa_maior_onda: int = 0
+# Vitórias no Mapa 8 (v15, persistido): conquista "Guardião da Cidade".
+var mapa8_vencidos: int = 0
+# Missões da História (v12; 10 capítulos na v15): capítulo atual,
 # maior capítulo desbloqueado e capítulos já concluídos
 # (persistidos). missao_motivo_falha explica a derrota na tela de
 # fim; missao_primeira_vitoria marca se a recompensa cheia entrou.
@@ -396,6 +404,11 @@ func _carregar_config() -> void:
 			mapa_personalizado["dificuldade"] = "normal"
 		# Defesa da Base e Missões da História (v12, persistidos).
 		defesa_recorde = maxi(0, int(cfg.get_value("progresso", "defesa_recorde", 0)))
+		# Defesa 2P e contadores da v15 (persistidos). Um recorde 1P
+		# antigo de 15+ ondas prova que a onda 15 já foi alcançada.
+		defesa_recorde_2p = maxi(0, int(cfg.get_value("progresso", "defesa_recorde_2p", 0)))
+		defesa_maior_onda = maxi(maxi(0, int(cfg.get_value("progresso", "defesa_maior_onda", 0))), defesa_recorde)
+		mapa8_vencidos = maxi(0, int(cfg.get_value("conquistas", "mapa8_vencidos", 0)))
 		missao_desbloqueado = clampi(int(cfg.get_value("progresso", "missao_desbloqueado", 1)), 1, Dados.MISSOES_HISTORIA.size())
 		missoes_concluidas = Array(cfg.get_value("progresso", "missoes_concluidas", []), TYPE_INT, "", null)
 	_validar_progresso()
@@ -471,6 +484,9 @@ func salvar_config() -> void:
 	cfg.set_value("conquistas", "boss_rush_vencidos", boss_rush_vencidos)
 	cfg.set_value("personalizado", "mapa", mapa_personalizado)
 	cfg.set_value("progresso", "defesa_recorde", defesa_recorde)
+	cfg.set_value("progresso", "defesa_recorde_2p", defesa_recorde_2p)
+	cfg.set_value("progresso", "defesa_maior_onda", defesa_maior_onda)
+	cfg.set_value("conquistas", "mapa8_vencidos", mapa8_vencidos)
 	cfg.set_value("progresso", "missao_desbloqueado", missao_desbloqueado)
 	cfg.set_value("progresso", "missoes_concluidas", missoes_concluidas)
 	cfg.set_value("progresso", "xp", xp)
@@ -563,7 +579,7 @@ func _process(delta: float) -> void:
 
 ## --- Conquistas e troféus (v6) ---
 
-## Checa as 10 condições e desbloqueia as cumpridas (repete até
+## Checa as 22 condições e desbloqueia as cumpridas (repete até
 ## não sobrar nenhuma: a recompensa de uma pode cumprir outra,
 ## como o Magnata). Idempotente: nunca desbloqueia duas vezes.
 func verificar_conquistas() -> void:
@@ -611,6 +627,12 @@ func _valor_conquista(tipo: String, chave: String) -> int:
 			return moedas
 		"mapas":
 			return mapas_desbloqueados.size()
+		"defesa_maior_onda":
+			return defesa_maior_onda
+		"capitulos_historia":
+			return missoes_concluidas.size()
+		"mapa8_vencidos":
+			return mapa8_vencidos
 	return 0
 
 func _desbloquear_conquista(id: String) -> void:
@@ -891,6 +913,12 @@ func tema_batalha() -> String:
 ## Posições das bases neutras da batalha (vazio no personalizado
 ## com 0 neutras; as do mapa da campanha, nos outros modos).
 func neutras_batalha() -> Array:
+	if modo == "missao":
+		# Missão com neutras próprias (v15, Cap. 6): só aquela
+		# missão muda; o mapa da campanha continua igual.
+		var info := missao_info(missao_capitulo)
+		if info.has("neutras"):
+			return (info["neutras"] as Array).duplicate()
 	if modo == "boss_rush":
 		# Boss Rush (v10): arena da Planície sem bases neutras —
 		# só as duas bases principais.
@@ -1016,16 +1044,36 @@ func encerrar_torneio_versus() -> void:
 func partida_torneio_versus() -> int:
 	return torneio_versus_placar_p1 + torneio_versus_placar_p2 + 1
 
-## --- Defesa da Base (v12) ---
+## --- Defesa da Base (v12; 2P na v15) ---
 
 ## Defesa da Base: ondas infinitas contra a base da esquerda, na
 ## Planície, com as bases neutras capturáveis para energia extra.
 func iniciar_defesa() -> void:
 	iniciar_partida("defesa", "mapa1")
 
-## --- Missões da História (v12) ---
+## Defesa da Base 2P cooperativo (v15): P1 e P2 defendem juntos,
+## com energia e moedas compartilhadas e recorde próprio. As flags
+## são ligadas DEPOIS de iniciar_partida (que limpa as flags).
+func iniciar_defesa_2p() -> void:
+	iniciar_partida("defesa", "mapa1")
+	dois_jogadores = true
+	defesa_2p = true
 
-## Definição do capítulo (1-5) ou {} fora do intervalo.
+## Recorde da Defesa no formato da partida atual (1P ou 2P).
+func defesa_recorde_atual() -> int:
+	return defesa_recorde_2p if defesa_2p else defesa_recorde
+
+## Onda da Defesa alcançada (v15): guarda a maior onda já aberta
+## (1P ou 2P) e checa a conquista "Defensor Lendário" na hora.
+func registrar_onda_defesa(onda: int) -> void:
+	if onda > defesa_maior_onda:
+		defesa_maior_onda = onda
+		verificar_conquistas()
+		salvar_config()
+
+## --- Missões da História (v12; capítulos 6 a 10 na v15) ---
+
+## Definição do capítulo (1-10) ou {} fora do intervalo.
 func missao_info(capitulo: int) -> Dictionary:
 	if capitulo < 1 or capitulo > Dados.MISSOES_HISTORIA.size():
 		return {}
@@ -1215,6 +1263,10 @@ func redefinir_progresso() -> void:
 	torneio_versus_campeao = 0
 	torneios_versus_vencidos = 0
 	defesa_recorde = 0
+	defesa_recorde_2p = 0
+	defesa_2p = false
+	defesa_maior_onda = 0
+	mapa8_vencidos = 0
 	missao_capitulo = 1
 	missao_desbloqueado = 1
 	missoes_concluidas = []
@@ -1308,6 +1360,8 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = f
 	boss_rush_ativo = false
 	boss_rush_derrotados = 0
 	sobrevivencia_2p = false
+	# Defesa 2P (v15): ligada pelo iniciador próprio DEPOIS daqui.
+	defesa_2p = false
 	# Torneio versus (v11): a flag ativa e o campeão limpam aqui; o
 	# placar NÃO (ele atravessa as partidas — só o iniciador zera).
 	torneio_versus_ativo = false
@@ -1445,10 +1499,13 @@ func terminar(resultado: String) -> void:
 			moedas_ganhas += Dados.BOSS_RUSH_PREMIO
 			boss_rush_vencidos += 1
 	elif modo == "defesa":
-		# Defesa da Base (v12): +20 por onda sobrevivida; o recorde
-		# de ondas fica salvo para a tela de fim e o HUD.
+		# Defesa da Base (v12; 2P na v15): +20 por onda sobrevivida
+		# (moedas compartilhadas no 2P); cada formato tem seu recorde.
 		moedas_ganhas = Dados.DEFESA_MOEDAS_POR_ONDA * ondas_sobrevividas
-		defesa_recorde = maxi(defesa_recorde, ondas_sobrevividas)
+		if defesa_2p:
+			defesa_recorde_2p = maxi(defesa_recorde_2p, ondas_sobrevividas)
+		else:
+			defesa_recorde = maxi(defesa_recorde, ondas_sobrevividas)
 	elif modo == "missao":
 		# Missões da História (v12): +150 na primeira vitória do
 		# capítulo, +30 ao repetir; derrota paga o consolo de sempre.
@@ -1524,6 +1581,10 @@ func terminar(resultado: String) -> void:
 		if proximo != "" and not mapas_desbloqueados.has(proximo):
 			mapas_desbloqueados.append(proximo)
 			desbloqueou_mapa = proximo
+	# Conquista "Guardião da Cidade" (v15): vencer o Mapa 8 em
+	# qualquer modo que jogue nele (campanha, rápida ou missão).
+	if vitoria and mapa_id == "mapa8" and modo in ["campanha", "rapida", "missao", "cooperativo"]:
+		mapa8_vencidos += 1
 	# Conquista "Difícil é Fácil": vencer qualquer modo no Difícil
 	# (vale a dificuldade efetiva: a rodada do torneio ou o mapa
 	# personalizado podem ser Difícil sem mudar a salva).

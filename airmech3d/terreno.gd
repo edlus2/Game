@@ -29,6 +29,11 @@ const ESTRADAS := [
 	[POS_NEUTRA_ESQ, POS_NEUTRA_DIR],
 ]
 
+# Grade de ruas da Cidade em Ruínas (v15): avenidas horizontais e
+# ruas verticais pintadas no chão, com faixas por código.
+const RUAS_CIDADE_Z := [-14.0, 0.0, 14.0]
+const RUAS_CIDADE_X := [-60.0, -30.0, 0.0, 30.0, 60.0]
+
 const TEMAS := {
 	"planicie": {
 		"grama": Color(0.24, 0.42, 0.2), "grama_clara": Color(0.32, 0.52, 0.24),
@@ -69,6 +74,13 @@ const TEMAS := {
 		"grama": Color(0.16, 0.18, 0.24), "grama_clara": Color(0.24, 0.27, 0.35),
 		"terra": Color(0.45, 0.5, 0.6), "chao": Color(0.05, 0.06, 0.1),
 		"claro_altura": Color(0.4, 0.45, 0.55), "amp": 0.35,
+	},
+	# Cidade em Ruínas (v15): concreto e asfalto, relevo baixo para
+	# as ruas e os prédios quebrados dominarem a paisagem.
+	"cidade": {
+		"grama": Color(0.34, 0.35, 0.37), "grama_clara": Color(0.45, 0.46, 0.47),
+		"terra": Color(0.15, 0.15, 0.17), "chao": Color(0.20, 0.20, 0.22),
+		"claro_altura": Color(0.58, 0.56, 0.52), "amp": 0.45,
 	},
 }
 
@@ -144,6 +156,19 @@ static func _cor_vertice(x: float, z: float, h: float) -> Color:
 		cor = cor.darkened(0.16)
 	# Clareia com a altitude.
 	cor = cor.lerp(tema["claro_altura"], clampf(h / 8.0, 0.0, 0.5))
+	if tema_atual == "cidade":
+		# Ruas de asfalto da Cidade (v15): grade de avenidas com
+		# calçada clara nas bordas; fora delas, concreto manchado.
+		var dist_rua := 999.0
+		for rz in RUAS_CIDADE_Z:
+			dist_rua = minf(dist_rua, absf(z - float(rz)))
+		for rx in RUAS_CIDADE_X:
+			dist_rua = minf(dist_rua, absf(x - float(rx)))
+		if dist_rua < 3.1:
+			return terra.lerp(Color(0.24, 0.24, 0.27), grao * 0.65)
+		if dist_rua < 3.85:
+			return Color(0.62, 0.61, 0.58).lerp(Color(0.48, 0.47, 0.45), grao * 0.5)
+		return cor
 	# Estrada de terra perto dos caminhos entre bases, com borda
 	# suave para não parecer um corte reto no chão.
 	var dist_estrada := 999.0
@@ -288,6 +313,9 @@ void fragment() {
 		"deserto":
 			rugosidade = 1.0
 			detalhe = 0.24
+		"cidade":
+			rugosidade = 0.82
+			detalhe = 0.20
 	mat.set_shader_parameter("rugosidade", rugosidade)
 	mat.set_shader_parameter("metalico", metalico)
 	mat.set_shader_parameter("intensidade_detalhe", detalhe)
@@ -490,6 +518,8 @@ static func _construir_marcacoes_estrada() -> Node3D:
 			mat.emission_enabled = true
 			mat.emission = mat.albedo_color
 			mat.emission_energy_multiplier = 1.15
+	if tema_atual == "cidade":
+		return _marcacoes_cidade(raiz, mat_lateral, mat_central)
 	var total_faixas := 0
 	var total_tracejadas := 0
 	for estrada in ESTRADAS:
@@ -524,6 +554,42 @@ static func _construir_marcacoes_estrada() -> Node3D:
 	raiz.set_meta("linhas_tracejadas", total_tracejadas)
 	return raiz
 
+## Faixas das ruas da Cidade (v15): linhas laterais contínuas e
+## tracejado central amarelo nas avenidas e nas ruas verticais.
+static func _marcacoes_cidade(raiz: Node3D, mat_lateral: Material, mat_central: Material) -> Node3D:
+	var total := 0
+	for rz in RUAS_CIDADE_Z:
+		for lado in [-2.85, 2.85]:
+			var pontos: Array[Vector2] = []
+			for i in range(17):
+				pontos.append(Vector2(-80.0 + float(i) * 10.0, float(rz) + lado))
+			raiz.add_child(_fita_terreno(pontos, 0.18, 0.065, mat_lateral, "FaixaLateralCidadeV15_%d" % total))
+			total += 1
+		var x := -78.0
+		while x + 2.6 <= 78.0:
+			var traco: Array[Vector2] = [Vector2(x, float(rz)), Vector2(x + 1.3, float(rz)), Vector2(x + 2.6, float(rz))]
+			raiz.add_child(_fita_terreno(traco, 0.28, 0.075, mat_central, "FaixaCentralCidadeV15_%d" % total))
+			total += 1
+			x += 6.0
+	for rx in RUAS_CIDADE_X:
+		for lado in [-2.85, 2.85]:
+			var pontos_v: Array[Vector2] = []
+			for i in range(13):
+				pontos_v.append(Vector2(float(rx) + lado, -30.0 + float(i) * 5.0))
+			raiz.add_child(_fita_terreno(pontos_v, 0.18, 0.065, mat_lateral, "FaixaLateralCidadeV15_%d" % total))
+			total += 1
+		var z := -28.0
+		while z + 2.2 <= 28.0:
+			var traco_v: Array[Vector2] = [Vector2(float(rx), z), Vector2(float(rx), z + 1.1), Vector2(float(rx), z + 2.2)]
+			raiz.add_child(_fita_terreno(traco_v, 0.28, 0.075, mat_central, "FaixaCentralCidadeV15_%d" % total))
+			total += 1
+			z += 5.0
+	raiz.set_meta("ruas_cidade", RUAS_CIDADE_Z.size() + RUAS_CIDADE_X.size())
+	raiz.set_meta("faixas_cidade", total)
+	raiz.set_meta("faixas_laterais", total)
+	raiz.set_meta("linhas_tracejadas", total)
+	return raiz
+
 ## Decorações do tema (v13: o dobro na qualidade alta, com rotação
 ## e escala variadas). Posições determinísticas (mesma semente por
 ## tema), longe das bases e das estradas. Na qualidade Baixa a
@@ -541,6 +607,9 @@ static func decoracoes(quantidade: int = 52) -> Node3D:
 		tentativas += 1
 		var x := rng.randf_range(-76.0, 76.0)
 		var z := rng.randf_range(-26.0, 26.0)
+		if tema_atual == "cidade" and colocadas % 5 in [0, 1]:
+			# Prédios quebrados ficam ao fundo (v15): não tampam a luta.
+			z = rng.randf_range(-26.0, -10.0)
 		var p := Vector2(x, z)
 		var perto := false
 		for b in bases_pos:
@@ -553,11 +622,29 @@ static func decoracoes(quantidade: int = 52) -> Node3D:
 			if _dist_ponto_segmento(p, e[0], e[1]) < 3.6:
 				perto = true
 				break
+		if tema_atual == "cidade":
+			# Nada nasce no meio das ruas da grade (v15).
+			for rz in RUAS_CIDADE_Z:
+				if absf(z - float(rz)) < 5.4:
+					perto = true
+			for rx in RUAS_CIDADE_X:
+				if absf(x - float(rx)) < 5.4:
+					perto = true
 		if perto:
 			continue
 		var y := altura(x, z)
 		var objeto: Node3D = null
 		match tema_atual:
+			"cidade":
+				match colocadas % 5:
+					0, 1:
+						objeto = _predio_quebrado(Vector3(x, y, z), rng.randf_range(0.9, 1.35))
+					2:
+						objeto = _poste_cidade(Vector3(x, y, z), rng.randf_range(0.9, 1.25))
+					3:
+						objeto = _escombros(Vector3(x, y, z), rng.randf_range(0.9, 1.6))
+					_:
+						objeto = _carro_queimado(Vector3(x, y, z), rng.randf_range(0.9, 1.3)) if colocadas % 10 == 4 else _escombros(Vector3(x, y, z), rng.randf_range(0.8, 1.4))
 			"orbital":
 				match colocadas % 4:
 					0:
@@ -609,7 +696,7 @@ static func decoracoes(quantidade: int = 52) -> Node3D:
 					2:
 						objeto = _cristal(Vector3(x, y, z), rng.randf_range(0.8, 1.6))
 					_:
-						objeto = _pedra(Vector3(x, y, z), rng.randf_range(0.7, 1.4))
+						objeto = _pedra(Vector3(x, y, z), rng.randf_range(0.7, 1.4), true)
 			_: # Planície: pinheiros, pedras, arbustos e flores.
 				match colocadas % 4:
 					0, 1:
@@ -644,6 +731,8 @@ static func _adicionar_postes_estrada(raiz: Node3D) -> void:
 			cor = Color(0.55, 1.0, 0.55)
 		"neve":
 			cor = Color(0.75, 0.90, 1.0)
+		"cidade":
+			cor = Color(1.0, 0.72, 0.34)
 	var mat_poste := _mat(Color(0.18, 0.20, 0.24), 0.65)
 	var mat_luz := _mat(cor, 0.35)
 	(mat_luz as StandardMaterial3D).emission_enabled = true
@@ -674,6 +763,8 @@ static func _adicionar_postes_estrada(raiz: Node3D) -> void:
 			lampada.position.y = 1.62
 			lampada.material_override = mat_luz
 			poste.add_child(lampada)
+			if tema_atual == "neve":
+				_acumulo_neve(poste, Vector3(0, 1.84, 0), Vector3(0.30, 0.10, 0.30))
 			_sem_sombra(poste)
 			raiz.add_child(poste)
 			total += 1
@@ -691,7 +782,7 @@ static func _mat(cor: Color, rugosidade: float = 0.9) -> StandardMaterial3D:
 	m.roughness = rugosidade
 	return m
 
-static func _caixa_no(pai: Node3D, tamanho: Vector3, pos: Vector3, mat: Material) -> void:
+static func _caixa_no(pai: Node3D, tamanho: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var caixa := BoxMesh.new()
 	caixa.size = tamanho
@@ -699,8 +790,9 @@ static func _caixa_no(pai: Node3D, tamanho: Vector3, pos: Vector3, mat: Material
 	mi.position = pos
 	mi.material_override = mat
 	pai.add_child(mi)
+	return mi
 
-static func _cilindro_no(pai: Node3D, raio_top: float, raio_base: float, h: float, pos: Vector3, mat: Material) -> void:
+static func _cilindro_no(pai: Node3D, raio_top: float, raio_base: float, h: float, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var cil := CylinderMesh.new()
 	cil.top_radius = raio_top
@@ -710,6 +802,7 @@ static func _cilindro_no(pai: Node3D, raio_top: float, raio_base: float, h: floa
 	mi.position = pos
 	mi.material_override = mat
 	pai.add_child(mi)
+	return mi
 
 static func _cone_no(pai: Node3D, raio: float, h: float, pos: Vector3, mat: Material) -> void:
 	var mi := MeshInstance3D.new()
@@ -722,6 +815,138 @@ static func _cone_no(pai: Node3D, raio: float, h: float, pos: Vector3, mat: Mate
 	mi.material_override = mat
 	pai.add_child(mi)
 
+## Cidade em Ruínas (v15): prédio quebrado ao fundo — corpo de
+## concreto, janelas escuras (algumas acesas), topo desabado,
+## rachaduras e lajes expostas. Tudo por código, sem colisão.
+static func _predio_quebrado(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	n.set_meta("tipo_decoracao", "predio_quebrado_v15")
+	var semente := fposmod(sin(pos.x * 12.9898 + pos.z * 78.233) * 43758.5453, 1.0)
+	var largura := 5.2 + semente * 2.8
+	var altura_predio := 7.5 + fposmod(semente * 7.31, 1.0) * 7.5
+	var profundidade := 4.2 + fposmod(semente * 3.17, 1.0) * 1.8
+	var tons := [Color(0.42, 0.40, 0.38), Color(0.48, 0.42, 0.36), Color(0.38, 0.40, 0.44), Color(0.52, 0.46, 0.40)]
+	var concreto := _mat(tons[int(semente * 4.0) % 4], 0.92)
+	var concreto_escuro := _mat(Color(0.24, 0.23, 0.22), 0.95)
+	var janela := _mat(Color(0.08, 0.11, 0.16), 0.35)
+	var janela_acesa := _mat(Color(1.0, 0.72, 0.30), 0.4)
+	(janela_acesa as StandardMaterial3D).emission_enabled = true
+	(janela_acesa as StandardMaterial3D).emission = Color(1.0, 0.62, 0.22)
+	(janela_acesa as StandardMaterial3D).emission_energy_multiplier = 1.5
+	var corpo := _caixa_no(n, Vector3(largura, altura_predio, profundidade), Vector3(0, altura_predio * 0.5, 0), concreto)
+	corpo.name = "PredioQuebradoV15"
+	# Fachada: faixas de janelas por andar + montantes verticais.
+	var andares := clampi(int(altura_predio / 2.1), 3, 7)
+	for andar in range(andares):
+		var y := 1.5 + float(andar) * 2.0
+		if y > altura_predio - 0.9:
+			break
+		_caixa_no(n, Vector3(largura * 0.82, 0.92, 0.10), Vector3(0, y, profundidade * 0.5 + 0.04), janela)
+		if (andar + int(semente * 10.0)) % 3 == 0:
+			_caixa_no(n, Vector3(0.72, 0.80, 0.12), Vector3(-largura * 0.24 + fposmod(semente * float(andar + 2), 1.0) * largura * 0.42, y, profundidade * 0.5 + 0.06), janela_acesa)
+	for coluna in range(4):
+		var x := -largura * 0.36 + float(coluna) * largura * 0.24
+		_caixa_no(n, Vector3(0.20, altura_predio * 0.92, 0.12), Vector3(x, altura_predio * 0.48, profundidade * 0.5 + 0.05), concreto_escuro)
+	# Topo desabado: lajes tortas e um canto faltando (bloco escuro).
+	var laje := _caixa_no(n, Vector3(largura * 0.72, 0.42, profundidade * 0.9), Vector3(-largura * 0.10, altura_predio + 0.22, 0), concreto_escuro)
+	laje.rotation.z = 0.16 + semente * 0.14
+	var laje2 := _caixa_no(n, Vector3(largura * 0.42, 0.36, profundidade * 0.7), Vector3(largura * 0.30, altura_predio - 0.55, 0.2), concreto)
+	laje2.rotation.z = -0.28
+	_caixa_no(n, Vector3(largura * 0.30, altura_predio * 0.34, 0.14), Vector3(largura * 0.34, altura_predio * 0.78, profundidade * 0.5 + 0.03), concreto_escuro)
+	# Rachaduras na fachada e lajes expostas na lateral.
+	for i in range(3):
+		var rachadura := _caixa_no(n, Vector3(0.10, altura_predio * (0.28 + 0.10 * float(i)), 0.08), Vector3(-largura * 0.30 + float(i) * largura * 0.28, altura_predio * (0.42 + 0.13 * float(i)), profundidade * 0.5 + 0.08), concreto_escuro)
+		rachadura.rotation.z = 0.35 - 0.28 * float(i)
+	for i in range(3):
+		_caixa_no(n, Vector3(0.28, 0.24, profundidade * 0.86), Vector3(largura * 0.5 + 0.10, 2.2 + float(i) * 2.4, 0), concreto_escuro)
+	return n
+
+## Poste da cidade (v15): poste alto com travessa, transformador,
+## braço de luminária acesa e fios caídos.
+static func _poste_cidade(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	n.set_meta("tipo_decoracao", "poste_cidade_v15")
+	var metal := _mat(Color(0.20, 0.21, 0.24), 0.65)
+	var escuro := _mat(Color(0.12, 0.12, 0.14), 0.8)
+	var lampada_mat := _mat(Color(1.0, 0.72, 0.34), 0.4)
+	(lampada_mat as StandardMaterial3D).emission_enabled = true
+	(lampada_mat as StandardMaterial3D).emission = Color(1.0, 0.62, 0.24)
+	(lampada_mat as StandardMaterial3D).emission_energy_multiplier = 1.8
+	var poste := _cilindro_no(n, 0.09, 0.14, 5.4, Vector3(0, 2.7, 0), metal)
+	poste.name = "PosteCidadeV15"
+	_caixa_no(n, Vector3(1.7, 0.14, 0.14), Vector3(0, 5.05, 0), metal)
+	_caixa_no(n, Vector3(0.62, 0.85, 0.45), Vector3(0.42, 4.35, 0), escuro)
+	var braco := _caixa_no(n, Vector3(1.45, 0.12, 0.12), Vector3(0.72, 5.32, 0), metal)
+	braco.rotation.z = 0.10
+	var lampada := MeshInstance3D.new()
+	lampada.name = "LampadaPosteCidadeV15"
+	var esf := SphereMesh.new()
+	esf.radius = 0.24
+	esf.height = 0.48
+	lampada.mesh = esf
+	lampada.position = Vector3(1.42, 5.28, 0)
+	lampada.material_override = lampada_mat
+	n.add_child(lampada)
+	for lado in [-1.0, 1.0]:
+		var fio := _caixa_no(n, Vector3(2.6, 0.045, 0.045), Vector3(lado * 1.55, 4.82, 0), escuro)
+		fio.rotation.z = lado * 0.22
+	return n
+
+## Escombros (v15): lajes de concreto tortas, tijolos e vergalhões.
+static func _escombros(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	n.set_meta("tipo_decoracao", "escombros_v15")
+	var concreto := _mat(Color(0.46, 0.44, 0.41), 0.95)
+	var concreto_escuro := _mat(Color(0.30, 0.29, 0.27), 0.95)
+	var tijolo := _mat(Color(0.55, 0.28, 0.18), 0.9)
+	var ferro := _mat(Color(0.32, 0.20, 0.14), 0.7)
+	var monte := MeshInstance3D.new()
+	monte.name = "EscombrosV15"
+	var esf := SphereMesh.new()
+	esf.radius = 1.0
+	esf.height = 2.0
+	monte.mesh = esf
+	monte.scale = Vector3(1.7, 0.55, 1.25)
+	monte.position.y = 0.12
+	monte.material_override = concreto_escuro
+	n.add_child(monte)
+	for i in range(5):
+		var laje := _caixa_no(n, Vector3(1.5 - 0.16 * float(i), 0.22, 0.95), Vector3(-0.9 + 0.45 * float(i), 0.38 + 0.13 * float(i % 3), 0.28 * sin(float(i) * 2.2)), concreto if i % 2 == 0 else concreto_escuro)
+		laje.rotation = Vector3(0.12 * sin(float(i) * 1.7), float(i) * 0.55, 0.18 * cos(float(i) * 1.3))
+	for i in range(6):
+		var tij := _caixa_no(n, Vector3(0.42, 0.20, 0.22), Vector3(-1.15 + 0.42 * float(i), 0.22 + 0.10 * float(i % 2), 0.75 - 0.22 * float(i % 3)), tijolo)
+		tij.rotation.y = float(i) * 0.7
+	for i in range(3):
+		var vergalhao := _cilindro_no(n, 0.035, 0.035, 1.7, Vector3(-0.5 + 0.5 * float(i), 0.85, -0.25 + 0.22 * float(i)), ferro)
+		vergalhao.rotation.z = 0.65 - 0.30 * float(i)
+	return n
+
+## Carro queimado (v15): carcaca escura com cabine amassada e rodas.
+static func _carro_queimado(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	n.set_meta("tipo_decoracao", "carro_queimado_v15")
+	var carcaca := _mat(Color(0.16, 0.15, 0.16), 0.85)
+	var ferrugem := _mat(Color(0.42, 0.24, 0.14), 0.9)
+	var vidro := _mat(Color(0.08, 0.11, 0.15), 0.35)
+	var corpo := _caixa_no(n, Vector3(2.9, 0.62, 1.35), Vector3(0, 0.55, 0), carcaca)
+	corpo.name = "CarroQueimadoV15"
+	var cabine := _caixa_no(n, Vector3(1.45, 0.58, 1.18), Vector3(-0.12, 1.08, 0), vidro)
+	cabine.rotation.z = 0.06
+	_caixa_no(n, Vector3(0.85, 0.18, 1.20), Vector3(1.02, 0.92, 0), ferrugem)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var roda := _cilindro_no(n, 0.34, 0.34, 0.24, Vector3(sx * 1.02, 0.34, sz * 0.68), carcaca)
+			roda.rotation.x = PI * 0.5
+	return n
+
 static func _cacto(pos: Vector3, escala: float) -> Node3D:
 	var n := Node3D.new()
 	n.position = pos
@@ -733,7 +958,23 @@ static func _cacto(pos: Vector3, escala: float) -> Node3D:
 	_cilindro_no(n, 0.22, 0.22, 0.9, Vector3(-0.6, 1.4, 0), verde)
 	return n
 
-static func _pedra(pos: Vector3, escala: float) -> Node3D:
+## Acúmulo de neve (v15): camada branca achatada sobre a decoração.
+static func _acumulo_neve(pai: Node3D, pos: Vector3, escala: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "AcumuloNeveV15"
+	var esf := SphereMesh.new()
+	esf.radius = 0.5
+	esf.height = 1.0
+	esf.radial_segments = 12
+	esf.rings = 6
+	mi.mesh = esf
+	mi.position = pos
+	mi.scale = escala * 2.0
+	mi.material_override = _mat(Color(0.96, 0.98, 1.0), 0.72)
+	pai.add_child(mi)
+	return mi
+
+static func _pedra(pos: Vector3, escala: float, com_neve: bool = false) -> Node3D:
 	var n := Node3D.new()
 	n.position = pos
 	n.scale = Vector3.ONE * escala
@@ -747,6 +988,8 @@ static func _pedra(pos: Vector3, escala: float) -> Node3D:
 	mi.position.y = 0.3
 	mi.material_override = cinza
 	n.add_child(mi)
+	if com_neve:
+		_acumulo_neve(n, Vector3(0, 0.86, 0), Vector3(1.05, 0.20, 0.82))
 	return n
 
 static func _pinheiro(pos: Vector3, escala: float, com_neve: bool) -> Node3D:
@@ -761,6 +1004,9 @@ static func _pinheiro(pos: Vector3, escala: float, com_neve: bool) -> Node3D:
 	if com_neve:
 		var neve := _mat(Color(0.95, 0.97, 1.0))
 		_cone_no(n, 0.55, 1.0, Vector3(0, 4.2, 0), neve)
+		# Neve acumulada nos galhos (v15), não só no topo.
+		_acumulo_neve(n, Vector3(0, 2.78, 0), Vector3(1.08, 0.16, 1.08))
+		_acumulo_neve(n, Vector3(0, 3.88, 0), Vector3(0.78, 0.14, 0.78))
 	return n
 
 static func _cristal(pos: Vector3, escala: float) -> Node3D:
@@ -779,6 +1025,7 @@ static func _cristal(pos: Vector3, escala: float) -> Node3D:
 	mi.rotation.z = 0.25
 	mi.material_override = gelo
 	n.add_child(mi)
+	_acumulo_neve(n, Vector3(-0.28, 2.42, 0), Vector3(0.42, 0.12, 0.42))
 	return n
 
 ## Pântano (v10): poça d'água com brilho esverdeado (emissivo).

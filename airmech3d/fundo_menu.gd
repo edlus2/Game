@@ -61,6 +61,8 @@ func _construir_silhueta() -> void:
 			cor = Color(0.03, 0.12, 0.07, 0.90)
 		"orbital":
 			cor = Color(0.03, 0.05, 0.12, 0.92)
+		"cidade":
+			cor = Color(0.10, 0.10, 0.13, 0.92)
 	var mat := _mat(cor, 0.0, true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 13013 + tema.hash()
@@ -89,6 +91,8 @@ func _construir_nuvens() -> void:
 			cor = Color(0.75, 0.92, 0.78, 0.38)
 		"orbital":
 			cor = Color(0.55, 0.75, 1.0, 0.20)
+		"cidade":
+			cor = Color(0.72, 0.62, 0.52, 0.34)
 	var mat := _mat(cor, 0.12, true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2713 + tema.hash()
