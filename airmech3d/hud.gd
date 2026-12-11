@@ -22,6 +22,16 @@ class Minimapa extends Control:
 		var ex := size.x / Terreno.LARGURA
 		var ey := size.y / Terreno.PROFUNDIDADE
 		return Vector2((p.x + Terreno.LARGURA * 0.5) * ex, (p.z + Terreno.PROFUNDIDADE * 0.5) * ey)
+	# Mini-mapa clicável (v8): clicar move a câmera para aquele
+	# ponto do mapa. O clique é consumido aqui: não dispara tropa
+	# nem poder (o deck fica embaixo, no centro da tela).
+	func _gui_input(evento: InputEvent) -> void:
+		if evento is InputEventMouseButton:
+			var ev := evento as InputEventMouseButton
+			if ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
+				if batalha != null and size.x > 0.0:
+					var x_mundo := (ev.position.x / size.x) * Terreno.LARGURA - Terreno.LARGURA * 0.5
+					batalha.focar_camera_mundo(x_mundo)
 
 var batalha: Batalha = null
 var _barra_energia: ProgressBar
@@ -39,7 +49,10 @@ var _rotulo_p2: Label = null # Dica dos controles do P2 (v6).
 var _botoes_poderes: Dictionary = {}
 var _painel_chefe: PanelContainer
 var _barra_chefe: ProgressBar
+var _rotulo_chefe: Label
 var _rotulo_dica: Label
+var _rotulo_colina: Label = null # Rei da Colina (v8): tempo de cada lado.
+var _combo_treino: OptionButton = null # Treino (v8): tipo do inimigo de teste.
 var _painel_pausa: Control
 var _painel_config: PanelContainer
 var _minimapa: Minimapa
@@ -51,6 +64,8 @@ func setup(ref: Batalha) -> void:
 	_construir_poderes()
 	_construir_barra_chefe()
 	_construir_dica()
+	_construir_colina()
+	_construir_treino()
 	_construir_minimapa()
 	_construir_rotulo_captura()
 	_construir_rotulo_onda()
@@ -186,7 +201,8 @@ func _construir_poderes() -> void:
 	_botao_torreta.pressed.connect(_ao_clicar_torreta)
 	h.add_child(_botao_torreta)
 
-## Barra de HP grande do chefe (v5): só aparece na onda do Destruidor.
+## Barra de HP grande do chefe (v5): só aparece na onda do chefe.
+## O nome é do tipo do chefe (v8: Destruidor, Rainha, Titã).
 func _construir_barra_chefe() -> void:
 	_painel_chefe = PanelContainer.new()
 	_painel_chefe.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -200,11 +216,13 @@ func _construir_barra_chefe() -> void:
 	v.add_theme_constant_override("separation", 2)
 	_painel_chefe.add_child(v)
 	var rot := Label.new()
+	rot.name = "RotuloChefe"
 	rot.text = "☠  DESTRUIDOR"
 	rot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rot.add_theme_font_size_override("font_size", 16)
 	rot.add_theme_color_override("font_color", Color(1.0, 0.45, 0.3))
 	v.add_child(rot)
+	_rotulo_chefe = rot
 	_barra_chefe = ProgressBar.new()
 	_barra_chefe.min_value = 0
 	_barra_chefe.max_value = 100
@@ -244,6 +262,90 @@ func mostrar_dica(texto: String) -> void:
 func ocultar_dica() -> void:
 	if _rotulo_dica != null:
 		_rotulo_dica.visible = false
+
+## Rei da Colina (v8): tempo acumulado de cada lado no topo.
+func _construir_colina() -> void:
+	_rotulo_colina = Label.new()
+	_rotulo_colina.name = "RotuloColina"
+	_rotulo_colina.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_rotulo_colina.offset_top = 148
+	_rotulo_colina.offset_left = -260
+	_rotulo_colina.offset_right = 260
+	_rotulo_colina.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_colina.add_theme_font_size_override("font_size", 20)
+	_rotulo_colina.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	_rotulo_colina.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	_rotulo_colina.add_theme_constant_override("shadow_offset_x", 2)
+	_rotulo_colina.add_theme_constant_override("shadow_offset_y", 2)
+	_rotulo_colina.visible = Jogo.modo == "colina"
+	add_child(_rotulo_colina)
+
+## Treino / sandbox (v8): painel no canto superior esquerdo com a
+## escolha do inimigo de teste, invocar, resetar e sair.
+func _construir_treino() -> void:
+	if Jogo.modo != "treino":
+		return
+	var painel := PanelContainer.new()
+	painel.name = "PainelTreino"
+	painel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	painel.offset_left = 12
+	painel.offset_top = 92
+	painel.offset_right = 300
+	painel.offset_bottom = 340
+	add_child(painel)
+	var margem := MarginContainer.new()
+	margem.add_theme_constant_override("margin_left", 10)
+	margem.add_theme_constant_override("margin_right", 10)
+	margem.add_theme_constant_override("margin_top", 8)
+	margem.add_theme_constant_override("margin_bottom", 8)
+	painel.add_child(margem)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	margem.add_child(v)
+	var titulo := Label.new()
+	titulo.text = "TREINO — SANDBOX"
+	titulo.add_theme_font_size_override("font_size", 16)
+	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	v.add_child(titulo)
+	var dica := Label.new()
+	dica.text = "Sem inimigo, sem derrota.\nEnergia infinita, sem cooldown."
+	dica.add_theme_font_size_override("font_size", 13)
+	dica.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(dica)
+	_combo_treino = OptionButton.new()
+	_combo_treino.name = "ComboTreino"
+	for id in Dados.ORDEM_TODAS_TROPAS:
+		_combo_treino.add_item(String(Dados.TROPAS[id]["nome"]))
+	_combo_treino.add_item("Destruidor (chefe)")
+	v.add_child(_combo_treino)
+	var b_invocar := Button.new()
+	b_invocar.name = "BotaoInvocarTeste"
+	b_invocar.text = "INVOCAR INIMIGO"
+	b_invocar.pressed.connect(_ao_invocar_teste)
+	v.add_child(b_invocar)
+	var b_reset := Button.new()
+	b_reset.name = "BotaoResetTreino"
+	b_reset.text = "RESETAR MAPA"
+	b_reset.pressed.connect(_ao_resetar_treino)
+	v.add_child(b_reset)
+	var b_sair := Button.new()
+	b_sair.name = "BotaoSairTreino"
+	b_sair.text = "SAIR"
+	b_sair.pressed.connect(_ao_clicar_sair)
+	v.add_child(b_sair)
+
+func _ao_invocar_teste() -> void:
+	if batalha == null or _combo_treino == null:
+		return
+	var idx := _combo_treino.selected
+	if idx >= Dados.ORDEM_TODAS_TROPAS.size():
+		batalha.invocar_inimigo_teste("destruidor")
+	else:
+		batalha.invocar_inimigo_teste(String(Dados.ORDEM_TODAS_TROPAS[idx]))
+
+func _ao_resetar_treino() -> void:
+	if batalha != null:
+		batalha.resetar_treino()
 
 func _construir_minimapa() -> void:
 	var painel := PanelContainer.new()
@@ -395,14 +497,21 @@ func atualizar() -> void:
 			var tecla_poder := Jogo.tecla_nome_p1(id)
 			b_poder.text = "%s (%s)\n-%d energia\n%s" % [String(d_poder["nome"]).to_upper(), tecla_poder, custo, estado_poder]
 			b_poder.disabled = cd > 0.0 or Jogo.energia < custo
-	# Barra do chefe (v5): visível enquanto o Destruidor vive.
+	# Barra do chefe (v5/v8): visível enquanto o chefe vive, com o
+	# nome do tipo (Destruidor, Rainha da Colmeia ou Titã de Aço).
 	if _painel_chefe != null:
 		var c: Nave = batalha.chefe
 		if c != null and is_instance_valid(c) and not c.esta_morto():
 			_painel_chefe.visible = true
+			if _rotulo_chefe != null:
+				_rotulo_chefe.text = "☠  " + String(c.chefe_nome).to_upper()
 			_barra_chefe.value = 100.0 * c.hp / c.hp_max
 		else:
 			_painel_chefe.visible = false
+	# Rei da Colina (v8): tempo acumulado de cada lado.
+	if _rotulo_colina != null and Jogo.modo == "colina":
+		_rotulo_colina.visible = true
+		_rotulo_colina.text = "COLINA  •  AZUL %ds  ×  VERMELHO %ds" % [int(batalha.tempo_colina[0]), int(batalha.tempo_colina[1])]
 	# Indicador da Sobrevivência.
 	if _rotulo_onda != null:
 		if Jogo.modo == "sobrevivencia":

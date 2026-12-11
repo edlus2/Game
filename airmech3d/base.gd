@@ -16,6 +16,8 @@ var dono: int = 2
 var hp_max: float = 150.0
 var hp: float = 150.0
 var e_principal: bool = false
+var e_colina: bool = false # Rei da Colina (v8): base central a segurar.
+var invulneravel: bool = false # Treino (v8): a base do jogador não cai.
 var progresso_captura: float = 0.0
 var capturando_por: int = -1
 var guardas_vivos: int = 0
@@ -44,6 +46,32 @@ func configurar(novo_dono: int, principal: bool, pos: Vector3) -> void:
 
 func esta_morto() -> bool:
 	return _morta
+
+## Restaura o HP cheio (reset do treino): atualiza a barra também.
+func restaurar() -> void:
+	hp = hp_max
+	_atualizar_barra()
+
+## Rei da Colina (v8): marca a base central — HP 200 e um anel
+## dourado para ninguém confundir com uma neutra comum.
+func marcar_colina() -> void:
+	e_colina = true
+	hp_max = Dados.COLINA_HP
+	hp = hp_max
+	_atualizar_barra()
+	var mat_ouro := StandardMaterial3D.new()
+	mat_ouro.albedo_color = Color(1.0, 0.8, 0.2)
+	mat_ouro.emission_enabled = true
+	mat_ouro.emission = Color(1.0, 0.75, 0.15)
+	mat_ouro.emission_energy_multiplier = 1.6
+	var anel_ouro := MeshInstance3D.new()
+	var toro := TorusMesh.new()
+	toro.inner_radius = 5.0
+	toro.outer_radius = 5.6
+	anel_ouro.mesh = toro
+	anel_ouro.position.y = 0.4
+	anel_ouro.material_override = mat_ouro
+	add_child(anel_ouro)
 
 func _construir_visual() -> void:
 	_mat_plataforma = StandardMaterial3D.new()
@@ -163,6 +191,8 @@ func _trocar_dono(novo_dono: int) -> void:
 func sofrer_dano(qtd: float, fonte: Node3D = null) -> void:
 	if _morta:
 		return
+	if invulneravel:
+		return # Treino (v8): a base do jogador não pode cair.
 	if dono == 2:
 		return # Base neutra é invulnerável: só muda por captura.
 	hp -= qtd

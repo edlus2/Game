@@ -1,11 +1,71 @@
-# AirMech 3D — v5 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v8 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v5 (resto, local — ainda não enviado)
+## Novidades da v8 (local — ainda não enviado)
+
+- **Modo Rei da Colina**: uma base central neutra fortificada (HP 200)
+  no meio do mapa. Quem capturar e segurar por 60 s acumulados vence,
+  sem precisar destruir a base inimiga. A barra no topo mostra o tempo
+  dos dois lados ("COLINA • AZUL 32s × VERMELHO 18s"); se o outro lado
+  recapturar, o tempo dele passa a contar e o do primeiro congela (não
+  zera). Vale para 1P contra a IA e para o versus 2P. Vitória +100 moedas.
+- **Patente e nível do jogador**: XP por partida, persistido no config
+  (vitória +100, derrota +30, onda sobrevivida +10, base neutra
+  capturada +15, chefe derrotado +150). Patentes: Recruta (0), Soldado
+  (300), Cabo (700), Sargento (1300), Capitão (2200), Major (3500),
+  Coronel (5500), Comandante (8500), Lenda (13000). Ao subir de patente,
+  +100 moedas e aviso dourado. A patente aparece no menu (abaixo das
+  moedas) e na tela de fim com a barra de XP.
+- **Modo treino / sandbox**: mapa aberto da Planície, sem inimigo e sem
+  derrota: energia infinita, tropas e poderes sem cooldown, botões para
+  invocar tropas inimigas de teste (um de cada tipo, incluindo o
+  Destruidor) e para resetar o mapa, com dicas de controles na tela.
+  Sair volta ao menu sem contar estatísticas nem dar moedas/XP.
+- **Novos chefes no Sobrevivência**: "Rainha da Colmeia" na onda 15
+  (HP 600, rápida, invoca 3 drones a cada 15 s, visual roxo) e "Titã de
+  Aço" na onda 20 (HP 1200, muito lento, dano 40, resistente a míssil —
+  o míssil dá metade do dano nele, visual grande cinza/laranja). Depois
+  da 20, os chefes repetem a cada 5 ondas (Destruidor 25, Rainha 30,
+  Titã 35...). Cada chefe tem barra de HP com nome no topo e som de
+  chefe ao aparecer. Derrotar a Rainha e o Titã desbloqueia 2 conquistas
+  novas ("Caçador da Rainha" e "Destruidor de Titãs", +50 moedas cada;
+  total de conquistas: 12).
+- **Mini-mapa clicável**: clicar no mini-mapa move a câmera para aquele
+  ponto na hora (transição rápida de ~0,3 s). O clique não dispara
+  tropas nem poderes — só move a câmera. Funciona em todos os modos.
+- **Correções**: a conquista de derrotar chefe nem sempre desbloqueava
+  (o chefe liberado virava `null` antes da onda fechar — agora a onda
+  de chefe conta ao fechar); projéteis de uma unidade que morre no
+  meio do voo não geram mais erro de tipo (a fonte é validada antes
+  do dano); a tela de modos não estourava mais a janela em 1152x648
+  com todos os mapas desbloqueados (botões mais compactos).
+
+## Novidades da v7
+
+- **Versus 2 jogadores local**: P1 à esquerda (WASD + ESPAÇO + 1/2/3 +
+  Q/E/F), P2 à direita (setas + ENTER + 7/8/9 + vírgula/ponto/barra);
+  neutras sem guardas, câmera dinâmica, fim com o vencedor.
+- **Campanha com história**: diálogos com Comandante Azul e General
+  Vermelha antes de cada mapa e final ao vencer o Mapa 5.
+- **Desafios semanais**: rotação por semana, com progresso e recompensa.
+- **Opções**: remap de 11 teclas do P1, volume da música e dos efeitos,
+  qualidade.
+- **Mais conteúdo**: tropas voadoras Bombardeiro (600) e Caça (450).
+  Total: 7 naves, 11 tropas, 8 skins, 5 mapas.
+
+## Novidades da v6
+
+- **10 conquistas** (+50 moedas cada, +100 a Magnata) com aviso na tela.
+- **Melhorias permanentes da nave**: Blindagem, Canhões e Reator, 5 níveis.
+- **Torretas**: 40 de energia, máx. 2 por base.
+- **2P cooperativo**: P1 e P2 juntos contra a IA.
+- **Clima e música por mapa**.
+
+## Novidades da v5 (resto)
 
 - **Tutorial "Como Jogar"**: botão no menu com regras, controles e um
   mini-tabuleiro desenhado por código; dicas curtas na primeira batalha
@@ -85,7 +145,9 @@ completo sem copiar nada.
   Configurações (volume + qualidade), Sair.
 - Modos: Campanha (Planície, Deserto, Neve, Vulcão, Selva),
   Batalha Rápida (qualquer mapa desbloqueado), Sobrevivência (10 ondas
-  + chefe Destruidor na onda 10, depois infinito).
+  + chefe Destruidor na onda 10, depois infinito com Rainha na 15 e
+  Titã na 20), Rei da Colina (1P ou versus 2P) e Treino (sandbox).
+  Na tela de modos dá para escolher a dificuldade da IA.
 - Hangar: escolha até 3 tropas para o deck (as possuídas, incluindo as
   compradas na loja). Mostra a nave e a skin equipadas.
 - Batalha: nave com A/D (mover) e W/S (altitude), ESPAÇO transforma em
@@ -115,32 +177,28 @@ completo sem copiar nada.
 | `teste_airmech3d_v3.gd` | teste automatizado v3 (lado, mech, sobrevivência, loja, dificuldade) |
 | `teste_airmech3d_v4.gd` | teste automatizado v4 (zoom do mech, sons, missões, Vulcão, Fênix) |
 | `teste_airmech3d_v5.gd` | teste automatizado v5 (números de dano, impacto, zoom 0,87) |
+| `teste_airmech3d_v6.gd` | teste automatizado v6 (conquistas, melhorias, torretas, co-op, clima/música) |
+| `teste_airmech3d_v7.gd` | teste automatizado v7 (versus, história, desafios semanais, opções, Bombardeiro/Caça) + regressão v6/v5 |
+| `teste_airmech3d_v8.gd` | teste automatizado v8 (Rei da Colina, patente, treino, Rainha/Titã, mini-mapa clicável) + regressão v7/v6 |
 
 ## Teste
 
 ```sh
-xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
-  --script res://teste_airmech3d_v5.gd -- --res=1152x648
-xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
-  --script res://teste_airmech3d_v5.gd -- --res=1600x900
-xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
-  --script res://teste_airmech3d_v4.gd -- --res=1152x648
-xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
-  --script res://teste_airmech3d_v4.gd -- --res=1600x900
-xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
-  --script res://teste_airmech3d_v3.gd -- --res=1152x648
-xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . \
-  --script res://teste_airmech3d_v2.gd -- --res=1152x648
+xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . --resolution 1152x648 \
+  --script res://teste_airmech3d_v8.gd -- --res=1152x648
+xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . --resolution 1600x900 \
+  --script res://teste_airmech3d_v8.gd -- --res=1600x900
+xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . --resolution 1152x648 \
+  --script res://teste_airmech3d_v7.gd -- --res=1152x648
 ```
 
-Prints em `~/workspace/airmech3d-prints/` (os da v4 têm sufixo `-v4`,
-os da v5 sufixo `-v5`). Nota: neste ambiente headless as duas
-resoluções renderizam no viewport do projeto (1152x648) — mesmo
-comportamento dos testes v2–v4.
+Prints em `~/workspace/airmech3d-prints/` (os da v8 têm sufixo `-v8`).
+Nota: o nome da foto usa o tamanho real da imagem renderizada — em
+1600x900 o arquivo sai como `...-1600x900-v8.png` (o visible rect do
+root fica no tamanho-base do projeto, 1152x648).
 
-## Ideias para a v5
+## Ideias para a v9
 
-- IA inimiga com estratégia de foco em base específica e uso do deck.
-- Mais naves/tropas/skins e mapas (ex.: pântano).
+- Ranking (placar local de vitórias/ondas).
+- Mais mapas (ex.: pântano) e chefes.
 - Música de fundo e gravação de gameplay real.
-- Ranking.

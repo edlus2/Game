@@ -15,10 +15,9 @@ func _ready() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(centro)
 	var v := VBoxContainer.new()
-	# Compacto (separação 8, título 44): com desbloqueio + 2 missões +
-	# estatísticas a tela tem ~570 px e cabe em 648 px; antes o botão
-	# MENU PRINCIPAL caía para fora da janela (bug pego pela regressão v4).
-	v.add_theme_constant_override("separation", 8)
+	# Compacto (separação 6, linhas 16): com desbloqueio + 2 missões +
+	# conquistas + XP a tela tem ~600 px e cabe em 648 px.
+	v.add_theme_constant_override("separation", 6)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
 	var vitoria := Jogo.ultimo_resultado == "vitoria"
@@ -38,6 +37,10 @@ func _ready() -> void:
 		subt.text = "A base do Jogador 2 foi destruída." if Jogo.versus_vencedor == 1 else "A base do Jogador 1 foi destruída."
 	elif Jogo.modo == "sobrevivencia":
 		subt.text = "Você sobreviveu a %d ondas." % Jogo.ondas_sobrevividas if vitoria else "Sua base foi destruída na onda %d." % maxi(1, Jogo.ondas_sobrevividas + 1)
+	elif Jogo.modo == "colina":
+		# Rei da Colina (v8): a vitória é segurar a colina 60 s,
+		# não destruir a base inimiga.
+		subt.text = "Você segurou a colina por 60 s!" if vitoria else "O inimigo segurou a colina por 60 s."
 	else:
 		subt.text = "A base inimiga foi destruída." if vitoria else "Sua base foi destruída."
 	subt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -45,7 +48,7 @@ func _ready() -> void:
 	v.add_child(subt)
 	var minutos := int(Jogo.tempo_partida) / 60
 	var segundos := int(Jogo.tempo_partida) % 60
-	var modo_txt := "Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else "Batalha Rápida")))
+	var modo_txt := "Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else "Batalha Rápida")))))
 	var linhas: Array = [
 		"Modo: %s  •  Mapa: %s  •  Dificuldade: %s" % [modo_txt, Jogo.mapa, Jogo.nome_dificuldade()],
 		"Tempo de partida: %02d:%02d" % [minutos, segundos],
@@ -74,6 +77,15 @@ func _ready() -> void:
 	for id in Jogo.conquistas_novas_partida:
 		var dc: Dictionary = Dados.CONQUISTAS[id]
 		linhas.append("🏆 Conquista: %s +%d moedas" % [String(dc["nome"]), int(dc["recompensa"])])
+	# XP e patente (v8): o que a partida rendeu e a patente atual.
+	if Jogo.xp_ganho_partida > 0:
+		var prog: Dictionary = Jogo.progresso_patente()
+		if int(prog["xp_proximo"]) < 0:
+			linhas.append("XP ganho: +%d  •  Patente: %s (%d XP)" % [Jogo.xp_ganho_partida, String(prog["nome"]), int(prog["xp_atual"])])
+		else:
+			linhas.append("XP ganho: +%d  •  Patente: %s (%d/%d XP)" % [Jogo.xp_ganho_partida, String(prog["nome"]), int(prog["xp_atual"]), int(prog["xp_proximo"])])
+	for nome_patente in Jogo.patentes_subidas_partida:
+		linhas.append("⭐ Nova patente: %s! +100 moedas" % nome_patente)
 	# Versus (v7): estatísticas dos dois jogadores (bases, tropas, dano).
 	if Jogo.versus:
 		linhas.append("Jogador 1 — %d base(s) • %d tropas • %d dano" % [Jogo.capturas_p1, Jogo.tropas_p1, int(Jogo.dano_p1)])
@@ -91,8 +103,8 @@ func _ready() -> void:
 		var l := Label.new()
 		l.text = String(linha)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", 17)
-		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas") or String(linha).begins_with("Missão") or String(linha).begins_with("🏆") or String(linha).begins_with("Destaque"):
+		l.add_theme_font_size_override("font_size", 16)
+		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas") or String(linha).begins_with("Missão") or String(linha).begins_with("🏆") or String(linha).begins_with("Destaque") or String(linha).begins_with("XP ganho") or String(linha).begins_with("⭐"):
 			l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		v.add_child(l)
 	# Sobrevivência vencida (10 ondas): continuar no infinito.

@@ -13,13 +13,18 @@ func _ready() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(centro)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
+	# Compacto (v8): 17 botões + título + dificuldade têm que caber
+	# em 648 px — botões de 28 px, fonte 14 e separação 1 (antes
+	# 30/16/2: com os 5 mapas desbloqueados o VOLTAR caía para
+	# fora da janela, fim em 658 px; a altura mínima do botão é
+	# dada pela fonte, não pelo custom_minimum_size).
+	v.add_theme_constant_override("separation", 1)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
 	var titulo := Label.new()
 	titulo.text = "ESCOLHER MODO"
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 30)
+	titulo.add_theme_font_size_override("font_size", 28)
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(titulo)
 	# Seletor de dificuldade da IA.
@@ -40,7 +45,7 @@ func _ready() -> void:
 		b.toggle_mode = true
 		b.button_group = grupo
 		b.button_pressed = Jogo.dificuldade == id
-		b.custom_minimum_size = Vector2(150, 36)
+		b.custom_minimum_size = Vector2(150, 30)
 		b.add_theme_font_size_override("font_size", 16)
 		var did: String = id
 		b.pressed.connect(func() -> void: _ao_dificuldade(did))
@@ -69,13 +74,19 @@ func _ready() -> void:
 	# Versus (v7): P1 (base da esquerda) contra P2 (base da direita),
 	# um contra o outro no mesmo PC. Mesmos controles do co-op.
 	v.add_child(_botao("VERSUS  —  2 JOGADORES (P1: WASD  •  P2: SETAS)", true, _ao_versus))
+	# Rei da Colina (v8): segurar a base central por 60 s acumulados.
+	v.add_child(_botao("REI DA COLINA  —  SEGURE A BASE CENTRAL 60s", true, _ao_colina))
+	# Rei da Colina no versus (v8): P1 contra P2 disputando a colina.
+	v.add_child(_botao("REI DA COLINA  —  VERSUS 2 JOGADORES", true, _ao_colina_versus))
+	# Treino / sandbox (v8): sem inimigo, sem derrota, energia infinita.
+	v.add_child(_botao("TREINO  —  SANDBOX SEM INIMIGO", true, _ao_treino))
 	v.add_child(_botao("VOLTAR", true, _ao_voltar))
 
 func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
 	var b := Button.new()
 	b.text = texto
-	b.custom_minimum_size = Vector2(520, 38)
-	b.add_theme_font_size_override("font_size", 16)
+	b.custom_minimum_size = Vector2(520, 28)
+	b.add_theme_font_size_override("font_size", 14)
 	b.disabled = not habilitado
 	if habilitado and acao.is_valid():
 		b.pressed.connect(acao)
@@ -112,6 +123,21 @@ func _ao_cooperativo() -> void:
 func _ao_versus() -> void:
 	Sons.tocar("clique")
 	Jogo.iniciar_partida("versus", "mapa1")
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_colina() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_partida("colina", "mapa1")
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_colina_versus() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_partida("colina_versus", "mapa1")
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_treino() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_partida("treino", "mapa1")
 	get_tree().change_scene_to_file("res://batalha.tscn")
 
 func _ao_voltar() -> void:

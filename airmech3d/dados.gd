@@ -71,6 +71,46 @@ const CHEFE_VELOCIDADE := 10.0
 const CHEFE_INTERVALO_INVOCAR := 20.0
 const CHEFE_ESCOLTA := ["soldado", "tanque", "artilharia", "soldado"]
 
+## Chefes do Sobrevivência (v8): a onda do chefe usa um tipo por
+## onda — Destruidor na 10, Rainha na 15, Titã na 20 e depois o
+## ciclo repete a cada 5 ondas (Destruidor 25, Rainha 30, Titã 35...).
+## "invocar_tipos" são as tropas que o chefe invoca periodicamente;
+## "resistente_missil" (Titã) faz o míssil dar metade do dano.
+const CHEFES := {
+	"destruidor": {"nome": "Destruidor", "hp": 800.0, "dano": 25.0, "velocidade": 10.0, "escala": 2.2, "cor": Color(0.5, 0.12, 0.65), "invocar_intervalo": 20.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "tanque"], "escolta": ["soldado", "tanque", "artilharia", "soldado"], "resistente_missil": false},
+	"rainha": {"nome": "Rainha da Colmeia", "hp": 600.0, "dano": 18.0, "velocidade": 14.0, "escala": 1.9, "cor": Color(0.65, 0.15, 0.8), "invocar_intervalo": 15.0, "invocar_qtd": 3, "invocar_tipos": ["drone", "drone", "drone"], "escolta": ["drone", "drone", "soldado", "soldado"], "resistente_missil": false},
+	"tita": {"nome": "Titã de Aço", "hp": 1200.0, "dano": 40.0, "velocidade": 6.0, "escala": 2.8, "cor": Color(0.55, 0.55, 0.6), "invocar_intervalo": 25.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "tanque"], "escolta": ["tanque", "tanque", "soldado", "soldado"], "resistente_missil": true},
+}
+
+const ORDEM_CHEFES := ["destruidor", "rainha", "tita"]
+
+## Rei da Colina (v8): base central neutra e fortificada (HP 200);
+## quem segurar ela por 60 s acumulados vence a partida.
+const COLINA_TEMPO_VITORIA := 60.0
+const COLINA_HP := 200.0
+const COLINA_POS := Vector2(0, 0)
+
+## Patentes e XP (v8): vitória +100 XP, derrota +30, cada onda
+## sobrevivida +10, cada base neutra capturada +15, cada chefe
+## derrotado +150. Ao subir de patente, +100 moedas.
+const XP_VITORIA := 100
+const XP_DERROTA := 30
+const XP_POR_ONDA := 10
+const XP_POR_NEUTRA := 15
+const XP_POR_CHEFE := 150
+const MOEDAS_SUBIR_PATENTE := 100
+const PATENTES := [
+	{"nome": "Recruta", "xp": 0},
+	{"nome": "Soldado", "xp": 300},
+	{"nome": "Cabo", "xp": 700},
+	{"nome": "Sargento", "xp": 1300},
+	{"nome": "Capitão", "xp": 2200},
+	{"nome": "Major", "xp": 3500},
+	{"nome": "Coronel", "xp": 5500},
+	{"nome": "Comandante", "xp": 8500},
+	{"nome": "Lenda", "xp": 13000},
+]
+
 ## Dificuldade da IA (v3): vale para Campanha, Batalha Rápida e
 ## Sobrevivência (escala as ondas). Persistida no config.
 const DIFICULDADES := {
@@ -126,9 +166,11 @@ const CONQUISTAS := {
 	"magnata": {"nome": "Magnata", "descricao": "Junte 2000 moedas de uma vez.", "recompensa": 100, "tipo": "progresso", "chave": "moedas", "meta": 2000},
 	"conquistador": {"nome": "Conquistador", "descricao": "Capture 10 bases neutras no total.", "recompensa": 50, "tipo": "estat", "chave": "bases_capturadas", "meta": 10},
 	"explorador": {"nome": "Explorador", "descricao": "Desbloqueie os 5 mapas.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 5},
+	"cacador_rainha": {"nome": "Caçador da Rainha", "descricao": "Derrote a Rainha da Colmeia no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "rainha_derrotados", "meta": 1},
+	"destruidor_titas": {"nome": "Destruidor de Titãs", "descricao": "Derrote o Titã de Aço no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "tita_derrotados", "meta": 1},
 }
 
-const ORDEM_CONQUISTAS := ["primeira_vitoria", "veterano", "imparavel", "cacador_chefes", "sobrevivente", "dificil_e_facil", "colecionador", "magnata", "conquistador", "explorador"]
+const ORDEM_CONQUISTAS := ["primeira_vitoria", "veterano", "imparavel", "cacador_chefes", "sobrevivente", "dificil_e_facil", "colecionador", "magnata", "conquistador", "explorador", "cacador_rainha", "destruidor_titas"]
 
 ## Upgrades permanentes da nave (v6): nova aba MELHORIAS na loja.
 ## O upgrade é do jogador (vale para qualquer nave equipada), com

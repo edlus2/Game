@@ -102,8 +102,20 @@ func _construir_ui() -> void:
 	moedas.add_theme_font_size_override("font_size", 20)
 	moedas.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(moedas)
+	# Patente e XP (v8): abaixo das moedas, com a barra de progresso.
+	var prog_pat := Jogo.progresso_patente()
+	var rot_patente := Label.new()
+	rot_patente.name = "RotuloPatente"
+	if int(prog_pat["xp_proximo"]) < 0:
+		rot_patente.text = "PATENTE: %s  •  %d XP" % [String(prog_pat["nome"]), int(prog_pat["xp_atual"])]
+	else:
+		rot_patente.text = "PATENTE: %s  •  %d/%d XP" % [String(prog_pat["nome"]), int(prog_pat["xp_atual"]), int(prog_pat["xp_proximo"])]
+	rot_patente.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rot_patente.add_theme_font_size_override("font_size", 16)
+	rot_patente.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
+	v.add_child(rot_patente)
 	var rodape := Label.new()
-	rodape.text = "Godot 4.6  •  v7  •  RTS / Tower Offense 3D"
+	rodape.text = "Godot 4.6  •  v8  •  RTS / Tower Offense 3D"
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rodape.add_theme_font_size_override("font_size", 14)
 	rodape.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))

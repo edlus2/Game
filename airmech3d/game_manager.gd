@@ -84,7 +84,14 @@ var conquistas_desbloqueadas: Array[String] = []
 var conquistas_novas_partida: Array[String] = []
 # Progresso das conquistas que não vive nas estatísticas.
 var chefes_derrotados: int = 0
+var rainha_derrotados: int = 0 # Rainha da Colmeia (v8).
+var tita_derrotados: int = 0 # Titã de Aço (v8).
 var vitorias_dificil: int = 0
+# Patente e XP (v8): persistidos; xp_ganho_partida e
+# patentes_subidas_partida são da partida atual (tela de fim).
+var xp: int = 0
+var xp_ganho_partida: int = 0
+var patentes_subidas_partida: Array[String] = []
 # Upgrades permanentes da nave (v6): nível 0-5 por melhoria.
 var melhorias: Dictionary = {"blindagem": 0, "canhoes": 0, "reator": 0}
 # Modo 2 jogadores (v6, cooperativo): os dois defendem a base da
@@ -277,7 +284,10 @@ func _carregar_config() -> void:
 				estatisticas[chave] = 0
 		conquistas_desbloqueadas = Array(cfg.get_value("conquistas", "desbloqueadas", []), TYPE_STRING, "", null)
 		chefes_derrotados = int(cfg.get_value("conquistas", "chefes_derrotados", 0))
+		rainha_derrotados = int(cfg.get_value("conquistas", "rainha_derrotados", 0))
+		tita_derrotados = int(cfg.get_value("conquistas", "tita_derrotados", 0))
 		vitorias_dificil = int(cfg.get_value("conquistas", "vitorias_dificil", 0))
+		xp = int(cfg.get_value("progresso", "xp", 0))
 		melhorias = Dictionary(cfg.get_value("melhorias", "niveis", {"blindagem": 0, "canhoes": 0, "reator": 0}))
 		for chave in ["blindagem", "canhoes", "reator"]:
 			if not melhorias.has(chave):
@@ -291,6 +301,9 @@ func _carregar_config() -> void:
 	_validar_progresso()
 	verificar_missoes_dia()
 	verificar_desafio_semana()
+	# Patente (v8): o índice pago nasce do XP salvo, para um save
+	# antigo não pagar de novo a patente que já tem.
+	_patente_paga = indice_patente()
 	# Conquistas retroativas: quem já jogou pode ter cumprido alguma
 	# antes da v6 (ex.: 10 vitórias) — desbloqueia na primeira abertura.
 	verificar_conquistas()
@@ -346,7 +359,10 @@ func salvar_config() -> void:
 	cfg.set_value("estatisticas", "dados", estatisticas)
 	cfg.set_value("conquistas", "desbloqueadas", conquistas_desbloqueadas)
 	cfg.set_value("conquistas", "chefes_derrotados", chefes_derrotados)
+	cfg.set_value("conquistas", "rainha_derrotados", rainha_derrotados)
+	cfg.set_value("conquistas", "tita_derrotados", tita_derrotados)
 	cfg.set_value("conquistas", "vitorias_dificil", vitorias_dificil)
+	cfg.set_value("progresso", "xp", xp)
 	cfg.set_value("melhorias", "niveis", melhorias)
 	cfg.set_value("desafio", "semana", desafio_semana)
 	cfg.set_value("desafio", "id", desafio_id)
@@ -416,6 +432,10 @@ func _valor_conquista(tipo: String, chave: String) -> int:
 	match chave:
 		"chefes_derrotados":
 			return chefes_derrotados
+		"rainha_derrotados":
+			return rainha_derrotados
+		"tita_derrotados":
+			return tita_derrotados
 		"vitorias_dificil":
 			return vitorias_dificil
 		"naves":
@@ -438,11 +458,71 @@ func _desbloquear_conquista(id: String) -> void:
 	salvar_config()
 	moedas_mudaram.emit(moedas)
 
-func registrar_chefe_derrotado() -> void:
-	chefes_derrotados += 1
-	_progredir_desafio("derrotar_destruidor", 1)
+## Chefe derrotado no Sobrevivência: conta por tipo (as
+## conquistas novas da v8 são por chefe) e dá +150 XP. O desafio
+## semanal "Derrote o Destruidor 2 vezes" só conta o Destruidor.
+func registrar_chefe_derrotado(tipo: String = "destruidor") -> void:
+	match tipo:
+		"rainha":
+			rainha_derrotados += 1
+		"tita":
+			tita_derrotados += 1
+		_:
+			chefes_derrotados += 1
+			_progredir_desafio("derrotar_destruidor", 1)
+	ganhar_xp(Dados.XP_POR_CHEFE)
 	salvar_config()
 	verificar_conquistas()
+
+## --- Patente e XP (v8) ---
+
+## Índice da patente atual pelo XP total (0 = Recruta).
+func indice_patente() -> int:
+	var idx := 0
+	for i in range(Dados.PATENTES.size()):
+		if xp >= int(Dados.PATENTES[i]["xp"]):
+			idx = i
+	return idx
+
+func nome_patente() -> String:
+	return String(Dados.PATENTES[indice_patente()]["nome"])
+
+## Progresso da patente: {nome, xp_atual, xp_proximo} — no topo
+## (Lenda), xp_proximo é -1 e a fração é 1.0.
+func progresso_patente() -> Dictionary:
+	var idx := indice_patente()
+	var atual: int = int(Dados.PATENTES[idx]["xp"])
+	if idx + 1 >= Dados.PATENTES.size():
+		return {"nome": String(Dados.PATENTES[idx]["nome"]), "xp_atual": xp, "xp_proximo": -1, "fracao": 1.0}
+	var proximo: int = int(Dados.PATENTES[idx + 1]["xp"])
+	var fracao := clampf(float(xp - atual) / float(maxi(1, proximo - atual)), 0.0, 1.0)
+	return {"nome": String(Dados.PATENTES[idx]["nome"]), "xp_atual": xp, "xp_proximo": proximo, "fracao": fracao}
+
+## Soma XP e sobe de patente quando bate o limite: +100 moedas
+## por patente subida, aviso dourado e registro para a tela de fim.
+## Idempotente por chamada: cada subida só paga uma vez.
+func ganhar_xp(qtd: int) -> void:
+	if qtd <= 0:
+		return
+	xp += qtd
+	xp_ganho_partida += qtd
+	while indice_patente() > _indice_patente_pago():
+		var idx := _indice_patente_pago() + 1
+		_patente_paga = idx
+		var nome := String(Dados.PATENTES[idx]["nome"])
+		moedas += Dados.MOEDAS_SUBIR_PATENTE
+		patentes_subidas_partida.append(nome)
+		_fila_avisos.append("⭐ Nova patente: %s!  +%d moedas" % [nome, Dados.MOEDAS_SUBIR_PATENTE])
+		Sons.tocar("conquista")
+		moedas_mudaram.emit(moedas)
+
+## Última patente cuja recompensa já foi paga. Nasce do XP salvo
+## ao carregar (a patente atual já está paga — sem pagar de novo
+## na primeira partida); redefinir_progresso zera para 0.
+var _patente_paga: int = 0
+
+func _indice_patente_pago() -> int:
+	return _patente_paga
 
 ## --- Desafio semanal (v7) ---
 
@@ -667,7 +747,13 @@ func redefinir_progresso() -> void:
 	conquistas_desbloqueadas = []
 	conquistas_novas_partida = []
 	chefes_derrotados = 0
+	rainha_derrotados = 0
+	tita_derrotados = 0
 	vitorias_dificil = 0
+	xp = 0
+	xp_ganho_partida = 0
+	patentes_subidas_partida = []
+	_patente_paga = 0
 	melhorias = {"blindagem": 0, "canhoes": 0, "reator": 0}
 	dois_jogadores = false
 	capturas_p1 = 0
@@ -747,7 +833,11 @@ func mapa_desbloqueado(id: String) -> bool:
 
 func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = false) -> void:
 	modo = novo_modo
-	versus = novo_modo == "versus"
+	# "colina_versus" (v8): Rei da Colina entre 2 jogadores — o modo
+	# é "colina" e a flag versus liga os controles do P2.
+	versus = novo_modo == "versus" or novo_modo == "colina_versus"
+	if novo_modo == "colina_versus":
+		modo = "colina"
 	dois_jogadores = novo_modo == "cooperativo"
 	mapa_id = novo_mapa_id
 	mapa = String(Dados.MAPAS[mapa_id]["nome"]) if Dados.MAPAS.has(mapa_id) else "Planície"
@@ -767,6 +857,8 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = f
 	neutras_capturadas = 0
 	moedas_ganhas = 0
 	desbloqueou_mapa = ""
+	xp_ganho_partida = 0
+	patentes_subidas_partida = []
 	missoes_cumpridas_partida = []
 	conquistas_novas_partida = []
 	capturas_p1 = 0
@@ -798,6 +890,9 @@ func pode_invocar(id: String) -> bool:
 		return false
 	if not Dados.TROPAS.has(id):
 		return false
+	# Treino (v8): energia infinita e sem cooldown.
+	if modo == "treino":
+		return true
 	if float(cooldowns.get(id, 0.0)) > 0.0:
 		return false
 	return energia >= float(Dados.TROPAS[id]["custo"])
@@ -805,6 +900,11 @@ func pode_invocar(id: String) -> bool:
 func invocar(id: String) -> bool:
 	if not pode_invocar(id):
 		return false
+	if modo == "treino":
+		# Treino (v8): sem custo de energia nem cooldown.
+		tropas_invocadas += 1
+		tropas_p1 += 1
+		return true
 	energia = clampf(energia - float(Dados.TROPAS[id]["custo"]), 0.0, ENERGIA_MAX)
 	cooldowns[id] = float(Dados.TROPAS[id]["cooldown"])
 	tropas_invocadas += 1
@@ -851,6 +951,12 @@ func terminar(resultado: String) -> void:
 		# neutra capturada na partida.
 		moedas_ganhas = (MOEDAS_VITORIA if vitoria else MOEDAS_DERROTA) + MOEDAS_POR_NEUTRA * neutras_capturadas
 	moedas += moedas_ganhas
+	# XP da partida (v8): vitória +100 / derrota +30, +10 por onda
+	# sobrevivida, +15 por base neutra capturada. O chefe dá +150
+	# na hora em registrar_chefe_derrotado(). Treino não termina
+	# partida, então nunca soma XP.
+	var xp_partida := (Dados.XP_VITORIA if vitoria else Dados.XP_DERROTA) + Dados.XP_POR_ONDA * ondas_sobrevividas + Dados.XP_POR_NEUTRA * neutras_capturadas
+	ganhar_xp(xp_partida)
 	# Estatísticas locais (v5): contam toda partida terminada.
 	estatisticas["partidas"] = int(estatisticas.get("partidas", 0)) + 1
 	if vitoria:

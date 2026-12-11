@@ -51,7 +51,17 @@ var _tempo_decisao := 2.0
 var _alvo_captura: Base = null
 var _tempo_mech := 0.0
 # Chefe do Sobrevivência (v5): nave grande que invoca tropas.
+# Na v8 há 3 tipos (Destruidor, Rainha da Colmeia, Titã de Aço):
+# o tipo define nome, cor, escala, invocação e resistência a míssil.
 var e_chefe := false
+var chefe_tipo := "destruidor"
+var chefe_nome := "Destruidor"
+var chefe_cor := Color(0.5, 0.12, 0.65)
+var chefe_escala := 2.2
+var resistente_missil := false # Titã: o míssil dá metade do dano.
+var invocar_intervalo := 20.0
+var invocar_qtd := 2
+var invocar_tipos: Array[String] = ["soldado", "tanque"]
 var _tempo_invocar := 20.0
 
 func _ready() -> void:
@@ -80,7 +90,7 @@ func _ready() -> void:
 	# nave nunca era alvo de tropas nem de poderes (bug desde a v1).
 	var corpo := CollisionShape3D.new()
 	var esf_corpo := SphereShape3D.new()
-	esf_corpo.radius = 3.0 if e_chefe else 1.6
+	esf_corpo.radius = 1.6 * chefe_escala if e_chefe else 1.6
 	corpo.shape = esf_corpo
 	add_child(corpo)
 	var area := Area3D.new()
@@ -147,7 +157,9 @@ func usar_poder(id: String, e_do_jogador: bool) -> bool:
 		return false
 	if id == "missil" and _alvo_mais_proximo(40.0) == null:
 		return false
-	if e_do_jogador:
+	# Treino (v8): poderes sem custo de energia nem cooldown.
+	var treino := Jogo.modo == "treino"
+	if e_do_jogador and not treino:
 		var custo := float(Dados.PODERES[id]["energia"])
 		# Versus (v7): o P2 paga com a própria energia.
 		if Jogo.versus and jogador_num == 2:
@@ -158,7 +170,8 @@ func usar_poder(id: String, e_do_jogador: bool) -> bool:
 			if Jogo.energia < custo:
 				return false
 			Jogo.adicionar_energia(-custo)
-	_cd_poderes[id] = float(Dados.PODERES[id]["cd"])
+	if not treino:
+		_cd_poderes[id] = float(Dados.PODERES[id]["cd"])
 	match id:
 		"missil":
 			_poder_missil()
@@ -196,6 +209,7 @@ func _poder_missil() -> void:
 	p.cor = Color(1.0, 0.4, 0.1)
 	p.raio = 0.5
 	p.rastro = true
+	p.e_missil = true # Titã de Aço resiste ao míssil (v8).
 	p.fonte = self
 	get_parent().add_child(p)
 	p.global_position = global_position + Vector3(0, 0.5, 0)
@@ -258,13 +272,13 @@ func _construir_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	# Nave do jogador: cor da skin equipada; jogador 2 (v6): verde,
-	# para distinguir do P1. Inimigo: vermelho. Chefe: roxo/laranja.
+	# para distinguir do P1. Inimigo: vermelho. Chefe: cor do tipo.
 	if dono == 0 and jogador_num == 2:
 		cor_principal = Color(0.2, 0.85, 0.4)
 	elif dono == 0 and Dados.SKINS.has(Jogo.skin_equipada):
 		cor_principal = Color(Dados.SKINS[Jogo.skin_equipada]["cor"])
 	elif e_chefe:
-		cor_principal = Color(0.5, 0.12, 0.65)
+		cor_principal = chefe_cor
 	else:
 		cor_principal = Dados.CORES_DONO[dono]
 	var cor: Color = cor_principal
@@ -340,7 +354,7 @@ func _construir_visual() -> void:
 		anel.rotation.x = PI * 0.5
 		anel.material_override = mat_anel
 		_visual.add_child(anel)
-	# Chefe: nave 2,2x maior, com detalhes laranja emissivos.
+	# Chefe: nave maior (escala do tipo), com detalhes laranja emissivos.
 	if e_chefe:
 		var mat_laranja := StandardMaterial3D.new()
 		mat_laranja.albedo_color = Color(1.0, 0.45, 0.1)
@@ -349,7 +363,7 @@ func _construir_visual() -> void:
 		mat_laranja.emission_energy_multiplier = 1.8
 		for lado in [-1.9, 1.9]:
 			_adicionar_caixa(_visual, Vector3(0.35, 0.25, 1.2), Vector3(lado, 0, 0.2), mat_laranja)
-		_visual.scale = Vector3(2.2, 2.2, 2.2)
+		_visual.scale = Vector3(chefe_escala, chefe_escala, chefe_escala)
 		# (O mech do chefe é escalado junto quando for construído abaixo;
 		# aqui _visual_mech ainda não existe — escalar agora daria Nil.)
 	# Fênix: pontas das asas com brasa laranja (tons de fogo).
@@ -365,7 +379,7 @@ func _construir_visual() -> void:
 	_visual_mech = Node3D.new()
 	_visual_mech.visible = false
 	if e_chefe:
-		_visual_mech.scale = Vector3(2.2, 2.2, 2.2)
+		_visual_mech.scale = Vector3(chefe_escala, chefe_escala, chefe_escala)
 	add_child(_visual_mech)
 	_adicionar_caixa(_visual_mech, Vector3(0.55, 1.3, 0.55), Vector3(-0.5, 0.65, 0), mat_escuro)
 	_adicionar_caixa(_visual_mech, Vector3(0.55, 1.3, 0.55), Vector3(0.5, 0.65, 0), mat_escuro)
@@ -397,11 +411,11 @@ func _physics_process(delta: float) -> void:
 		_escudo_ativo -= delta
 		if _escudo_ativo <= 0.0 and _escudo_bolha != null and is_instance_valid(_escudo_bolha):
 			_escudo_bolha.visible = false
-	# Chefe: invoca 2 tropas a cada 20 s (v5).
+	# Chefe: invoca tropas no intervalo do tipo (v5/v8).
 	if e_chefe:
 		_tempo_invocar -= delta
 		if _tempo_invocar <= 0.0:
-			_tempo_invocar = Dados.CHEFE_INTERVALO_INVOCAR
+			_tempo_invocar = invocar_intervalo
 			var pai := get_parent()
 			if pai != null and pai.has_method("_invocar_tropas_chefe"):
 				pai._invocar_tropas_chefe(self)

@@ -29,9 +29,20 @@ var _idx_ia := 0
 var _pausado := false
 var _fim_agendado := false
 # Chefe do Sobrevivência (v5): "Destruidor" na onda 10 e a cada 5
-# ondas no infinito.
+# ondas no infinito. Na v8 há 3 tipos: Destruidor (10), Rainha da
+# Colmeia (15) e Titã de Aço (20), repetindo o ciclo a cada 5 ondas.
 var chefe: Nave = null
 var _chefe_contado := false # Já contou este chefe para a conquista.
+var _chefe_tipo_atual := "destruidor"
+# Rei da Colina (v8): base central a segurar por 60 s acumulados.
+var colina: Base = null
+var tempo_colina: Dictionary = {0: 0.0, 1: 0.0}
+# Mini-mapa clicável (v8): foca a câmera num ponto do mapa até o
+# jogador mover a nave (ou trocar de cena).
+var _camera_foco_ativo := false
+var _camera_foco_x := 0.0
+# Treino (v8): inimigos invocados para teste (para o reset limpar).
+var inimigos_teste: Array = []
 # Dicas da primeira batalha (v5): 3 textos curtos no topo, 6 s cada.
 # Os nomes das teclas seguem o remapeamento do P1 (v7).
 var _dicas_ativas := false
@@ -62,6 +73,14 @@ func _ready() -> void:
 	if Jogo.modo == "sobrevivencia":
 		# Sobrevivência: só a base do jogador (esquerda); as ondas vêm da direita.
 		Terreno.definir_bases([Terreno.POS_BASE_JOGADOR])
+	elif Jogo.modo == "treino":
+		# Treino (v8): só a base do jogador e as neutras (sem base inimiga).
+		var neutras_t: Array = def_mapa["neutras"]
+		Terreno.definir_bases([Terreno.POS_BASE_JOGADOR, neutras_t[0], neutras_t[1]])
+	elif Jogo.modo == "colina":
+		# Rei da Colina (v8): as bases normais + a colina central (0, 0).
+		var neutras_c: Array = def_mapa["neutras"]
+		Terreno.definir_bases([Terreno.POS_BASE_JOGADOR, Terreno.POS_BASE_INIMIGO, neutras_c[0], neutras_c[1], Dados.COLINA_POS])
 	else:
 		var neutras: Array = def_mapa["neutras"]
 		Terreno.definir_bases([Terreno.POS_BASE_JOGADOR, Terreno.POS_BASE_INIMIGO, neutras[0], neutras[1]])
@@ -90,7 +109,7 @@ func _ready() -> void:
 	_regiao.bake_navigation_mesh()
 	_criar_bases()
 	_criar_naves()
-	Jogo.registrar_bases(1, 1 if Jogo.modo != "sobrevivencia" else 0)
+	Jogo.registrar_bases(1, 1 if (Jogo.modo != "sobrevivencia" and Jogo.modo != "treino") else 0)
 	var def_mapa2: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
 	# Intervalo da IA: base do mapa x dificuldade (Fácil +50% tempo,
 	# Difícil -30%). Na Batalha Rápida o intervalo base é 6 s.
@@ -135,18 +154,32 @@ func _criar_bases() -> void:
 	if Jogo.modo == "sobrevivencia":
 		_adicionar_base(0, true, Terreno.POS_BASE_JOGADOR)
 		return
+	if Jogo.modo == "treino":
+		# Treino (v8): base do jogador invulnerável + 2 neutras sem
+		# guardas (para treinar captura); sem base inimiga.
+		var b_jog := _adicionar_base(0, true, Terreno.POS_BASE_JOGADOR)
+		b_jog.invulneravel = true
+		var def_t: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
+		var neutras_t: Array = def_t["neutras"]
+		_adicionar_base(2, false, neutras_t[0])
+		_adicionar_base(2, false, neutras_t[1])
+		return
 	var def_mapa: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
 	var neutras: Array = def_mapa["neutras"]
 	_adicionar_base(0, true, Terreno.POS_BASE_JOGADOR)
 	_adicionar_base(1, true, Terreno.POS_BASE_INIMIGO)
 	_adicionar_base(2, false, neutras[0])
 	_adicionar_base(2, false, neutras[1])
+	if Jogo.modo == "colina":
+		# Rei da Colina (v8): base central neutra e fortificada (HP 200).
+		colina = _adicionar_base(2, false, Dados.COLINA_POS)
+		colina.marcar_colina()
 	# Versus (v7): as neutras começam vazias, sem guardas, para os
 	# dois jogadores disputarem desde o início.
 	if Jogo.versus:
 		return
 	for b in bases:
-		if b.e_principal:
+		if b.e_principal or b.e_colina:
 			continue
 		for i in range(2):
 			var ang := TAU * float(i) / 2.0
@@ -203,6 +236,8 @@ func _criar_naves() -> void:
 		return
 	if Jogo.modo == "sobrevivencia":
 		return # Sobrevivência: sem nave inimiga; só as ondas.
+	if Jogo.modo == "treino":
+		return # Treino (v8): sem nave inimiga; só o jogador e os testes.
 	var def_mapa: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
 	var mult_hp: float = float(def_mapa["hp_mult_inimigo"]) * Jogo.dif_hp_mult()
 	nave_inimiga = Nave.new()
@@ -291,15 +326,21 @@ func _process(delta: float) -> void:
 	if not pronto or _pausado or Jogo.estado != Jogo.Estado.JOGANDO:
 		return
 	Jogo.tick(delta)
+	# Treino (v8): energia infinita de verdade.
+	if Jogo.modo == "treino":
+		Jogo.energia = Jogo.energia_max()
 	_atualizar_dicas(delta)
 	if Jogo.modo == "sobrevivencia":
 		_atualizar_sobrevivencia(delta)
 	else:
 		_tempo_ia += delta
-		if _tempo_ia >= _intervalo_ia and not Jogo.versus:
+		# Treino (v8): sem spawn da IA; no versus não há IA (só o P2).
+		if _tempo_ia >= _intervalo_ia and not Jogo.versus and Jogo.modo != "treino":
 			_tempo_ia = 0.0
 			_spawn_ia()
 		_atualizar_capturas()
+		if Jogo.modo == "colina":
+			_atualizar_colina(delta)
 	_atualizar_camera(delta)
 	# O clima segue a câmera (a caixa de emissão cobre a tela toda).
 	if _clima != null and camera != null:
@@ -353,9 +394,14 @@ func _atualizar_dicas(delta: float) -> void:
 func _atualizar_camera(delta: float) -> void:
 	if nave_jogador == null or not is_instance_valid(nave_jogador) or camera == null:
 		return
+	# Mini-mapa clicável (v8): mover a nave cancela o foco da câmera.
+	if _camera_foco_ativo and _jogador_movendo():
+		_camera_foco_ativo = false
 	var alvo_zoom := ZOOM_MECH if nave_jogador.modo == "mech" else 1.0
 	var centro_x := nave_jogador.global_position.x
-	if (Jogo.dois_jogadores or Jogo.versus) and nave_jogador2 != null and is_instance_valid(nave_jogador2):
+	if _camera_foco_ativo:
+		centro_x = _camera_foco_x
+	elif (Jogo.dois_jogadores or Jogo.versus) and nave_jogador2 != null and is_instance_valid(nave_jogador2):
 		# Cooperativo e versus (v6/v7): a câmera fica no meio dos dois
 		# e afasta quando eles se separam (até 1,33x de distância,
 		# para caber os dois na tela). O zoom do mech continua valendo.
@@ -367,8 +413,26 @@ func _atualizar_camera(delta: float) -> void:
 	_zoom_atual = move_toward(_zoom_atual, alvo_zoom, (1.0 - ZOOM_MECH) * delta / TEMPO_ZOOM)
 	var cam_x := clampf(centro_x, -30.0, 30.0)
 	var desejada := Vector3(cam_x, 3.0 + 35.0 * _zoom_atual, 66.0 * _zoom_atual)
-	camera.global_position = camera.global_position.lerp(desejada, minf(1.0, delta * 3.0))
+	# Foco do mini-mapa (v8): transição rápida (~0,3 s) até o ponto.
+	var taxa := 12.0 if _camera_foco_ativo else 3.0
+	camera.global_position = camera.global_position.lerp(desejada, minf(1.0, delta * taxa))
 	camera.look_at(Vector3(cam_x, 3.0, 0), Vector3.UP)
+
+## Mini-mapa clicável (v8): foca a câmera no X do mundo clicado
+## (o X da câmera é travado em ±30, como no seguimento normal).
+func focar_camera_mundo(x_mundo: float) -> void:
+	_camera_foco_x = clampf(x_mundo, -30.0, 30.0)
+	_camera_foco_ativo = true
+
+## O jogador está movendo a nave? Qualquer direção do P1 ou do P2.
+func _jogador_movendo() -> bool:
+	if Input.get_vector("mover_esquerda", "mover_direita", "mover_cima", "mover_baixo").length() > 0.1:
+		return true
+	if Input.get_vector("p1_esquerda", "p1_direita", "p1_cima", "p1_baixo").length() > 0.1:
+		return true
+	if Input.get_vector("p2_esquerda", "p2_direita", "p2_cima", "p2_baixo").length() > 0.1:
+		return true
+	return false
 
 ## Distância atual da câmera até a unidade do jogador (o teste mede
 ## o zoom por aqui: no mech fica ~13% mais perto que na nave).
@@ -396,30 +460,64 @@ func _atualizar_capturas() -> void:
 					qi += 1
 		b.definir_presenca(qj, qi)
 
+## Rei da Colina (v8): quem tem a colina acumula tempo; quem
+## chegar a 60 s primeiro vence. O tempo do outro congela (não
+## zera) quando ele perde a colina.
+func _atualizar_colina(delta: float) -> void:
+	if colina == null or not is_instance_valid(colina) or _fim_agendado:
+		return
+	if colina.dono == 0:
+		tempo_colina[0] = float(tempo_colina[0]) + delta
+	elif colina.dono == 1:
+		tempo_colina[1] = float(tempo_colina[1]) + delta
+	else:
+		return
+	if float(tempo_colina[0]) >= Dados.COLINA_TEMPO_VITORIA:
+		_fim_agendado = true
+		Jogo.terminar("vitoria")
+		Sons.tocar("vitoria")
+		var t := get_tree().create_timer(1.0)
+		t.timeout.connect(_ir_para_fim)
+	elif float(tempo_colina[1]) >= Dados.COLINA_TEMPO_VITORIA:
+		_fim_agendado = true
+		Jogo.terminar("derrota")
+		Sons.tocar("derrota")
+		var t2 := get_tree().create_timer(1.0)
+		t2.timeout.connect(_ir_para_fim)
+
 func _ao_base_capturada(_base: Base, _novo_dono: int) -> void:
 	if not _base.e_principal:
-		# Versus (v7): a captura conta para quem capturou (P1 ou P2).
-		if Jogo.versus:
-			if _novo_dono == 0:
+		# A colina não conta como neutra capturada (moedas/XP): ela
+		# troca de dono várias vezes e pagaria +15 a cada virada.
+		if not _base.e_colina:
+			# Versus (v7): a captura conta para quem capturou (P1 ou P2).
+			if Jogo.versus:
+				if _novo_dono == 0:
+					Jogo.neutras_capturadas += 1
+					Jogo.capturas_p1 += 1
+				elif _novo_dono == 1:
+					Jogo.capturas_p2 += 1
+			elif _novo_dono == 0:
 				Jogo.neutras_capturadas += 1
+				# Cooperativo (v6): quem capturou — o mech de P1 ou de P2
+				# que está por perto (se nenhum, ou se foi tropa, vai para o P1).
+				if Jogo.dois_jogadores:
+					var d1 := 1e9
+					var d2 := 1e9
+					if nave_jogador != null and is_instance_valid(nave_jogador) and nave_jogador.modo == "mech":
+						d1 = nave_jogador.global_position.distance_to(_base.global_position)
+					if nave_jogador2 != null and is_instance_valid(nave_jogador2) and nave_jogador2.modo == "mech":
+						d2 = nave_jogador2.global_position.distance_to(_base.global_position)
+					if d2 < d1:
+						Jogo.capturas_p2 += 1
+					else:
+						Jogo.capturas_p1 += 1
+		elif Jogo.versus:
+			# Colina no versus: conta só para o placar dos jogadores.
+			if _novo_dono == 0:
 				Jogo.capturas_p1 += 1
 			elif _novo_dono == 1:
 				Jogo.capturas_p2 += 1
-		elif _novo_dono == 0:
-			Jogo.neutras_capturadas += 1
-			# Cooperativo (v6): quem capturou — o mech de P1 ou de P2
-			# que está por perto (se nenhum, ou se foi tropa, vai para o P1).
-			if Jogo.dois_jogadores:
-				var d1 := 1e9
-				var d2 := 1e9
-				if nave_jogador != null and is_instance_valid(nave_jogador) and nave_jogador.modo == "mech":
-					d1 = nave_jogador.global_position.distance_to(_base.global_position)
-				if nave_jogador2 != null and is_instance_valid(nave_jogador2) and nave_jogador2.modo == "mech":
-					d2 = nave_jogador2.global_position.distance_to(_base.global_position)
-				if d2 < d1:
-					Jogo.capturas_p2 += 1
-				else:
-					Jogo.capturas_p1 += 1
 	# A torreta some se a base trocar de dono (v6).
 	_remover_torretas_da_base(_base)
 	var j := 0
@@ -547,11 +645,12 @@ func _iniciar_onda(n: int) -> void:
 	onda_atual = n
 	_chefe_contado = false
 	if _e_onda_chefe(n):
-		# Onda do chefe: Destruidor + escolta de 4 tropas.
-		_criar_chefe()
+		# Onda do chefe: tipo pela onda + escolta do tipo.
+		_chefe_tipo_atual = _tipo_chefe_onda(n)
+		_criar_chefe(_chefe_tipo_atual)
 		_fila_onda = []
-		for id in Dados.CHEFE_ESCOLTA:
-			_fila_onda.append(id)
+		for id in (Dados.CHEFES[_chefe_tipo_atual]["escolta"] as Array):
+			_fila_onda.append(String(id))
 	else:
 		_fila_onda = _composicao_onda(n)
 	_tempo_spawn_onda = 0.0
@@ -563,17 +662,37 @@ func _iniciar_onda(n: int) -> void:
 func _e_onda_chefe(n: int) -> bool:
 	return n == Dados.SOBREVIVENCIA_ONDAS_VITORIA or (n > Dados.SOBREVIVENCIA_ONDAS_VITORIA and (n - Dados.SOBREVIVENCIA_ONDAS_VITORIA) % 5 == 0)
 
-## Cria o Destruidor: nave-chefe grande (HP 800), lenta, dano alto,
-## cor roxa distinta, que patrulha em direção à base do jogador.
-func _criar_chefe() -> void:
+## Tipo do chefe da onda n: Destruidor na 10, Rainha na 15, Titã
+## na 20 e depois o ciclo repete (Destruidor 25, Rainha 30...).
+func _tipo_chefe_onda(n: int) -> String:
+	if n <= Dados.SOBREVIVENCIA_ONDAS_VITORIA:
+		return "destruidor"
+	var k := (n - Dados.SOBREVIVENCIA_ONDAS_VITORIA) / 5
+	return String(Dados.ORDEM_CHEFES[k % Dados.ORDEM_CHEFES.size()])
+
+## Cria o chefe da onda: nave grande do tipo, lenta ou rápida
+## conforme o tipo, que patrulha em direção à base do jogador.
+func _criar_chefe(tipo: String) -> void:
+	var def: Dictionary = Dados.CHEFES.get(tipo, Dados.CHEFES["destruidor"])
 	chefe = Nave.new()
 	chefe.dono = 1
 	chefe.e_jogador = false
 	chefe.e_chefe = true
-	chefe.velocidade = Dados.CHEFE_VELOCIDADE
-	chefe.hp_max = Dados.CHEFE_HP * Jogo.dif_hp_mult()
+	chefe.chefe_tipo = tipo
+	chefe.chefe_nome = String(def["nome"])
+	chefe.chefe_cor = def["cor"]
+	chefe.chefe_escala = float(def["escala"])
+	chefe.resistente_missil = bool(def["resistente_missil"])
+	chefe.invocar_intervalo = float(def["invocar_intervalo"])
+	chefe.invocar_qtd = int(def["invocar_qtd"])
+	var tipos_inv: Array[String] = []
+	for t in (def["invocar_tipos"] as Array):
+		tipos_inv.append(String(t))
+	chefe.invocar_tipos = tipos_inv
+	chefe.velocidade = float(def["velocidade"])
+	chefe.hp_max = float(def["hp"]) * Jogo.dif_hp_mult()
 	chefe.hp = chefe.hp_max
-	chefe.dano = Dados.CHEFE_DANO
+	chefe.dano = float(def["dano"])
 	chefe.dano_mult = Jogo.dif_dano_mult()
 	chefe.intervalo_ataque = 1.2
 	add_child(chefe)
@@ -581,14 +700,18 @@ func _criar_chefe() -> void:
 	chefe.definir_patrulha([Vector3(40, 0, 0), Vector3(-40, 0, 6), Vector3(-55, 0, -6)])
 	naves.append(chefe)
 	Sons.tocar("chefe")
-	print("[BATALHA] chefe Destruidor na onda %d (HP %.0f)" % [onda_atual, chefe.hp_max])
+	print("[BATALHA] chefe %s na onda %d (HP %.0f)" % [String(def["nome"]), onda_atual, chefe.hp_max])
 
-## O chefe invoca 2 tropas a cada 20 s enquanto vive.
+## O chefe invoca tropas do tipo dele a cada intervalo enquanto vive.
 func _invocar_tropas_chefe(origem: Nave) -> void:
-	for i in range(2):
+	var qtd: int = origem.invocar_qtd
+	var tipos: Array[String] = origem.invocar_tipos
+	if tipos.is_empty():
+		tipos = ["soldado", "tanque"]
+	for i in range(qtd):
 		var t := Tropa.new()
 		t.dono = 1
-		t.tipo = "soldado" if i == 0 else "tanque"
+		t.tipo = tipos[i % tipos.size()]
 		t.hp_mult = (1.0 + 0.08 * float(onda_atual - 1)) * Jogo.dif_hp_mult()
 		t.dano_mult = Jogo.dif_dano_mult()
 		add_child(t)
@@ -638,10 +761,16 @@ func _atualizar_sobrevivencia(delta: float) -> void:
 	# Onda limpa: conta a onda (as moedas são pagas no terminar()
 	# como +20 por onda + 100 na vitória) e prepara a próxima.
 	if _inimigos_onda_vivos() == 0:
-		# Chefe morto: conta para a conquista "Caçador de Chefes" (v6).
-		if _e_onda_chefe(onda_atual) and chefe != null and chefe.esta_morto() and not _chefe_contado:
+		# Chefe morto: conta para a conquista do tipo (v6/v8) e dá XP.
+		# Numa onda de chefe, a onda só fecha com o chefe morto (ele
+		# conta em _inimigos_onda_vivos enquanto vive), então não se
+		# testa `chefe != null`: o chefe já foi liberado (queue_free)
+		# quando a última tropa morre e a referência vale null —
+		# o teste antigo falhava sempre que o chefe morria antes
+		# da escolta (o caso normal jogando de verdade).
+		if _e_onda_chefe(onda_atual) and not _chefe_contado:
 			_chefe_contado = true
-			Jogo.registrar_chefe_derrotado()
+			Jogo.registrar_chefe_derrotado(_chefe_tipo_atual)
 		Jogo.ondas_sobrevividas = onda_atual
 		if onda_atual >= Dados.SOBREVIVENCIA_ONDAS_VITORIA and not Jogo.sobrevivencia_infinita:
 			_fim_agendado = true
@@ -726,6 +855,79 @@ func invocar_tropa_p2(idx: int) -> void:
 	pos.y = Terreno.altura(pos.x, pos.z)
 	t.global_position = pos
 	tropas.append(t)
+	Sons.tocar("clique")
+
+## --- Treino / sandbox (v8) ---
+
+## Invoca um inimigo de teste no lado direito do mapa (tropa de
+## qualquer tipo ou o Destruidor). Só vale no modo treino.
+func invocar_inimigo_teste(id: String) -> void:
+	if Jogo.modo != "treino" or not pronto or _pausado or Jogo.estado != Jogo.Estado.JOGANDO:
+		return
+	var x := randf_range(45.0, 60.0)
+	var z := randf_range(-8.0, 8.0)
+	if id == "destruidor":
+		var c := Nave.new()
+		var def: Dictionary = Dados.CHEFES["destruidor"]
+		c.dono = 1
+		c.e_jogador = false
+		c.e_chefe = true
+		c.chefe_tipo = "destruidor"
+		c.chefe_nome = String(def["nome"])
+		c.chefe_cor = def["cor"]
+		c.chefe_escala = float(def["escala"])
+		c.velocidade = float(def["velocidade"])
+		c.hp_max = float(def["hp"])
+		c.hp = c.hp_max
+		c.dano = float(def["dano"])
+		c.intervalo_ataque = 1.2
+		add_child(c)
+		c.global_position = Vector3(x, Terreno.altura(x, z) + 7.0, z)
+		c.definir_patrulha([Vector3(40, 0, 0), Vector3(-40, 0, 6), Vector3(-55, 0, -6)])
+		naves.append(c)
+		inimigos_teste.append(c)
+		Sons.tocar("chefe")
+		return
+	if not Dados.TROPAS.has(id):
+		return
+	var t := Tropa.new()
+	t.dono = 1
+	t.tipo = id
+	add_child(t)
+	var pos := Vector3(x, Terreno.altura(x, z), z)
+	t.global_position = pos
+	tropas.append(t)
+	inimigos_teste.append(t)
+	Sons.tocar("clique")
+
+## Reseta o mapa de treino: tira os inimigos de teste e as torretas,
+## devolve as neutras, restaura a base e a nave do jogador.
+func resetar_treino() -> void:
+	if Jogo.modo != "treino":
+		return
+	for u in inimigos_teste:
+		if is_instance_valid(u):
+			u.queue_free()
+	inimigos_teste.clear()
+	for t in tropas:
+		if is_instance_valid(t) and t.dono == 1:
+			t.queue_free()
+	for t in torretas:
+		if is_instance_valid(t):
+			t.queue_free()
+	for b in bases:
+		if b == null or not is_instance_valid(b):
+			continue
+		if b.e_principal:
+			b.restaurar()
+		elif b.dono != 2:
+			b._trocar_dono(2)
+	if nave_jogador != null and is_instance_valid(nave_jogador):
+		nave_jogador.hp = nave_jogador.hp_max
+		nave_jogador.global_position = Vector3(-56, Terreno.altura(-56, 0) + 7.0, 0)
+	Jogo.energia = Jogo.energia_max()
+	Jogo.cooldowns.clear()
+	Jogo.tempo_partida = 0.0
 	Sons.tocar("clique")
 
 func alternar_pausa() -> void:

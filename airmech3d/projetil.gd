@@ -10,6 +10,7 @@ var raio_area: float = 0.0 # > 0: dano em área ao atingir o alvo.
 var cor: Color = Color(1.0, 0.8, 0.3)
 var raio: float = 0.25
 var rastro := false # Míssil teleguiado: deixa rastro por código.
+var e_missil := false # Míssil do poder Q (v8): o Titã de Aço resiste (metade do dano).
 var fonte: Node3D = null # Quem atirou (v7: para contar o dano causado).
 var _tempo_rastro := 0.0
 
@@ -41,10 +42,17 @@ func _process(delta: float) -> void:
 	# com delta grande (FPS baixo) o projétil andaria 10+ m por frame e
 	# pularia por cima do alvo sem nunca ficar a 1,2 m dele.
 	if dist < 1.2 or dist <= velocidade * delta:
+		# A fonte pode ter morrido (e sido liberada) enquanto o
+		# projétil voava: passar a referência liberada como Node3D
+		# dá erro de tipo e o dano não entra. Passa null nesse caso
+		# (registrar_dano aceita fonte nula).
+		var f: Node3D = null
+		if fonte != null and is_instance_valid(fonte):
+			f = fonte
 		if raio_area > 0.0:
-			_dano_area(alvo.global_position)
+			_dano_area(alvo.global_position, f)
 		elif alvo.has_method("sofrer_dano"):
-			alvo.sofrer_dano(dano, fonte)
+			alvo.sofrer_dano(_dano_para(alvo), f)
 		queue_free()
 		return
 	global_position += dir.normalized() * velocidade * delta
@@ -76,7 +84,14 @@ func _soltar_rastro() -> void:
 	tw.tween_property(s, "scale", Vector3.ONE * 0.2, 0.35)
 	tw.chain().tween_callback(s.queue_free)
 
-func _dano_area(centro: Vector3) -> void:
+## Dano neste alvo: o míssil do poder Q dá metade do dano no
+## Titã de Aço (resistente_missil, v8). Outros projéteis não mudam.
+func _dano_para(alvo_no: Node) -> float:
+	if e_missil and alvo_no != null and is_instance_valid(alvo_no) and bool(alvo_no.get("resistente_missil")):
+		return dano * 0.5
+	return dano
+
+func _dano_area(centro: Vector3, fonte_valida: Node3D = null) -> void:
 	var dono_alvo := int(alvo.get("dono")) if alvo != null and is_instance_valid(alvo) else -1
 	for grupo in ["unidades", "bases"]:
 		for n in get_tree().get_nodes_in_group(grupo):
@@ -87,4 +102,4 @@ func _dano_area(centro: Vector3) -> void:
 			if int(n.get("dono")) != dono_alvo:
 				continue
 			if (n as Node3D).global_position.distance_to(centro) <= raio_area:
-				(n as Node3D).sofrer_dano(dano, fonte)
+				(n as Node3D).sofrer_dano(_dano_para(n), fonte_valida)
