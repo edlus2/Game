@@ -642,12 +642,20 @@ func atualizar() -> void:
 			# Captura a Bandeira (v16): placar no indicador de onda
 			# e seta/distância para a bandeira inimiga logo abaixo.
 			_rotulo_onda.visible = true
-			_rotulo_onda.text = "BANDEIRAS  •  AZUL %d × %d VERMELHO  •  PRIMEIRO A %d" % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo, Dados.BANDEIRA_PONTOS_VITORIA]
+			if Jogo.bandeira_versus:
+				_rotulo_onda.text = "BANDEIRAS  •  P1 %d × %d P2  •  PRIMEIRO A %d" % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo, Dados.BANDEIRA_PONTOS_VITORIA]
+			elif Jogo.bandeira_2p:
+				_rotulo_onda.text = "BANDEIRAS  •  AZUL (P1+P2) %d × %d VERMELHO  •  PRIMEIRO A %d" % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo, Dados.BANDEIRA_PONTOS_VITORIA]
+			else:
+				_rotulo_onda.text = "BANDEIRAS  •  AZUL %d × %d VERMELHO  •  PRIMEIRO A %d" % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo, Dados.BANDEIRA_PONTOS_VITORIA]
 			if _rotulo_bandeira != null:
 				_rotulo_bandeira.visible = true
 				var jogador: Nave = batalha.nave_jogador
+				var jogador2: Nave = batalha.nave_jogador2
 				if jogador != null and is_instance_valid(jogador) and jogador.carregando_bandeira:
-					_rotulo_bandeira.text = "★ VOCÊ CARREGA A BANDEIRA — VOLTE À SUA BASE!"
+					_rotulo_bandeira.text = "★ P1 CARREGA A BANDEIRA — VOLTE À SUA BASE!" if (Jogo.bandeira_2p or Jogo.bandeira_versus) else "★ VOCÊ CARREGA A BANDEIRA — VOLTE À SUA BASE!"
+				elif jogador2 != null and is_instance_valid(jogador2) and jogador2.carregando_bandeira:
+					_rotulo_bandeira.text = "★ P2 CARREGA A BANDEIRA — VOLTE À SUA BASE!"
 				elif jogador != null and is_instance_valid(jogador):
 					var pos_flag: Vector3 = batalha.posicao_bandeira_inimiga()
 					var dx := pos_flag.x - jogador.global_position.x

@@ -344,6 +344,35 @@ func _construir_visual() -> void:
 		_adicionar_caixa(Vector3(0.58, 0.72, 0.30), Vector3(0, 1.12, 0.42), _mat_tropa(Color(0.22, 0.38, 0.18)), "MochilaLancaGranadasV15")
 		for i in range(4):
 			_esfera_tropa("GranadaCintoV15", 0.13, Vector3(-0.30 + 0.20 * float(i), 0.62, -0.30), _mat_tropa(Color(0.25, 0.45, 0.20), 0.35))
+	elif tipo == "atirador_elite":
+		# Atirador de Elite (v17): rifle ainda mais longo com mira
+		# telescópica brilhante, capa curta e bipé — tiro certeiro.
+		_adicionar_caixa(Vector3(0.72, 1.02, 0.46), Vector3(0, 1.0, 0), mat, "TorsoEliteV17")
+		_adicionar_caixa(Vector3(0.45, 0.45, 0.45), Vector3(0, 1.75, 0), mat_escuro, "CabecaEliteV17")
+		_cano_visual = _adicionar_caixa(Vector3(0.09, 0.09, 2.5), Vector3(0.25, 1.28, -1.15), mat_escuro, "RifleEliteV17")
+		_adicionar_caixa(Vector3(0.16, 0.16, 0.55), Vector3(0.25, 1.52, -0.55), mat_escuro, "MiraEliteV17")
+		_esfera_tropa("LenteEliteV17", 0.09, Vector3(0.25, 1.52, -0.86), _mat_tropa(Color(0.35, 0.95, 1.0), 2.4))
+		for lado_bipe in [-0.16, 0.16]:
+			var pe_bipe := _adicionar_caixa(Vector3(0.06, 0.85, 0.06), Vector3(0.25 + lado_bipe, 0.72, -1.85), mat_escuro, "BipeEliteV17")
+			pe_bipe.rotation.z = lado_bipe * 1.6
+		var capa := _adicionar_caixa(Vector3(0.78, 1.05, 0.10), Vector3(0, 1.05, 0.34), _mat_tropa(Color(0.16, 0.30, 0.18)), "CapaEliteV17")
+		capa.rotation.x = 0.14
+		_adicionar_caixa(Vector3(0.84, 0.14, 0.06), Vector3(0, 1.42, -0.26), _mat_tropa(Color(1.0, 0.82, 0.30), 1.2), "FaixaEliteV17")
+	elif tipo == "muralha_movel":
+		# Muralha Móvel (v17): parede blindada gigante sobre
+		# lagartas, sem canhão — só escudo, rebites e faróis.
+		_adicionar_caixa(Vector3(2.5, 0.8, 2.6), Vector3(0, 0.65, 0.35), mat, "ChassiMuralhaV17")
+		var escudo := _adicionar_caixa(Vector3(3.1, 2.7, 0.42), Vector3(0, 1.85, -1.05), mat, "EscudoMuralhaV17")
+		escudo.rotation.x = -0.10
+		_adicionar_caixa(Vector3(3.3, 0.38, 0.55), Vector3(0, 3.28, -1.18), mat_escuro, "TopoMuralhaV17")
+		_adicionar_caixa(Vector3(0.55, 2.2, 0.30), Vector3(0, 1.85, -1.32), mat_escuro, "NervuraMuralhaV17")
+		for px in [-1.25, -0.62, 0.62, 1.25]:
+			for py in [0.95, 1.85, 2.75]:
+				_esfera_tropa("RebiteMuralhaV17", 0.11, Vector3(px, py, -1.30), _mat_tropa(Color(0.75, 0.78, 0.82), 0.4))
+		for lado_f in [-1.05, 1.05]:
+			_esfera_tropa("FarolMuralhaV17", 0.17, Vector3(lado_f, 2.95, -1.36), _mat_tropa(Color(1.0, 0.88, 0.45), 2.2))
+		_adicionar_caixa(Vector3(1.5, 0.55, 1.1), Vector3(0, 1.32, 0.75), mat_escuro, "MotorMuralhaV17")
+		_cilindro_tropa("EscapeMuralhaV17", 0.13, 0.17, 0.9, Vector3(-0.85, 1.85, 1.15), mat_escuro, Vector3(0.25, 0, 0.15))
 	elif tipo == "medico":
 		# Médico de Combate (v11): uniforme branco com cruz vermelha
 		# no peito e nas costas + mochila de primeiros socorros.
@@ -511,8 +540,8 @@ func _esfera_tropa(nome: String, raio: float, pos: Vector3, mat: Material, escal
 func _adicionar_detalhes(mat: Material, mat_escuro: Material, cor: Color) -> void:
 	var mat_luz := _mat_tropa(Color(1.0, 0.86, 0.42), 1.8)
 	var mat_vidro := _mat_tropa(Color(0.35, 0.85, 1.0), 0.8, 0.62)
-	var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico", "lanca_granadas"]
-	var veiculo := tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia"]
+	var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico", "lanca_granadas", "atirador_elite"]
+	var veiculo := tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia", "muralha_movel"]
 	if infantaria:
 		# Capacete do time, visor, ombreiras, mochila, pernas e botas.
 		_esfera_tropa("Capacete", 0.34, Vector3(0, 1.92, 0), mat, Vector3(1.0, 0.72, 1.0))
@@ -588,6 +617,9 @@ func _adicionar_detalhes(mat: Material, mat_escuro: Material, cor: Color) -> voi
 		elif tipo == "artilharia":
 			largura = 0.82
 			comprimento = 1.85
+		elif tipo == "muralha_movel":
+			largura = 1.32
+			comprimento = 2.9
 		for lado in [-1.0, 1.0]:
 			_adicionar_caixa(Vector3(0.42, 0.62, comprimento), Vector3(lado * largura, 0.38, 0), mat_escuro, "Esteira")
 			for i in range(4):
@@ -676,7 +708,7 @@ func _adicionar_detalhes(mat: Material, mat_escuro: Material, cor: Color) -> voi
 func _criar_farol() -> void:
 	_mat_cone_farol = _mat_tropa(Color(1.0, 0.88, 0.55), 1.5, 0.0)
 	_mat_cone_farol.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico", "lanca_granadas", "robo_assalto"]
+	var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico", "lanca_granadas", "robo_assalto", "atirador_elite"]
 	var pos_cone := Vector3(0, 0.95, -2.35)
 	var raio_cone := 0.78
 	var comprimento := 3.2
@@ -728,8 +760,8 @@ func _atualizar_visual(delta: float) -> void:
 		var velocidade_xz := Vector2(velocity.x, velocity.z).length()
 		var velocidade_max := maxf(1.0, float(def.get("velocidade", 5.0)))
 		var amplitude := clampf(velocidade_xz / velocidade_max, 0.0, 1.0)
-		var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico", "lanca_granadas", "robo_assalto"]
-		var veiculo := tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia"]
+		var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico", "lanca_granadas", "robo_assalto", "atirador_elite"]
+		var veiculo := tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia", "muralha_movel"]
 		if infantaria:
 			if velocidade_xz > 0.25:
 				_fase_passo += delta * (5.0 + velocidade_xz * 0.85)
@@ -848,6 +880,22 @@ func _escolher_alvo() -> void:
 	if float(def.get("dano", 0)) <= 0.0:
 		alvo = null
 		return
+	# Muralha Móvel (v17): ela provoca — tropas inimigas miram
+	# nela primeiro quando ela está no campo de visão, absorvendo
+	# o dano que iria para o grupo atrás dela. (Antiaérea ignora:
+	# a muralha é terrestre.)
+	if not bool(def.get("antiaerea", false)):
+		var muralha: Node3D = null
+		var muralha_dist := 1e9
+		for inimigo_m in _inimigos_perto:
+			if inimigo_m is Tropa and (inimigo_m as Tropa).tipo == "muralha_movel" and int(inimigo_m.get("dono")) != dono and not inimigo_m.esta_morto():
+				var d_m := global_position.distance_to(inimigo_m.global_position)
+				if d_m < muralha_dist:
+					muralha_dist = d_m
+					muralha = inimigo_m
+		if muralha != null:
+			alvo = muralha
+			return
 	var melhor: Node3D = null
 	var melhor_dist := 1e9
 	for inimigo in _inimigos_perto:
@@ -900,7 +948,7 @@ func _atacar() -> void:
 		_recuo_visual = 0.24
 	else:
 		var cor_clarao := Color(1.0, 0.48, 0.10) if tipo == "lanca_chamas" else Color(1.0, 0.78, 0.28)
-		Efeitos.clarao_cano(get_parent(), global_position + frente * 1.55 + Vector3(0, 1.35, 0), cor_clarao, 1.15 if tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia"] else 0.8)
+		Efeitos.clarao_cano(get_parent(), global_position + frente * 1.55 + Vector3(0, 1.35, 0), cor_clarao, 1.15 if tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia", "muralha_movel"] else 0.8)
 		_recuo_visual = 0.16
 	if float(def["alcance"]) <= 4.0:
 		if alvo.has_method("sofrer_dano"):
@@ -917,7 +965,12 @@ func _atacar() -> void:
 		p.alvo = alvo
 		p.dano = float(def["dano"]) * dano_mult * mult
 		p.raio_area = float(def.get("area", 0.0))
-		if tipo == "lanca_granadas":
+		if tipo == "atirador_elite":
+			# Tiro certeiro (v17): projétil fino e muito rápido.
+			p.cor = Color(0.55, 0.95, 1.0)
+			p.raio = 0.16
+			p.velocidade = 46.0
+		elif tipo == "lanca_granadas":
 			# Granada visível (v15): maior, verde-laranja e mais lenta.
 			p.cor = Color(0.55, 0.95, 0.30)
 			p.raio = 0.34
@@ -926,7 +979,7 @@ func _atacar() -> void:
 		p.fonte = self
 		get_parent().add_child(p)
 		p.global_position = global_position + Vector3(0, 1.4, 0)
-		Sons.tocar("tiro_pesado" if tipo in ["tanque", "tanque_pesado", "cerco", "artilharia"] else "tiro")
+		Sons.tocar("tiro_elite" if tipo == "atirador_elite" else ("tiro_pesado" if tipo in ["tanque", "tanque_pesado", "cerco", "artilharia"] else "tiro"))
 
 ## Engenheiro/Médico: cura aliados (tropas e naves) num raio
 ## (def["cura_raio"], padrão 6 m).
@@ -975,6 +1028,8 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 				Efeitos.impacto(pai0, global_position + Vector3(0, 1, 0), Color(0.7, 0.9, 1.0))
 			return
 	hp -= qtd
+	if tipo == "muralha_movel" and not silencioso and qtd >= 4.0:
+		Sons.tocar("blindagem")
 	Jogo.registrar_dano(fonte, qtd)
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 	# Feedback de acerto (v5): número de dano + faísca no impacto.
@@ -989,7 +1044,7 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 		# inimigas destruídas na partida.
 		if dono == 1:
 			Jogo.tropas_inimigas_derrotadas += 1
-		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono], 1.25 if tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "bombardeiro", "caca", "robo_assalto"] else 0.92)
+		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono], 1.25 if tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "bombardeiro", "caca", "robo_assalto", "muralha_movel"] else 0.92)
 		Sons.tocar("explosao")
 		morreu.emit(self)
 		queue_free()

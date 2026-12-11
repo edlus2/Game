@@ -136,6 +136,20 @@ static func criar_ambiente(tema: String = "planicie", qualidade: int = 2) -> Wor
 			inicio_nevoa = 125.0
 			fim_nevoa = 370.0
 			energia_ambiente = 0.30
+		"ilha":
+			# Ilha Tropical (v17): manhã clara de praia, céu azul
+			# vivo, horizonte turquesa do mar e névoa bem leve.
+			ceu.sky_top_color = Color(0.10, 0.45, 0.95)
+			ceu.sky_horizon_color = Color(0.62, 0.88, 0.98)
+			ceu.ground_bottom_color = Color(0.04, 0.30, 0.58)
+			ceu.ground_horizon_color = Color(0.35, 0.75, 0.92)
+			cor_nevoa = Color(0.70, 0.88, 0.97)
+			inicio_nevoa = 110.0
+			fim_nevoa = 300.0
+			energia_ambiente = 0.42
+			energia_nevoa = 0.45
+			densidade_nevoa = 0.004
+			nevoa_no_ceu = 0.12
 		"cidade":
 			# Cidade em Ruínas (v15): céu cinza-azulado de fim de
 			# tarde, poeira no ar e horizonte quente de incêndios longe.
@@ -246,6 +260,11 @@ static func criar_clima(tema: String, qualidade: int = 2) -> Node3D:
 			# diagonais cruzando o céu da estação.
 			raiz.add_child(_particulas_clima("MeteorosOrbitalV15", 30, 1.4, Vector3(-22.0, -16.0, 0), Vector3(70, 10, 15), Color(1.0, 0.85, 0.6), 0.7, 1.2, Vector3.ZERO, qualidade, {"forma": "risco", "alpha": 0.85, "emissao": 1.6, "spread": 3.0, "alinhar": true}))
 			raiz.add_child(_particulas_clima("MeteorosAzuisV15", 16, 2.0, Vector3(-14.0, -10.0, 0), Vector3(70, 10, 15), Color(0.7, 0.9, 1.0), 0.55, 0.95, Vector3.ZERO, qualidade, {"forma": "risco", "alpha": 0.8, "emissao": 1.3, "spread": 3.0, "alinhar": true}))
+		"ilha":
+			# Brisa da Ilha Tropical (v17): ar leve atravessando a
+			# praia + gaivotas brancas voando em círculos.
+			raiz.add_child(_particulas_clima("BrisaIlhaV17", 90, 6.0, Vector3(-7.0, 0.6, 0), Vector3(70, 6, 15), Color(0.92, 0.98, 1.0), 0.35, 0.8, Vector3.ZERO, qualidade, {"forma": "risco", "alpha": 0.28, "emissao": 0.35, "spread": 9.0, "alinhar": true}))
+			raiz.add_child(_gaivotas_ilha(qualidade))
 		"cidade":
 			# Poeira da Cidade em Ruínas (v15): vento horizontal
 			# cinza-areia entre os prédios, menos forte que o Deserto.
@@ -416,6 +435,10 @@ static func criar_luz(tema: String = "planicie", qualidade: int = 2) -> Directio
 			luz.rotation_degrees = Vector3(-52, -42, 0)
 			luz.light_color = Color(0.88, 0.94, 1.0)
 			luz.light_energy = 1.28
+		"ilha": # Sol forte de praia, alto e claro (v17).
+			luz.rotation_degrees = Vector3(-58, -28, 0)
+			luz.light_color = Color(1.0, 0.96, 0.86)
+			luz.light_energy = 1.22
 		"cidade": # Fim de tarde empoeirado entre os prédios (v15).
 			luz.rotation_degrees = Vector3(-40, -58, 0)
 			luz.light_color = Color(1.0, 0.80, 0.58)
@@ -877,3 +900,79 @@ static func criar_ceu_orbital() -> Node3D:
 		estrela.position = Vector3(rng.randf_range(-320.0, 320.0), rng.randf_range(18.0, 190.0), rng.randf_range(-320.0, -180.0))
 		raiz.add_child(estrela)
 	return raiz
+
+## Gaivotas da Ilha Tropical (v17): pontos brancos voando em
+## círculos sobre a praia, com asinhas batendo. Só visual.
+static func _gaivotas_ilha(qualidade: int) -> Node3D:
+	var bando := GaivotasIlha.new()
+	bando.name = "GaivotasIlhaV17"
+	var qtd := 7 if qualidade <= 0 else (16 if qualidade >= 2 else 11)
+	bando.set_meta("gaivotas", qtd)
+	var mat_corpo := StandardMaterial3D.new()
+	mat_corpo.albedo_color = Color(0.98, 0.99, 1.0)
+	mat_corpo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_corpo.emission_enabled = true
+	mat_corpo.emission = Color(0.95, 0.97, 1.0)
+	mat_corpo.emission_energy_multiplier = 0.7
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17017
+	for i in range(qtd):
+		var gaivota := Node3D.new()
+		gaivota.name = "GaivotaV17_%d" % i
+		var corpo := MeshInstance3D.new()
+		var esf := SphereMesh.new()
+		esf.radius = 0.30
+		esf.height = 0.60
+		esf.radial_segments = 10
+		esf.rings = 5
+		corpo.mesh = esf
+		corpo.scale = Vector3(1.5, 0.75, 0.8)
+		corpo.material_override = mat_corpo
+		corpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gaivota.add_child(corpo)
+		for lado in [-1.0, 1.0]:
+			var pivo_asa := Node3D.new()
+			pivo_asa.name = "AsaGaivotaV17"
+			gaivota.add_child(pivo_asa)
+			var asa := MeshInstance3D.new()
+			var caixa := BoxMesh.new()
+			caixa.size = Vector3(0.55, 0.05, 1.35)
+			asa.mesh = caixa
+			asa.position = Vector3(0, 0.05, lado * 0.75)
+			asa.material_override = mat_corpo
+			asa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pivo_asa.add_child(asa)
+			bando.asas.append({"pivo": pivo_asa, "lado": lado, "fase": rng.randf_range(0.0, TAU)})
+		bando.add_child(gaivota)
+		bando.bando.append({
+			"no": gaivota,
+			"centro": Vector3(rng.randf_range(-45.0, 45.0), rng.randf_range(4.0, 12.0), rng.randf_range(-16.0, 6.0)),
+			"raio": rng.randf_range(9.0, 26.0),
+			"velocidade": rng.randf_range(0.16, 0.34) * (1.0 if i % 2 == 0 else -1.0),
+			"fase": rng.randf_range(0.0, TAU),
+		})
+	return bando
+
+## Bando de gaivotas animado (v17): cada uma gira em círculo com
+## altura ondulando e as asas batendo.
+class GaivotasIlha:
+	extends Node3D
+	var bando: Array = []
+	var asas: Array = []
+	var _tempo := 0.0
+	func _process(delta: float) -> void:
+		_tempo += delta
+		for g in bando:
+			var no: Node3D = g["no"]
+			if no == null or not is_instance_valid(no):
+				continue
+			var ang := float(g["fase"]) + _tempo * float(g["velocidade"])
+			var centro: Vector3 = g["centro"]
+			var raio := float(g["raio"])
+			no.position = centro + Vector3(cos(ang) * raio, sin(_tempo * 0.9 + float(g["fase"])) * 1.6, sin(ang) * raio * 0.45)
+			no.rotation.y = -ang + (PI * 0.5 if float(g["velocidade"]) > 0.0 else -PI * 0.5)
+		for a in asas:
+			var pivo: Node3D = a["pivo"]
+			if pivo == null or not is_instance_valid(pivo):
+				continue
+			pivo.rotation.x = float(a["lado"]) * sin(_tempo * 7.0 + float(a["fase"])) * 0.55

@@ -30,6 +30,7 @@ var bandeiras: Dictionary = {}
 var _tempo_bandeira_visual := 0.0
 var _renascimento_jogador := -1.0
 var _renascimento_inimigo := -1.0
+var _renascimento_jogador2 := -1.0 # Bandeira 2P/versus (v17).
 var _tempo_luzes_noite := 0.0
 
 var _regiao: NavigationRegion3D
@@ -1088,12 +1089,12 @@ func _resolver_fim_torneio_versus() -> void:
 func _ir_para_fim() -> void:
 	restaurar_camera_lenta()
 	get_tree().paused = false
-	# Final da campanha (v7; na v15 ao vencer o Mapa 8 - Cidade em
-	# Ruínas): a tela de história do final aparece antes da tela de
-	# fim de partida. Antes era ao vencer o Mapa 7.
-	if Jogo.modo == "campanha" and Jogo.mapa_id == "mapa8" and Jogo.ultimo_resultado == "vitoria":
+	# Final da campanha (v7; na v17 ao vencer o Mapa 9 - Ilha
+	# Tropical): a tela de história do final aparece antes da tela
+	# de fim de partida. Antes era ao vencer o Mapa 8.
+	if Jogo.modo == "campanha" and Jogo.mapa_id == "mapa9" and Jogo.ultimo_resultado == "vitoria":
 		Jogo.historia_modo = "final"
-		Jogo.historia_mapa = "mapa8"
+		Jogo.historia_mapa = "mapa9"
 		get_tree().change_scene_to_file("res://historia.tscn")
 		return
 	# Missões da História (v12): vencer o capítulo mostra o diálogo
@@ -1800,7 +1801,7 @@ func _criar_visual_bandeira(dono: int) -> Node3D:
 	raiz.add_child(anel)
 	var rotulo := Label3D.new()
 	rotulo.name = "RotuloBandeiraV16"
-	rotulo.text = "BANDEIRA AZUL" if dono == 0 else "BANDEIRA VERMELHA"
+	rotulo.text = ("BANDEIRA DO P1" if dono == 0 else "BANDEIRA DO P2") if Jogo.bandeira_versus else ("BANDEIRA AZUL" if dono == 0 else "BANDEIRA VERMELHA")
 	rotulo.font_size = 64
 	rotulo.pixel_size = 0.018
 	rotulo.modulate = cor.lightened(0.35)
@@ -1968,9 +1969,10 @@ func objetivo_bandeira_ia(ia: Nave) -> Dictionary:
 			return {"pos": nave_jogador.global_position, "forma": "nave", "parar": 5.0, "acao": "defender"}
 	return {"pos": Vector3(do_jogador["pos"]), "forma": "mech", "parar": 1.0, "acao": "capturar"}
 
-## Renascimento na Captura a Bandeira (v16): se uma nave morre
-## (inclusive carregando, e a bandeira cai), ela volta 3 s depois
-## na própria base — a partida só acaba nos 3 pontos.
+## Renascimento na Captura a Bandeira (v16; P2 na v17): se uma
+## nave morre (inclusive carregando, e a bandeira cai), ela volta
+## 3 s depois na própria base — a partida só acaba nos 3 pontos.
+## No versus não há nave da IA: quem renasce à direita é o P2.
 func _atualizar_renascimento_bandeira(delta: float) -> void:
 	if nave_jogador == null or not is_instance_valid(nave_jogador):
 		if _renascimento_jogador < 0.0:
@@ -1985,7 +1987,24 @@ func _atualizar_renascimento_bandeira(delta: float) -> void:
 			add_child(nave_jogador)
 			nave_jogador.global_position = Vector3(-56, Terreno.altura(-56, 0) + 7.0, 0)
 			naves.append(nave_jogador)
-	if nave_inimiga == null or not is_instance_valid(nave_inimiga):
+	if (Jogo.dois_jogadores or Jogo.versus) and (nave_jogador2 == null or not is_instance_valid(nave_jogador2)):
+		if _renascimento_jogador2 < 0.0:
+			_renascimento_jogador2 = 3.0
+		_renascimento_jogador2 -= delta
+		if _renascimento_jogador2 <= 0.0:
+			_renascimento_jogador2 = -1.0
+			nave_jogador2 = Nave.new()
+			nave_jogador2.dono = 1 if Jogo.versus else 0
+			nave_jogador2.e_jogador = true
+			nave_jogador2.jogador_num = 2
+			nave_jogador2.velocidade = 20.0
+			add_child(nave_jogador2)
+			if Jogo.versus:
+				nave_jogador2.global_position = Vector3(56, Terreno.altura(56, 0) + 7.0, 0)
+			else:
+				nave_jogador2.global_position = Vector3(-48, Terreno.altura(-48, -8) + 7.0, -8)
+			naves.append(nave_jogador2)
+	if not Jogo.versus and (nave_inimiga == null or not is_instance_valid(nave_inimiga)):
 		if _renascimento_inimigo < 0.0:
 			_renascimento_inimigo = 3.0
 		_renascimento_inimigo -= delta

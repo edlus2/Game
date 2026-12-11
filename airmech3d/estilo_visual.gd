@@ -560,7 +560,7 @@ static func _linha_img(img: Image, a: Vector2, b: Vector2, espessura: float, cor
 ## skin atual, tudo desenhado por código. Skins animadas mudam com
 ## `tempo` (o HUD pede uma nova textura algumas vezes por segundo).
 static func retrato_nave(nave_id: String, skin_id: String, tempo: float = 0.0) -> Texture2D:
-	var animada := skin_id in ["neon", "camuflagem", "galaxia"]
+	var animada := skin_id in ["neon", "camuflagem", "galaxia", "fogo", "gelo", "arco_iris"]
 	var balde := int(tempo * 3.0) % 12 if animada else 0
 	var chave := "retrato_%s_%s_%d" % [nave_id, skin_id, balde]
 	if _icones.has(chave):
@@ -577,6 +577,12 @@ static func retrato_nave(nave_id: String, skin_id: String, tempo: float = 0.0) -
 		cor = Dados.SKINS[skin_id]["cor"]
 	if skin_id == "neon":
 		cor = Color.from_hsv(0.52 + 0.17 * (0.5 + 0.5 * sin(tempo * 2.4)), 0.92, 1.0)
+	elif skin_id == "arco_iris":
+		cor = Color.from_hsv(fposmod(tempo * 0.14, 1.0), 0.88, 1.0)
+	elif skin_id == "fogo":
+		cor = Color(0.85, 0.16, 0.04).lerp(Color(1.0, 0.55, 0.10), 0.5 + 0.5 * sin(tempo * 5.0))
+	elif skin_id == "gelo":
+		cor = Color(0.45, 0.78, 1.0).lerp(Color(0.78, 0.94, 1.0), 0.5 + 0.5 * sin(tempo * 1.8))
 	var escuro := Color(0.08, 0.11, 0.17)
 	var claro := cor.lightened(0.35)
 	var vidro := Color(0.45, 0.90, 1.0)
@@ -638,6 +644,23 @@ static func retrato_nave(nave_id: String, skin_id: String, tempo: float = 0.0) -
 		_elipse_img(img, Vector2(0.48, 0.50), Vector2(0.20, 0.16), Color(0.55, 0.25, 0.95, 0.35))
 	elif skin_id == "neon":
 		_linha_img(img, Vector2(x0 + 0.03, 0.64), Vector2(x1 - 0.04, 0.55), 0.014, Color.from_hsv(0.86 - 0.17 * (0.5 + 0.5 * sin(tempo * 2.4)), 0.9, 1.0))
+	elif skin_id == "fogo":
+		# Chamas subindo pela fuselagem (v17).
+		for i in range(12):
+			var fx := 0.20 + fmod(float(i * 23 + balde * 9), 62.0) / 100.0
+			var fy := 0.46 - fmod(float(i * 13 + balde * 6), 26.0) / 100.0
+			_poligono_img(img, [Vector2(fx - 0.035, fy + 0.10), Vector2(fx, fy - 0.09), Vector2(fx + 0.035, fy + 0.10)], Color(1.0, 0.45, 0.08, 0.92) if i % 2 == 0 else Color(1.0, 0.72, 0.18, 0.92))
+	elif skin_id == "gelo":
+		# Cristais brilhando sobre a nave (v17).
+		for i in range(9):
+			var gx := 0.20 + fmod(float(i * 27), 62.0) / 100.0
+			var gy := 0.34 + fmod(float(i * 17 + balde * 3), 24.0) / 100.0
+			_poligono_img(img, [Vector2(gx - 0.03, gy + 0.09), Vector2(gx, gy - 0.11), Vector2(gx + 0.03, gy + 0.09)], Color(0.75, 0.94, 1.0, 0.95))
+	elif skin_id == "arco_iris":
+		# Faixas do espectro atravessando a fuselagem (v17).
+		for i in range(6):
+			var ry := 0.36 + 0.055 * float(i)
+			_linha_img(img, Vector2(x0 + 0.05, ry + 0.10), Vector2(x1 - 0.05, ry), 0.016, Color.from_hsv(fposmod(tempo * 0.14 + float(i) / 6.0, 1.0), 0.9, 1.0))
 	# Moldura.
 	for x in range(128):
 		img.set_pixel(x, 0, Color(0.92, 0.72, 0.28))
@@ -650,7 +673,7 @@ static func retrato_nave(nave_id: String, skin_id: String, tempo: float = 0.0) -
 	return tex
 
 ## Miniatura de tropa para o botão do deck (v14): desenho próprio
-## de cada uma das 17 tropas, na cor azul do jogador.
+## de cada uma das 19 tropas, na cor azul do jogador.
 static func miniatura_tropa(tipo: String) -> Texture2D:
 	var chave := "miniatura_tropa_" + tipo
 	if _icones.has(chave):
@@ -667,7 +690,7 @@ static func miniatura_tropa(tipo: String) -> Texture2D:
 	var laranja := Color(1.0, 0.48, 0.12)
 	# Chão.
 	_retangulo_img(img, 0.04, 0.86, 0.92, 0.07, Color(0.18, 0.34, 0.20))
-	var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico", "lanca_granadas"]
+	var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico", "lanca_granadas", "atirador_elite"]
 	if infantaria:
 		var corpo := branco if tipo == "medico" else azul
 		_elipse_img(img, Vector2(0.42, 0.24), Vector2(0.13, 0.17), escuro)
@@ -703,6 +726,12 @@ static func miniatura_tropa(tipo: String) -> Texture2D:
 				_retangulo_img(img, 0.37, 0.44, 0.11, 0.24, vermelho)
 				_retangulo_img(img, 0.31, 0.50, 0.23, 0.10, vermelho)
 				_retangulo_img(img, 0.12, 0.42, 0.17, 0.30, branco)
+			"atirador_elite":
+				# Rifle longuíssimo com mira e capa (v17).
+				_linha_img(img, Vector2(0.52, 0.52), Vector2(1.0, 0.30), 0.024, escuro)
+				_elipse_img(img, Vector2(0.70, 0.40), Vector2(0.05, 0.065), Color(0.35, 0.95, 1.0))
+				_poligono_img(img, [Vector2(0.28, 0.34), Vector2(0.16, 0.86), Vector2(0.40, 0.86)], Color(0.16, 0.30, 0.18))
+				_retangulo_img(img, 0.30, 0.40, 0.24, 0.07, ouro)
 			"lanca_granadas":
 				# Tubo grosso inclinado, tambor e granada voando (v15).
 				_linha_img(img, Vector2(0.52, 0.58), Vector2(0.90, 0.34), 0.075, escuro)
@@ -710,6 +739,18 @@ static func miniatura_tropa(tipo: String) -> Texture2D:
 				_elipse_img(img, Vector2(0.95, 0.24), Vector2(0.055, 0.07), verde)
 				for gx in [0.32, 0.42, 0.52]:
 					_elipse_img(img, Vector2(gx, 0.76), Vector2(0.04, 0.05), verde)
+	elif tipo == "muralha_movel":
+		# Muralha Móvel (v17): parede blindada com rebites e lagartas.
+		_retangulo_img(img, 0.08, 0.74, 0.84, 0.16, escuro)
+		for i in range(4):
+			_elipse_img(img, Vector2(0.20 + 0.20 * float(i), 0.82), Vector2(0.07, 0.09), azul_claro)
+		_poligono_img(img, [Vector2(0.16, 0.74), Vector2(0.24, 0.14), Vector2(0.76, 0.14), Vector2(0.84, 0.74)], azul)
+		_retangulo_img(img, 0.44, 0.20, 0.12, 0.48, escuro)
+		for px in [0.30, 0.66]:
+			for py in [0.28, 0.46, 0.64]:
+				_elipse_img(img, Vector2(px, py), Vector2(0.035, 0.045), branco)
+		_elipse_img(img, Vector2(0.30, 0.20), Vector2(0.05, 0.065), ouro)
+		_elipse_img(img, Vector2(0.70, 0.20), Vector2(0.05, 0.065), ouro)
 	elif tipo == "robo_assalto":
 		# Robô de Assalto (v15): torso largo, visor, núcleo e punhos.
 		_retangulo_img(img, 0.30, 0.30, 0.38, 0.42, azul)

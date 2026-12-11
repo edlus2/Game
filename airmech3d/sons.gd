@@ -67,6 +67,10 @@ func _ready() -> void:
 	_streams["congelar"] = _gerar_tom([1568.0, 1319.0, 1046.0, 784.0], 0.72, 0.62, false)
 	_streams["fogo_serpente"] = _gerar_tom([96.0, 128.0, 84.0], 0.55, 0.72, true)
 	_streams["bandeira"] = _gerar_tom([659.0, 784.0, 988.0, 1319.0], 0.55, 0.66, false)
+	# Sons das tropas novas da v17: estampido seco do Atirador de
+	# Elite e clangor metálico da blindagem da Muralha Móvel.
+	_streams["tiro_elite"] = _gerar_tom([1480.0, 920.0, 480.0], 0.22, 0.85, true)
+	_streams["blindagem"] = _gerar_tom([1240.0, 830.0, 1240.0], 0.18, 0.55, true)
 	aplicar_volumes()
 
 ## Volumes separados (v7): música e efeitos com volume próprio
@@ -221,6 +225,13 @@ func _gerar_ambiente(nome: String) -> AudioStreamWAV:
 				filtrado_lento = lerpf(filtrado_lento, ruido, 0.008)
 				var sirene := sin(TAU * (620.0 + 90.0 * sin(TAU * 0.22 * t)) * t) * 0.025
 				s = filtrado * 0.55 + filtrado_lento * 0.45 + sirene
+			"mar":
+				# Ondas do mar da Ilha (v17): ruído filtrado que
+				# sobe e desce como a arrebentação na praia.
+				filtrado = lerpf(filtrado, ruido, 0.035)
+				filtrado_lento = lerpf(filtrado_lento, ruido, 0.010)
+				var onda := 0.45 + 0.55 * pow(0.5 + 0.5 * sin(TAU * 0.25 * t), 2.0)
+				s = (filtrado * 0.85 + filtrado_lento * 0.55) * onda
 			"estacao":
 				s = sin(TAU * 55.0 * t) * 0.20 + sin(TAU * 110.0 * t) * 0.10 + sin(TAU * 220.0 * t) * 0.035
 				filtrado = lerpf(filtrado, ruido, 0.012)

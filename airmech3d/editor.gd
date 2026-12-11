@@ -57,6 +57,8 @@ class MapaEditor:
 				return Color(0.22, 0.26, 0.36)
 			"cidade":
 				return Color(0.42, 0.42, 0.46)
+			"ilha":
+				return Color(0.55, 0.82, 0.85)
 			_:
 				return Color(0.34, 0.58, 0.28)
 
@@ -151,8 +153,8 @@ func _ready() -> void:
 	var temas: Array = []
 	for id_mapa in Dados.ORDEM_MAPAS:
 		var d_mapa: Dictionary = Dados.MAPAS[id_mapa]
-		temas.append([String(d_mapa["tema"]), String(d_mapa["nome"])])
-	_grupos["tema"] = _criar_grupo(v, "TEMA", temas, String(_cfg.get("tema", "planicie")), 4)
+		temas.append([String(d_mapa["tema"]), String(d_mapa["nome"]).replace("Cidade em Ruínas", "Cidade").replace("Estação Orbital", "Est. Orbital")])
+	_grupos["tema"] = _criar_grupo(v, "TEMA", temas, String(_cfg.get("tema", "planicie")), 5)
 	var neutras: Array = []
 	for n in Dados.EDITOR_NEUTRAS_OPCOES:
 		neutras.append([n, "%d bases neutras" % n if n > 0 else "Nenhuma base neutra"])
@@ -297,9 +299,9 @@ func _criar_grupo(pai: Control, rotulo: String, opcoes: Array, atual: Variant, c
 		b.toggle_mode = true
 		b.button_group = grupo
 		b.button_pressed = valor == atual
-		b.custom_minimum_size = Vector2(132 if colunas >= 4 else 176, 30)
+		b.custom_minimum_size = Vector2(102 if colunas >= 5 else (132 if colunas >= 4 else 176), 30)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 12 if colunas >= 4 else 13)
+		b.add_theme_font_size_override("font_size", 11 if colunas >= 5 else (12 if colunas >= 4 else 13))
 		b.clip_text = true
 		var v2: Variant = valor
 		b.pressed.connect(func() -> void: _ao_opcao(rotulo, v2))

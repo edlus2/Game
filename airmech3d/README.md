@@ -1,11 +1,53 @@
-# AirMech 3D — v16 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v17 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v16 (local — ainda não enviado)
+## Novidades da v17 (local — ainda não enviado)
+
+Mapa novo, tropas, bandeira 2P e skins animadas. Progresso
+preservado; preços das tropas/skins novas são chute inicial.
+
+- **Mapa 9 — Ilha Tropical**: areia clara com manchas de grama,
+  mar azul ao redor com ondas animadas e espuma na praia,
+  palmeiras, farol com luz girando, barcos encalhados e conchas,
+  tudo por código; clima de brisa com gaivotas voando, música
+  própria leve e praiana ("Brisa da Ilha") e ambiente de ondas
+  do mar. Desbloqueia ao vencer a Cidade em Ruínas; IA com spawn
+  a cada 3 s e +125% de HP (a mais forte da campanha). A General
+  Vermelha foge para a ilha e o final da campanha passa para o
+  Mapa 9 ("as nove terras estão livres"). "Explorador" agora pede
+  os 9 mapas (quem já tinha mantém). O editor de mapa ganha o
+  tema Ilha. Totais: 9 mapas.
+- **Novas tropas** (total 19 tropas): **Atirador de Elite** (650
+  moedas: HP 40, dano 35, alcance 16, vel 4, cooldown 3 s, custo
+  $45 de energia; tiro certeiro de longe com rifle longo, mira
+  brilhante e som próprio) e **Muralha Móvel** (500 moedas:
+  HP 400, sem ataque, vel 2, cooldown 5 s, custo $40; parede
+  blindada gigante que avança na frente do grupo absorvendo o
+  dano — tropas inimigas miram nela primeiro — com clangor
+  metálico ao apanhar). Terrestres, no Hangar após a compra,
+  deck máximo continua 3.
+- **Captura a Bandeira 2P**: dois botões novos nos modos —
+  "BANDEIRA — 2 JOGADORES" (cooperativo: P1+P2 defendem a base
+  esquerda juntos e capturam a bandeira da IA) e "BANDEIRA
+  VERSUS 2P" (P1 esquerda × P2 direita, cada um com sua bandeira,
+  primeiro a 3 pontos). Controles 2P de sempre (P1 WASD+ESPAÇO,
+  P2 setas+ENTER), HUD com placar para os dois e tela de fim
+  mostrando os dois jogadores. As regras da bandeira (só o mech
+  pega, 30% mais lento carregando, caída/devolvida, renascimento
+  em 3 s) valem nos três formatos; "Jogar novamente" repete o
+  mesmo formato.
+- **Novas skins animadas** (total 17 skins: 14 compráveis + 3 por
+  conquista): **Fogo** (500 moedas: laranja/vermelho pulsante com
+  chamas subindo pela nave), **Gelo** (500 moedas: azul claro com
+  cristais brilhando nas asas) e **Arco-Íris** (800 moedas: cores
+  girando pelo espectro). Efeitos por código, visíveis na batalha,
+  na vitrine 3D da loja e no retrato do HUD.
+
+## Novidades da v16
 
 Chefes, naves, modo novo, editor avançado e sons. Progresso
 preservado; preços das naves novas são chute inicial.

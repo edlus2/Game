@@ -37,7 +37,7 @@ func _ready() -> void:
 	# (mesmo padrão da loja).
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 5)
 	add_child(v)
 	var rolagem := ScrollContainer.new()
 	rolagem.name = "RolagemFim"
@@ -50,7 +50,7 @@ func _ready() -> void:
 	rolagem.add_child(centro)
 	var conteudo := VBoxContainer.new()
 	# Compacto (separação 6, linhas 16).
-	conteudo.add_theme_constant_override("separation", 6)
+	conteudo.add_theme_constant_override("separation", 4)
 	conteudo.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(conteudo)
 	var botoes := VBoxContainer.new()
@@ -93,7 +93,7 @@ func _ready() -> void:
 		titulo.text = "VITÓRIA!" if vitoria else "DERROTA"
 		titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if vitoria else Color(1.0, 0.35, 0.25))
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 44)
+	titulo.add_theme_font_size_override("font_size", 38)
 	if not _celebrando and Jogo.ultimo_resultado != "empate":
 		titulo.add_theme_color_override("font_shadow_color", Color(0.45, 0.0, 0.0, 0.95))
 		titulo.add_theme_constant_override("shadow_offset_x", 4)
@@ -102,14 +102,20 @@ func _ready() -> void:
 	var subt := Label.new()
 	if Jogo.modo == "torneio_versus" and Jogo.torneio_versus_campeao > 0:
 		subt.text = "Placar final: P1 %d × %d P2 — campeão do Torneio Versus 2P!" % [Jogo.torneio_versus_placar_p1, Jogo.torneio_versus_placar_p2]
+	elif Jogo.versus and Jogo.modo == "bandeira":
+		# Bandeira versus 2P (v17): placar final dos dois jogadores.
+		subt.text = "Placar de bandeiras: P1 %d × %d P2." % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo]
 	elif Jogo.versus:
 		subt.text = "A base do Jogador 2 foi destruída." if Jogo.versus_vencedor == 1 else "A base do Jogador 1 foi destruída."
 	elif Jogo.modo == "boss_rush":
 		# Boss Rush (v10/v11/v16): até onde chegou, ou os 7 chefes.
 		subt.text = "Você derrotou os 7 chefes!" if vitoria else "Você derrotou %d de 7 chefes." % Jogo.boss_rush_derrotados
 	elif Jogo.modo == "bandeira":
-		# Captura a Bandeira (v16): placar final das bandeiras.
-		subt.text = "Placar de bandeiras: AZUL %d × %d VERMELHO." % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo]
+		# Captura a Bandeira (v16; 2P na v17): placar final.
+		if Jogo.bandeira_2p:
+			subt.text = "Vocês entregaram %d bandeiras juntos! Placar: AZUL (P1+P2) %d × %d VERMELHO." % [Jogo.bandeiras_jogador, Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo]
+		else:
+			subt.text = "Placar de bandeiras: AZUL %d × %d VERMELHO." % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo]
 	elif Jogo.modo == "sobrevivencia":
 		if Jogo.dois_jogadores:
 			subt.text = "Vocês sobreviveram a %d ondas." % Jogo.ondas_sobrevividas if vitoria else "A base de vocês foi destruída na onda %d." % maxi(1, Jogo.ondas_sobrevividas + 1)
@@ -137,7 +143,7 @@ func _ready() -> void:
 	conteudo.add_child(subt)
 	var minutos := int(Jogo.tempo_partida) / 60
 	var segundos := int(Jogo.tempo_partida) % 60
-	var modo_txt := "Torneio Versus 2P" if Jogo.modo == "torneio_versus" else ("Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência 2P" if Jogo.modo == "sobrevivencia" and Jogo.dois_jogadores else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else ("Torneio" if Jogo.modo == "torneio" else ("Boss Rush" if Jogo.modo == "boss_rush" else ("Defesa da Base 2P" if Jogo.modo == "defesa" and Jogo.defesa_2p else ("Defesa da Base" if Jogo.modo == "defesa" else ("Missão da História" if Jogo.modo == "missao" else ("Captura a Bandeira" if Jogo.modo == "bandeira" else ("Personalizado" if Jogo.modo == "personalizado" else "Batalha Rápida"))))))))))))))
+	var modo_txt := "Bandeira Versus 2P" if Jogo.modo == "bandeira" and Jogo.bandeira_versus else ("Torneio Versus 2P" if Jogo.modo == "torneio_versus" else ("Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência 2P" if Jogo.modo == "sobrevivencia" and Jogo.dois_jogadores else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else ("Torneio" if Jogo.modo == "torneio" else ("Boss Rush" if Jogo.modo == "boss_rush" else ("Defesa da Base 2P" if Jogo.modo == "defesa" and Jogo.defesa_2p else ("Defesa da Base" if Jogo.modo == "defesa" else ("Missão da História" if Jogo.modo == "missao" else ("Bandeira 2P" if Jogo.modo == "bandeira" and Jogo.bandeira_2p else ("Captura a Bandeira" if Jogo.modo == "bandeira" else ("Personalizado" if Jogo.modo == "personalizado" else "Batalha Rápida"))))))))))))))))
 	var linhas: Array = [
 		"Modo: %s  •  Mapa: %s  •  Dificuldade: %s" % [modo_txt, Jogo.mapa, String(Dados.DIFICULDADES[Jogo.dificuldade_ultima]["nome"]) if Jogo.dificuldade_ultima != "" and Dados.DIFICULDADES.has(Jogo.dificuldade_ultima) else Jogo.nome_dificuldade()],
 		"Tempo de partida: %02d:%02d" % [minutos, segundos],
@@ -147,7 +153,7 @@ func _ready() -> void:
 	# Versus (v7): sem moedas por vitória — a recompensa da partida
 	# é a vitória sobre o outro jogador. No torneio versus (v11), o
 	# prêmio do campeão (+200) aparece na linha do torneio abaixo.
-	if not Jogo.versus:
+	if not Jogo.versus or Jogo.bandeira_versus:
 		linhas.append("Moedas ganhas: +%d  (saldo: %d)" % [Jogo.moedas_ganhas, Jogo.moedas])
 	# Torneio versus 2P (v11): campeão, placar final e prêmio.
 	if Jogo.modo == "torneio_versus" and Jogo.torneio_versus_campeao > 0:
@@ -182,9 +188,14 @@ func _ready() -> void:
 			linhas.append("🏆 CAÇADOR DE CHEFES LENDÁRIO! Prêmio: +%d moedas" % Dados.BOSS_RUSH_PREMIO)
 		else:
 			linhas.append("Boss Rush: você derrotou %d de 7 chefes." % Jogo.boss_rush_derrotados)
-	# Captura a Bandeira (v16): placar final.
+	# Captura a Bandeira (v16; 2P/versus na v17): placar final.
 	if Jogo.modo == "bandeira":
-		linhas.append("Bandeiras entregues: AZUL %d × %d VERMELHO" % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo])
+		if Jogo.bandeira_versus:
+			linhas.append("Bandeiras entregues: P1 %d × %d P2" % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo])
+		elif Jogo.bandeira_2p:
+			linhas.append("Bandeiras entregues: AZUL (P1+P2) %d × %d VERMELHO" % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo])
+		else:
+			linhas.append("Bandeiras entregues: AZUL %d × %d VERMELHO" % [Jogo.bandeiras_jogador, Jogo.bandeiras_inimigo])
 	# 2 jogadores (v7/v10): comparação dos dois jogadores logo após
 	# as linhas do modo, para caber na tela em 1152x648 sem rolar.
 	# Versus (v7): estatísticas dos dois jogadores (bases, tropas, dano).
@@ -192,7 +203,7 @@ func _ready() -> void:
 		linhas.append("Jogador 1 — %d base(s) • %d tropas • %d dano" % [Jogo.capturas_p1, Jogo.tropas_p1, int(Jogo.dano_p1)])
 		linhas.append("Jogador 2 — %d base(s) • %d tropas • %d dano" % [Jogo.capturas_p2, Jogo.tropas_p2, int(Jogo.dano_p2)])
 	# Cooperativo (v6): quem capturou mais bases neutras.
-	if Jogo.dois_jogadores and (Jogo.modo == "sobrevivencia" or Jogo.modo == "defesa"):
+	if Jogo.dois_jogadores and (Jogo.modo == "sobrevivencia" or Jogo.modo == "defesa" or Jogo.modo == "bandeira"):
 		# Sobrevivência 2P (v10) e Defesa 2P (v15): os dois jogadores.
 		linhas.append("Jogador 1 — %d dano • %d tropas" % [int(Jogo.dano_p1), Jogo.tropas_p1])
 		linhas.append("Jogador 2 — %d dano • %d tropas" % [int(Jogo.dano_p2), Jogo.tropas_p2])
@@ -270,14 +281,14 @@ func _ready() -> void:
 		var b_inf := Button.new()
 		b_inf.text = "CONTINUAR (INFINITO)"
 		EstiloVisual.aplicar_icone(b_inf, "avancar", 20)
-		b_inf.custom_minimum_size = Vector2(380, 46)
+		b_inf.custom_minimum_size = Vector2(380, 40)
 		b_inf.add_theme_font_size_override("font_size", 19)
 		b_inf.pressed.connect(_ao_continuar_infinito)
 		botoes.add_child(b_inf)
 	var b_novo := Button.new()
 	b_novo.text = "TENTAR DE NOVO" if (Jogo.modo == "missao" and not vitoria) else "JOGAR NOVAMENTE"
 	EstiloVisual.aplicar_icone(b_novo, "jogar", 20)
-	b_novo.custom_minimum_size = Vector2(380, 46)
+	b_novo.custom_minimum_size = Vector2(380, 40)
 	b_novo.add_theme_font_size_override("font_size", 19)
 	b_novo.pressed.connect(_ao_jogar_novamente)
 	botoes.add_child(b_novo)
@@ -286,21 +297,21 @@ func _ready() -> void:
 		var b_missoes := Button.new()
 		b_missoes.text = "LISTA DE MISSÕES"
 		EstiloVisual.aplicar_icone(b_missoes, "tutorial", 20)
-		b_missoes.custom_minimum_size = Vector2(380, 42)
+		b_missoes.custom_minimum_size = Vector2(380, 38)
 		b_missoes.add_theme_font_size_override("font_size", 18)
 		b_missoes.pressed.connect(_ao_lista_missoes)
 		botoes.add_child(b_missoes)
 	var b_loja := Button.new()
 	b_loja.text = "LOJA"
 	EstiloVisual.aplicar_icone(b_loja, "loja", 20)
-	b_loja.custom_minimum_size = Vector2(380, 42)
+	b_loja.custom_minimum_size = Vector2(380, 38)
 	b_loja.add_theme_font_size_override("font_size", 18)
 	b_loja.pressed.connect(_ao_loja)
 	botoes.add_child(b_loja)
 	var b_menu := Button.new()
 	b_menu.text = "MENU PRINCIPAL"
 	EstiloVisual.aplicar_icone(b_menu, "voltar", 20)
-	b_menu.custom_minimum_size = Vector2(380, 42)
+	b_menu.custom_minimum_size = Vector2(380, 38)
 	b_menu.add_theme_font_size_override("font_size", 18)
 	b_menu.pressed.connect(_ao_menu)
 	botoes.add_child(b_menu)
@@ -374,7 +385,13 @@ func _ao_jogar_novamente() -> void:
 		# Sobrevivência 2P (v10): rejoga com os dois jogadores.
 		Jogo.iniciar_sobrevivencia_2p()
 	elif Jogo.modo == "bandeira":
-		Jogo.iniciar_bandeira()
+		# Bandeira (v17): rejoga no mesmo formato (1P, 2P ou versus).
+		if Jogo.bandeira_versus:
+			Jogo.iniciar_bandeira_versus()
+		elif Jogo.bandeira_2p:
+			Jogo.iniciar_bandeira_2p()
+		else:
+			Jogo.iniciar_bandeira()
 	elif Jogo.modo == "personalizado":
 		Jogo.iniciar_personalizado()
 	elif Jogo.modo == "defesa":

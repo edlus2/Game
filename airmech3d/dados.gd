@@ -1,5 +1,5 @@
 class_name Dados
-## Definições do AirMech 3D (v16). Tudo em código, sem binários.
+## Definições do AirMech 3D (v17). Tudo em código, sem binários.
 ## dono: 0 = jogador (azul), 1 = inimigo (vermelho), 2 = neutro (cinza).
 ## preco_moedas: 0 = já é sua; maior que 0 = precisa comprar na loja.
 ## Mapa de lado (v3): 160 de largura em X por 60 em Z; bases ao
@@ -27,11 +27,17 @@ const TROPAS := {
 	# é o tanque corpo a corpo; Lança-granadas acerta grupos em área.
 	"robo_assalto": {"nome": "Robô de Assalto", "custo": 50, "hp": 120, "dano": 18, "velocidade": 6.0, "alcance": 2.0, "visao": 13.0, "cooldown": 4.0, "preco_moedas": 700, "area": 0.0, "descricao": "Robô blindado corpo a corpo. Aguenta a linha de frente e esmaga de perto."},
 	"lanca_granadas": {"nome": "Lança-granadas", "custo": 45, "hp": 55, "dano": 15, "velocidade": 4.0, "alcance": 9.0, "visao": 13.0, "cooldown": 3.0, "preco_moedas": 550, "area": 4.0, "descricao": "Granadas com dano em área de 4 m. Ótimo contra grupos juntos."},
+	# Tropas novas da v17. Preços iniciais (chute): Atirador de
+	# Elite é o tiro certeiro de longe (o "Atirador" comum já
+	# existia); Muralha Móvel não ataca — avança na frente do
+	# grupo absorvendo o dano (inimigos miram nela primeiro).
+	"atirador_elite": {"nome": "Atirador de Elite", "custo": 45, "hp": 40, "dano": 35, "velocidade": 4.0, "alcance": 16.0, "visao": 19.0, "cooldown": 3.0, "preco_moedas": 650, "area": 0.0, "intervalo_ataque": 1.6, "descricao": "Tiro certeiro de longe: 35 de dano a 16 m. Frágil de perto."},
+	"muralha_movel": {"nome": "Muralha Móvel", "custo": 40, "hp": 400, "dano": 0, "velocidade": 2.0, "alcance": 3.0, "visao": 10.0, "cooldown": 5.0, "preco_moedas": 500, "area": 0.0, "descricao": "Blindado gigante sem ataque: avança na frente absorvendo o dano do grupo."},
 }
 
 const ORDEM_TROPAS := ["soldado", "tanque", "artilharia"]
-const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas", "antiaerea", "medico", "robo_assalto", "lanca_granadas"]
-const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas", "antiaerea", "medico", "robo_assalto", "lanca_granadas"]
+const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas", "antiaerea", "medico", "robo_assalto", "lanca_granadas", "atirador_elite", "muralha_movel"]
+const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas", "antiaerea", "medico", "robo_assalto", "lanca_granadas", "atirador_elite", "muralha_movel"]
 
 ## Naves comandantes: multiplicadores sobre a base do Falcão
 ## (velocidade 20, HP 120, dano 10, intervalo de ataque 0,8 s).
@@ -82,9 +88,13 @@ const SKINS := {
 	"neon": {"nome": "Neon", "preco": 400, "cor": Color(0.0, 0.9, 1.0), "efeito": "neon"},
 	"camuflagem": {"nome": "Camuflagem", "preco": 300, "cor": Color(0.25, 0.45, 0.2), "efeito": "camuflagem"},
 	"galaxia": {"nome": "Galáxia", "preco": 600, "cor": Color(0.16, 0.08, 0.35), "efeito": "galaxia"},
+	# Skins animadas novas da v17 (compráveis, efeito por código).
+	"fogo": {"nome": "Fogo", "preco": 500, "cor": Color(0.95, 0.38, 0.08), "efeito": "fogo"},
+	"gelo": {"nome": "Gelo", "preco": 500, "cor": Color(0.55, 0.85, 1.0), "efeito": "gelo"},
+	"arco_iris": {"nome": "Arco-Íris", "preco": 800, "cor": Color(0.95, 0.30, 0.55), "efeito": "arco_iris"},
 }
 
-const ORDEM_SKINS := ["padrao", "dourada", "carmesim", "esmeralda", "sombra", "oceano", "vulcao", "selva", "cacador", "lenda", "campeao", "neon", "camuflagem", "galaxia"]
+const ORDEM_SKINS := ["padrao", "dourada", "carmesim", "esmeralda", "sombra", "oceano", "vulcao", "selva", "cacador", "lenda", "campeao", "neon", "camuflagem", "galaxia", "fogo", "gelo", "arco_iris"]
 
 ## Requisito de cada skin por conquista (v9): "tipo" é "conquista"
 ## (id em Dados.CONQUISTAS) ou "patente" (nome em Dados.PATENTES).
@@ -192,10 +202,15 @@ const MAPAS := {
 	# Mapa 8 - Cidade em Ruínas (v15): ruas de asfalto, prédios
 	# quebrados e escombros; a IA mais forte da campanha (spawn a
 	# cada 3,5 s e +100% de HP). Três bases neutras no meio da cidade.
-	"mapa8": {"nome": "Cidade em Ruínas", "tema": "cidade", "intervalo_ia": 3.5, "hp_mult_inimigo": 2.0, "proximo": "", "neutras": [Vector2(-24, -6), Vector2(0, 8), Vector2(24, -6)]},
+	"mapa8": {"nome": "Cidade em Ruínas", "tema": "cidade", "intervalo_ia": 3.5, "hp_mult_inimigo": 2.0, "proximo": "mapa9", "neutras": [Vector2(-24, -6), Vector2(0, 8), Vector2(24, -6)]},
+	# Mapa 9 - Ilha Tropical (v17): areia clara, mar ao redor com
+	# ondas animadas, palmeiras, farol com luz girando, barcos
+	# encalhados e conchas; brisa com gaivotas e música praiana.
+	# A IA mais forte da campanha: spawn a cada 3 s e +125% de HP.
+	"mapa9": {"nome": "Ilha Tropical", "tema": "ilha", "intervalo_ia": 3.0, "hp_mult_inimigo": 2.25, "proximo": "", "neutras": [Vector2(-24, 6), Vector2(0, -8), Vector2(24, 6)]},
 }
 
-const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3", "mapa4", "mapa5", "mapa6", "mapa7", "mapa8"]
+const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3", "mapa4", "mapa5", "mapa6", "mapa7", "mapa8", "mapa9"]
 
 ## Sobrevivência (v3): 10 ondas para vencer (depois, infinito).
 const SOBREVIVENCIA_ONDAS_VITORIA := 10
@@ -355,7 +370,7 @@ const MISSOES_HISTORIA := [
 			["vermelha", "Se destruir a minha base antes de tomar a cidade, eu sumo entre as ruínas."],
 		],
 		"depois": [
-			["azul", "Todas as bases capturadas e a base inimiga destruída. As oito terras estão livres!"],
+			["azul", "Todas as bases capturadas e a base inimiga destruída. A cidade está livre!"],
 			["vermelha", "Você venceu, Comandante... desta vez."],
 		],
 	},
@@ -392,9 +407,9 @@ const CONQUISTAS := {
 	"colecionador": {"nome": "Colecionador Iniciante", "descricao": "Tenha 3 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 3},
 	"magnata": {"nome": "Magnata", "descricao": "Junte 2000 moedas de uma vez.", "recompensa": 100, "tipo": "progresso", "chave": "moedas", "meta": 2000},
 	"conquistador": {"nome": "Conquistador", "descricao": "Capture 10 bases neutras no total.", "recompensa": 50, "tipo": "estat", "chave": "bases_capturadas", "meta": 10},
-	# Na v15 o Explorador passou a pedir os 8 mapas; quem já tinha
+	# Na v17 o Explorador passou a pedir os 9 mapas; quem já tinha
 	# desbloqueado com 7 mantém a conquista (o id é o mesmo).
-	"explorador": {"nome": "Explorador", "descricao": "Desbloqueie os 8 mapas.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 8},
+	"explorador": {"nome": "Explorador", "descricao": "Desbloqueie os 9 mapas.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 9},
 	"cacador_rainha": {"nome": "Caçador da Rainha", "descricao": "Derrote a Rainha da Colmeia no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "rainha_derrotados", "meta": 1},
 	"destruidor_titas": {"nome": "Destruidor de Titãs", "descricao": "Derrote o Titã de Aço no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "tita_derrotados", "meta": 1},
 	"campeao_torneio": {"nome": "Campeão do Torneio", "descricao": "Vença as 5 rodadas do Torneio.", "recompensa": 50, "tipo": "progresso", "chave": "torneios_vencidos", "meta": 1},
@@ -516,6 +531,9 @@ const MUSICAS := {
 	# Tema da Cidade em Ruínas (v15): tensa e urbana — notas graves
 	# curtas com tambor, como sirenes longe entre os prédios.
 	"cidade": {"nome": "Sirenes da Cidade", "notas": [[196.0, 0.28], [196.0, 0.28], [233.0, 0.28], [196.0, 0.28], [165.0, 0.42], [0.0, 0.14], [196.0, 0.28], [262.0, 0.28], [233.0, 0.28], [208.0, 0.42], [196.0, 0.28], [147.0, 0.28], [165.0, 0.56], [0.0, 0.28]], "tambor": true},
+	# Tema da Ilha Tropical (v17): leve e praiano, notas claras
+	# espaçadas como brisa e ondas, sem tambor.
+	"ilha": {"nome": "Brisa da Ilha", "notas": [[659.0, 0.42], [784.0, 0.42], [880.0, 0.42], [784.0, 0.42], [659.0, 0.42], [587.0, 0.42], [659.0, 0.84], [523.0, 0.42], [587.0, 0.42], [659.0, 0.42], [784.0, 0.42], [880.0, 0.84], [784.0, 0.42], [659.0, 0.42], [587.0, 0.42], [523.0, 0.84]], "tambor": false},
 	# Músicas de modo (v16): torneio, defesa e captura a bandeira
 	# têm tema próprio, independente do mapa da batalha.
 	"torneio": {"nome": "Arena do Torneio", "notas": [[392.0, 0.24], [523.0, 0.24], [659.0, 0.24], [784.0, 0.36], [659.0, 0.24], [784.0, 0.24], [880.0, 0.36], [784.0, 0.24], [659.0, 0.24], [587.0, 0.24], [523.0, 0.48], [0.0, 0.24]], "tambor": true},
@@ -526,6 +544,7 @@ const MUSICAS := {
 ## Ambiente sonoro por tema (v16): loop sintetizado em sons.gd.
 ## Temas sem ambiente próprio ficam em silêncio ambiente.
 const AMBIENTES := {
+	"ilha": "mar",
 	"pantano": "chuva",
 	"selva": "chuva",
 	"deserto": "vento",
@@ -560,7 +579,7 @@ const ORDEM_DESAFIOS := ["vencer_dificil", "derrotar_destruidor", "capturar_neut
 ## Cada fala é ["azul"|"vermelha", texto].
 const HISTORIA := {
 	"mapa1": [
-		["azul", "A General Vermelha tomou as oito terras. Começamos aqui, na Planície — a primeira batalha da reconquista."],
+		["azul", "A General Vermelha tomou as nove terras. Começamos aqui, na Planície — a primeira batalha da reconquista."],
 		["vermelha", "Você acha mesmo que vai me parar, Comandante? Minhas bases cobrem todo o mapa."],
 		["azul", "Cada base neutra que eu capturar me deixa mais forte. Vamos lá."],
 	],
@@ -594,18 +613,25 @@ const HISTORIA := {
 		["vermelha", "Venha, então. Meus canhões orbitais estão apontados para você."],
 	],
 	# Mapa 8 - Cidade em Ruínas (v15): a General se refugia na
-	# cidade; o final da campanha é vencer este mapa.
+	# cidade; na v17, vencê-la só faz a General fugir para a ilha.
 	"mapa8": [
 		["vermelha", "A órbita caiu, mas a Cidade em Ruínas ainda é minha. Cada rua quebrada é uma armadilha, Comandante."],
-		["azul", "Então é aqui que a guerra termina. As oito terras vão ficar livres."],
-		["vermelha", "Venha para a última batalha, então. Não vou entregar a cidade sem lutar."],
+		["azul", "A cidade é o seu penúltimo refúgio, General. Depois daqui, só resta a sua ilha."],
+		["vermelha", "Venha, então. Não vou entregar a cidade sem lutar."],
+	],
+	# Mapa 9 - Ilha Tropical (v17): a General fugiu para a ilha;
+	# o final da campanha é vencer este mapa.
+	"mapa9": [
+		["vermelha", "Você tomou a cidade, Comandante... mas a Ilha Tropical é o meu último refúgio. O mar inteiro me protege!"],
+		["azul", "Então atravessamos o mar. É aqui que a guerra termina: as nove terras vão ficar livres."],
+		["vermelha", "Venha para a última batalha, então. Não vou entregar a ilha sem lutar."],
 	],
 }
 
-## Final da campanha (v7; na v15 ao vencer o Mapa 8 - Cidade em
-## Ruínas). Antes era ao vencer o Mapa 7 - Estação Orbital.
+## Final da campanha (v7; na v17 ao vencer o Mapa 9 - Ilha
+## Tropical). Antes era ao vencer o Mapa 8 - Cidade em Ruínas.
 const HISTORIA_FINAL := [
-	["azul", "A guerra acabou. As oito terras estão livres!"],
+	["azul", "A guerra acabou. As nove terras estão livres!"],
 	["vermelha", "Você venceu, Comandante... desta vez. Mas eu voltarei."],
 	["azul", "Que venha. O AirMech 3D estará pronto."],
 ]

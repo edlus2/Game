@@ -82,6 +82,13 @@ const TEMAS := {
 		"terra": Color(0.15, 0.15, 0.17), "chao": Color(0.20, 0.20, 0.22),
 		"claro_altura": Color(0.58, 0.56, 0.52), "amp": 0.45,
 	},
+	# Ilha Tropical (v17): areia clara com manchas de grama no
+	# centro e o mar azul como chão distante ao redor.
+	"ilha": {
+		"grama": Color(0.92, 0.82, 0.58), "grama_clara": Color(0.97, 0.89, 0.68),
+		"terra": Color(0.80, 0.66, 0.42), "chao": Color(0.08, 0.42, 0.72),
+		"claro_altura": Color(0.98, 0.92, 0.74), "amp": 0.55,
+	},
 }
 
 static var tema_atual: String = "planicie"
@@ -104,6 +111,10 @@ static func altura_bruta(x: float, z: float) -> float:
 	h += 0.6 * sin(x * 0.23 + 4.0) * cos(z * 0.19 + 2.0)
 	# As bordas sobem, formando um vale (elipse: mapa mais largo que fundo).
 	var d := Vector2(x / (LARGURA * 0.5), z / (PROFUNDIDADE * 0.5)).length()
+	if tema_atual == "ilha":
+		# Ilha (v17): as bordas DESCEM para a praia e o mar, em vez
+		# de subir — a areia encontra a água ao redor do mapa.
+		return h * amp - smoothstep(0.80, 1.08, d) * 5.2
 	h += smoothstep(0.72, 1.0, d) * 6.0
 	return h * amp
 
@@ -156,6 +167,24 @@ static func _cor_vertice(x: float, z: float, h: float) -> Color:
 		cor = cor.darkened(0.16)
 	# Clareia com a altitude.
 	cor = cor.lerp(tema["claro_altura"], clampf(h / 8.0, 0.0, 0.5))
+	if tema_atual == "ilha":
+		# Ilha (v17): areia clara, manchas de grama tropical no
+		# centro, areia molhada escura perto do mar e caminho de
+		# terra batida entre as bases.
+		var d_ilha := Vector2(x / (LARGURA * 0.5), z / (PROFUNDIDADE * 0.5)).length()
+		var cor_ilha := grama.lerp(grama_clara, clampf(manchas * 0.7 + grao * 0.25, 0.0, 1.0))
+		var centro := 1.0 - smoothstep(0.45, 0.85, d_ilha)
+		if manchas > 0.52:
+			cor_ilha = cor_ilha.lerp(Color(0.22, 0.58, 0.28), centro * clampf((manchas - 0.52) * 1.8, 0.0, 0.75))
+		cor_ilha = cor_ilha.lerp(Color(0.72, 0.58, 0.38), smoothstep(0.82, 1.0, d_ilha) * 0.65)
+		var dist_estrada_ilha := 999.0
+		for e in ESTRADAS:
+			dist_estrada_ilha = minf(dist_estrada_ilha, _dist_ponto_segmento(p, e[0], e[1]))
+		if dist_estrada_ilha < 2.4:
+			return terra.lerp(terra.lightened(0.18), grao * 0.55)
+		if dist_estrada_ilha < 3.15:
+			cor_ilha = cor_ilha.lerp(terra, 1.0 - smoothstep(2.4, 3.15, dist_estrada_ilha))
+		return cor_ilha
 	if tema_atual == "cidade":
 		# Ruas de asfalto da Cidade (v15): grade de avenidas com
 		# calçada clara nas bordas; fora delas, concreto manchado.
@@ -470,6 +499,33 @@ static func _construir_agua() -> Node3D:
 	raiz.set_meta("lagos", zonas.size())
 	raiz.set_meta("rios", 0 if rio.is_empty() else 1)
 	raiz.set_meta("congelado", tema_atual == "neve" and not zonas.is_empty())
+	if tema_atual == "ilha":
+		# Mar da Ilha Tropical (v17): plano de água animada (shader
+		# com TIME) ao redor da areia + faixas de espuma branca que
+		# acompanham o relevo nas praias norte/sul. Só visual.
+		raiz.set_meta("mar", true)
+		var mar := MeshInstance3D.new()
+		mar.name = "MarIlhaV17"
+		var plano_mar := PlaneMesh.new()
+		plano_mar.size = Vector2(560, 560)
+		plano_mar.material = _material_agua(false)
+		mar.mesh = plano_mar
+		mar.position.y = -1.15
+		mar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		raiz.add_child(mar)
+		var mat_espuma := _material_agua(false)
+		mat_espuma.set_shader_parameter("cor_profunda", Color(0.75, 0.92, 1.0, 0.55))
+		mat_espuma.set_shader_parameter("cor_clara", Color(1.0, 1.0, 1.0, 0.92))
+		mat_espuma.set_shader_parameter("velocidade", 1.6)
+		for lado_z in [-1.0, 1.0]:
+			for faixa in range(3):
+				var pontos_espuma: Array[Vector2] = []
+				for i in range(41):
+					var x_e := -80.0 + 160.0 * float(i) / 40.0
+					var z_e: float = lado_z * (21.5 + 2.6 * float(faixa)) + sin(x_e * 0.09 + float(faixa) * 1.7) * 1.1
+					pontos_espuma.append(Vector2(x_e, z_e))
+				raiz.add_child(_fita_terreno(pontos_espuma, 1.5 - 0.3 * float(faixa), 0.16, mat_espuma, "EspumaOndaV17_%d_%d" % [int(lado_z), faixa]))
+		return raiz
 	if zonas.is_empty() and rio.is_empty():
 		return raiz
 	var cor_margem := Color(0.72, 0.62, 0.42)
@@ -635,6 +691,18 @@ static func decoracoes(quantidade: int = 52) -> Node3D:
 		var y := altura(x, z)
 		var objeto: Node3D = null
 		match tema_atual:
+			"ilha":
+				# Ilha Tropical (v17): palmeiras, conchas e arbustos
+				# floridos espalhados pela areia.
+				match colocadas % 5:
+					0, 1:
+						objeto = _palmeira(Vector3(x, y, z), rng.randf_range(1.0, 1.5))
+					2:
+						objeto = _conchas(Vector3(x, y, z), rng.randf_range(0.9, 1.5))
+					3:
+						objeto = _arbusto(Vector3(x, y, z), rng.randf_range(0.9, 1.4), Color(0.16, 0.55, 0.26))
+					_:
+						objeto = _flores(Vector3(x, y, z), rng.randf_range(0.9, 1.4))
 			"cidade":
 				match colocadas % 5:
 					0, 1:
@@ -707,13 +775,24 @@ static func decoracoes(quantidade: int = 52) -> Node3D:
 						objeto = _flores(Vector3(x, y, z), rng.randf_range(0.9, 1.5)) if colocadas % 8 == 3 else _pedra(Vector3(x, y, z), rng.randf_range(0.7, 1.5))
 		if objeto == null:
 			continue
-		objeto.name = "Decoracao"
+		objeto.name = "Decoracao_%d" % colocadas
 		_sem_sombra(objeto)
 		objeto.rotation.y = rng.randf_range(0.0, TAU)
 		# Variação leve de proporção: nenhum objeto é clone exato.
 		objeto.scale = objeto.scale * Vector3(rng.randf_range(0.88, 1.16), rng.randf_range(0.92, 1.18), rng.randf_range(0.88, 1.16))
 		raiz.add_child(objeto)
 		colocadas += 1
+	if tema_atual == "ilha":
+		# Farol com luz girando ao fundo + barcos encalhados nas
+		# praias (v17): posições fixas, longe das bases e da luta.
+		var farol := _farol_ilha(Vector3(38, altura(38, -21), -21))
+		raiz.add_child(farol)
+		for pos_barco in [Vector2(-44, 19), Vector2(52, 20), Vector2(-8, -22)]:
+			var barco := _barco_encalhado(Vector3(pos_barco.x, altura(pos_barco.x, pos_barco.y), pos_barco.y), 1.15)
+			barco.rotation.y = rng.randf_range(0.0, TAU)
+			raiz.add_child(barco)
+		raiz.set_meta("farol", true)
+		raiz.set_meta("barcos", 3)
 	raiz.set_meta("quantidade_colocada", colocadas)
 	_adicionar_postes_estrada(raiz)
 	return raiz
@@ -1356,3 +1435,168 @@ static func _luz_pista(pos: Vector3, escala: float) -> Node3D:
 	lamp.material_override = lamp_mat
 	n.add_child(lamp)
 	return n
+
+## --- Ilha Tropical (v17): palmeira, conchas, barco e farol ---
+
+## Palmeira por código: tronco curvo em segmentos inclinados,
+## folhas longas caindo ao redor do topo e cocos.
+static func _palmeira(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	n.set_meta("tipo_decoracao", "palmeira_v17")
+	var mat_tronco := _mat(Color(0.55, 0.42, 0.28), 0.95)
+	var mat_folha := _mat(Color(0.14, 0.62, 0.26), 0.85)
+	var topo := Vector3.ZERO
+	for i in range(4):
+		var seg := _cilindro_no(n, 0.16 - 0.02 * float(i), 0.20 - 0.02 * float(i), 1.15, topo + Vector3(0.22 * float(i), 0.55, 0), mat_tronco)
+		seg.rotation.z = -0.20
+		topo += Vector3(0.24, 1.05, 0)
+	for i in range(7):
+		var ang := TAU * float(i) / 7.0
+		var folha := _caixa_no(n, Vector3(2.6, 0.07, 0.42), topo + Vector3(cos(ang) * 1.15, 0.28, sin(ang) * 1.15), mat_folha)
+		folha.rotation.y = -ang
+		folha.rotation.z = 0.42 if cos(ang) >= 0.0 else -0.42
+	for i in range(3):
+		var coco := MeshInstance3D.new()
+		var esf := SphereMesh.new()
+		esf.radius = 0.22
+		esf.height = 0.44
+		coco.mesh = esf
+		coco.position = topo + Vector3(cos(float(i) * 2.1) * 0.34, -0.18, sin(float(i) * 2.1) * 0.34)
+		coco.material_override = _mat(Color(0.42, 0.30, 0.16), 0.9)
+		n.add_child(coco)
+	return n
+
+## Conchas e estrela-do-mar na areia, por código.
+static func _conchas(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	n.set_meta("tipo_decoracao", "conchas_v17")
+	var cores := [Color(1.0, 0.82, 0.72), Color(0.98, 0.72, 0.62), Color(0.95, 0.88, 0.95)]
+	for i in range(5):
+		var concha := MeshInstance3D.new()
+		var esf := SphereMesh.new()
+		esf.radius = 0.30
+		esf.height = 0.60
+		concha.mesh = esf
+		concha.scale = Vector3(1.0, 0.42, 0.8)
+		concha.position = Vector3(cos(float(i) * 1.7) * 0.85, 0.10, sin(float(i) * 1.7) * 0.65)
+		concha.rotation.y = float(i) * 1.3
+		concha.material_override = _mat(cores[i % cores.size()], 0.6)
+		n.add_child(concha)
+	# Estrela-do-mar: centro + 5 pontas achatadas.
+	var mat_estrela := _mat(Color(1.0, 0.55, 0.22), 0.8)
+	_caixa_no(n, Vector3(0.42, 0.12, 0.42), Vector3(0.9, 0.08, 0.7), mat_estrela)
+	for i in range(5):
+		var ang := TAU * float(i) / 5.0
+		var ponta := _caixa_no(n, Vector3(0.62, 0.10, 0.20), Vector3(0.9 + cos(ang) * 0.42, 0.07, 0.7 + sin(ang) * 0.42), mat_estrela)
+		ponta.rotation.y = -ang
+	return n
+
+## Barco encalhado na praia: casco inclinado, mastro quebrado,
+## vela rasgada e caixotes ao lado. Só visual, sem colisão.
+static func _barco_encalhado(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	n.rotation.z = 0.10
+	n.set_meta("tipo_decoracao", "barco_encalhado_v17")
+	var mat_casco := _mat(Color(0.48, 0.30, 0.17), 0.9)
+	var mat_casco2 := _mat(Color(0.20, 0.45, 0.62), 0.8)
+	_caixa_no(n, Vector3(4.6, 0.55, 1.7), Vector3(0, 0.45, 0), mat_casco)
+	_caixa_no(n, Vector3(4.9, 0.35, 1.95), Vector3(0, 0.85, 0), mat_casco2)
+	var proa := _caixa_no(n, Vector3(1.5, 0.5, 1.2), Vector3(2.85, 0.75, 0), mat_casco)
+	proa.rotation.z = 0.35
+	_caixa_no(n, Vector3(3.9, 0.16, 1.35), Vector3(-0.1, 1.08, 0), _mat(Color(0.72, 0.56, 0.36), 0.9))
+	var mastro := _cilindro_no(n, 0.07, 0.10, 3.4, Vector3(-0.4, 2.7, 0), mat_casco)
+	mastro.rotation.z = 0.16
+	var vela := _caixa_no(n, Vector3(0.06, 1.7, 1.25), Vector3(-0.75, 3.15, 0), _mat(Color(0.94, 0.90, 0.80), 0.95))
+	vela.rotation.z = 0.22
+	_caixa_no(n, Vector3(0.8, 0.8, 0.8), Vector3(1.5, 0.4, 1.45), _mat(Color(0.62, 0.47, 0.30), 0.9))
+	_caixa_no(n, Vector3(0.65, 0.65, 0.65), Vector3(2.35, 0.33, 1.2), _mat(Color(0.55, 0.41, 0.26), 0.9))
+	return n
+
+## Farol da ilha com luz girando de verdade (v17): torre listrada
+## branca/vermelha, cúpula, lâmpada brilhante e dois feixes
+## translúcidos que giram sem parar (classe FarolIlha abaixo).
+static func _farol_ilha(pos: Vector3) -> Node3D:
+	var n := FarolIlha.new()
+	n.name = "FarolIlhaV17"
+	n.position = pos
+	n.set_meta("tipo_decoracao", "farol_v17")
+	var mat_branco := _mat(Color(0.95, 0.95, 0.93), 0.7)
+	var mat_vermelho := _mat(Color(0.85, 0.18, 0.16), 0.7)
+	_cilindro_no(n, 1.55, 1.95, 1.2, Vector3(0, 0.6, 0), _mat(Color(0.45, 0.44, 0.42), 0.95))
+	for i in range(5):
+		var raio_b := 1.45 - 0.13 * float(i)
+		var raio_t := 1.45 - 0.13 * float(i + 1)
+		_cilindro_no(n, raio_t, raio_b, 1.85, Vector3(0, 1.2 + 0.925 + 1.85 * float(i), 0), mat_vermelho if i % 2 == 0 else mat_branco)
+	var topo_y := 1.2 + 1.85 * 5.0
+	_cilindro_no(n, 1.05, 1.05, 0.35, Vector3(0, topo_y + 0.18, 0), _mat(Color(0.16, 0.17, 0.20), 0.6))
+	var mat_lampada := _mat(Color(1.0, 0.88, 0.45), 0.3)
+	mat_lampada.emission_enabled = true
+	mat_lampada.emission = Color(1.0, 0.80, 0.35)
+	mat_lampada.emission_energy_multiplier = 2.6
+	_cilindro_no(n, 0.62, 0.62, 1.05, Vector3(0, topo_y + 0.88, 0), mat_lampada)
+	var cupula := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.05
+	cone.bottom_radius = 0.95
+	cone.height = 1.0
+	cupula.mesh = cone
+	cupula.position = Vector3(0, topo_y + 1.9, 0)
+	cupula.material_override = mat_vermelho
+	n.add_child(cupula)
+	# Feixes de luz girando: pivô no topo com dois cones opostos.
+	var pivo := Node3D.new()
+	pivo.name = "PivoLuzFarolV17"
+	pivo.position = Vector3(0, topo_y + 0.88, 0)
+	n.add_child(pivo)
+	var mat_feixe := StandardMaterial3D.new()
+	mat_feixe.albedo_color = Color(1.0, 0.90, 0.55, 0.20)
+	mat_feixe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_feixe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_feixe.emission_enabled = true
+	mat_feixe.emission = Color(1.0, 0.85, 0.45)
+	mat_feixe.emission_energy_multiplier = 1.4
+	mat_feixe.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for lado in [-1.0, 1.0]:
+		var feixe := MeshInstance3D.new()
+		feixe.name = "FeixeFarolV17_%d" % (0 if lado < 0.0 else 1)
+		var cone_f := CylinderMesh.new()
+		cone_f.top_radius = 0.35
+		cone_f.bottom_radius = 2.6
+		cone_f.height = 17.0
+		feixe.mesh = cone_f
+		feixe.rotation.z = lado * PI * 0.5
+		feixe.position = Vector3(lado * 8.5, 0, 0)
+		feixe.material_override = mat_feixe
+		feixe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pivo.add_child(feixe)
+	var luz_farol := OmniLight3D.new()
+	luz_farol.name = "LuzFarolV17"
+	luz_farol.position = Vector3(0, topo_y + 0.88, 0)
+	luz_farol.light_color = Color(1.0, 0.86, 0.50)
+	luz_farol.light_energy = 1.6
+	luz_farol.omni_range = 26.0
+	luz_farol.shadow_enabled = false
+	n.add_child(luz_farol)
+	n.pivo_luz = pivo
+	n.luz = luz_farol
+	_sem_sombra(n)
+	return n
+
+## Farol animado (v17): gira os feixes e pulsa a luz no _process.
+class FarolIlha:
+	extends Node3D
+	var pivo_luz: Node3D = null
+	var luz: OmniLight3D = null
+	var _tempo := 0.0
+	func _process(delta: float) -> void:
+		_tempo += delta
+		if pivo_luz != null:
+			pivo_luz.rotation.y += delta * 0.85
+		if luz != null:
+			luz.light_energy = 1.35 + 0.55 * (0.5 + 0.5 * sin(_tempo * 1.7))

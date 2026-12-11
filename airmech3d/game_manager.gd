@@ -198,6 +198,11 @@ var slots_personalizados: Array = []
 # Captura a Bandeira (v16): placar da partida atual.
 var bandeiras_jogador: int = 0
 var bandeiras_inimigo: int = 0
+# Formato da Captura a Bandeira (v17): 2P cooperativo ou versus.
+# As flags atravessam a partida para a tela de fim reiniciar no
+# mesmo formato; iniciar_partida limpa as duas.
+var bandeira_2p: bool = false
+var bandeira_versus: bool = false
 # Vitória pela colina (v9): a tela de fim usa para o subtítulo
 # ("segurou a colina por 60 s") em vez de "base destruída".
 var fim_por_colina: bool = false
@@ -1162,12 +1167,29 @@ func registrar_onda_defesa(onda: int) -> void:
 		verificar_conquistas()
 		salvar_config()
 
-## --- Captura a Bandeira (v16) ---
+## --- Captura a Bandeira (v16; 2P e versus na v17) ---
 
 ## Começa Captura a Bandeira na Planície: tropas e bases neutras
 ## como na batalha normal; vence quem entregar 3 bandeiras.
 func iniciar_bandeira() -> void:
 	iniciar_partida("bandeira", "mapa1")
+
+## Captura a Bandeira 2P cooperativo (v17): P1+P2 defendem a
+## base da esquerda juntos e capturam a bandeira da IA (mesmas
+## regras: só o mech pega, 30% mais lento carregando). As flags
+## são ligadas DEPOIS de iniciar_partida (que limpa as flags).
+func iniciar_bandeira_2p() -> void:
+	iniciar_partida("bandeira", "mapa1")
+	dois_jogadores = true
+	bandeira_2p = true
+
+## Captura a Bandeira versus 2P (v17): P1 à esquerda × P2 à
+## direita, cada um com sua bandeira; primeiro a 3 pontos vence.
+## Sem IA: o P2 usa os controles de sempre (setas + ENTER).
+func iniciar_bandeira_versus() -> void:
+	iniciar_partida("bandeira", "mapa1")
+	versus = true
+	bandeira_versus = true
 
 ## --- Missões da História (v12; capítulos 6 a 10 na v15) ---
 
@@ -1365,6 +1387,9 @@ func redefinir_progresso() -> void:
 	defesa_recorde = 0
 	defesa_recorde_2p = 0
 	defesa_2p = false
+	# Bandeira 2P/versus (v17): ligadas pelos iniciadores próprios.
+	bandeira_2p = false
+	bandeira_versus = false
 	defesa_maior_onda = 0
 	mapa8_vencidos = 0
 	missao_capitulo = 1
@@ -1467,6 +1492,10 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = f
 	sobrevivencia_2p = false
 	# Defesa 2P (v15): ligada pelo iniciador próprio DEPOIS daqui.
 	defesa_2p = false
+	# Bandeira 2P/versus (v17): idem — sem limpar aqui, o formato
+	# vazava para a próxima partida (ex.: Bandeira 1P com placar P1×P2).
+	bandeira_2p = false
+	bandeira_versus = false
 	# Torneio versus (v11): a flag ativa e o campeão limpam aqui; o
 	# placar NÃO (ele atravessa as partidas — só o iniciador zera).
 	torneio_versus_ativo = false

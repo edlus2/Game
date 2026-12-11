@@ -1,6 +1,7 @@
 extends Control
 const EstiloVisual := preload("res://estilo_visual.gd")
-## Seleção de modos (v3; duas colunas e 8 mapas na v15): Campanha (desbloqueio
+## Seleção de modos (v3; duas colunas na v15, 9 mapas com
+## Campanha/Batalha Rápida lado a lado na v17): Campanha (desbloqueio
 ## sequencial), Batalha Rápida em qualquer mapa desbloqueado,
 ## Sobrevivência (10 ondas + infinito) e seletor de dificuldade
 ## da IA (Fácil / Normal / Difícil).
@@ -9,8 +10,9 @@ func _ready() -> void:
 	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	# Duas colunas (v15): mapas à esquerda, modos especiais à
-	# direita — 8 mapas + Defesa 2P cabem em 1152x648 com botões
-	# legíveis e clicáveis.
+	# direita. Na v17 cada mapa virou uma linha com Campanha e
+	# Batalha Rápida lado a lado: 9 mapas + Bandeira 2P/versus
+	# cabem em 1152x648 com botões legíveis e clicáveis.
 	var margem := MarginContainer.new()
 	margem.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
@@ -55,25 +57,40 @@ func _ready() -> void:
 	col_mapas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col_mapas.add_theme_constant_override("separation", 3)
 	colunas.add_child(col_mapas)
-	col_mapas.add_child(_titulo_coluna("CAMPANHA E BATALHA RÁPIDA — 8 MAPAS"))
+	col_mapas.add_child(_titulo_coluna("CAMPANHA E BATALHA RÁPIDA — 9 MAPAS"))
 	for id in Dados.ORDEM_MAPAS:
 		var d: Dictionary = Dados.MAPAS[id]
 		var nome: String = String(d["nome"]).to_upper()
 		var numero := int(id.trim_prefix("mapa"))
 		if Jogo.mapa_desbloqueado(id):
+			# Uma linha por mapa (v17): Campanha | Batalha Rápida.
+			var linha_mapa := HBoxContainer.new()
+			linha_mapa.add_theme_constant_override("separation", 6)
 			var mapa_id: String = id
-			col_mapas.add_child(_botao("CAMPANHA  —  MAPA %d: %s" % [numero, nome], true, func() -> void: _ao_campanha(mapa_id)))
+			var b_camp := _botao("CAMPANHA %d — %s" % [numero, nome], true, func() -> void: _ao_campanha(mapa_id))
+			b_camp.custom_minimum_size = Vector2(0, 30)
+			linha_mapa.add_child(b_camp)
+			var b_rap := _botao("BATALHA RÁPIDA  —  MAPA %d" % numero, true, func() -> void: _ao_rapida(mapa_id))
+			b_rap.custom_minimum_size = Vector2(0, 30)
+			linha_mapa.add_child(b_rap)
+			col_mapas.add_child(linha_mapa)
 		else:
 			var anterior: String = Dados.ORDEM_MAPAS[numero - 2]
 			var nome_ant: String = String(Dados.MAPAS[anterior]["nome"])
-			col_mapas.add_child(_botao("🔒  MAPA %d: %s  —  Vença %s" % [numero, nome, nome_ant], false, Callable()))
-	for id in Dados.ORDEM_MAPAS:
-		if Jogo.mapa_desbloqueado(id):
-			var d: Dictionary = Dados.MAPAS[id]
-			var nome: String = String(d["nome"]).to_upper()
-			var numero := int(id.trim_prefix("mapa"))
-			var mapa_id: String = id
-			col_mapas.add_child(_botao("BATALHA RÁPIDA  —  MAPA %d: %s" % [numero, nome], true, func() -> void: _ao_rapida(mapa_id)))
+			var b_trancado := _botao("🔒  MAPA %d: %s  —  Vença %s" % [numero, nome, nome_ant], false, Callable())
+			b_trancado.custom_minimum_size = Vector2(0, 30)
+			col_mapas.add_child(b_trancado)
+	# Painel de novidades (v17): preenche a coluna dos mapas e
+	# avisa o que chegou sem esconder nenhum botão.
+	var painel := PanelContainer.new()
+	painel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var rot_novo := Label.new()
+	rot_novo.text = "NOVO NA V17\n• Mapa 9 — Ilha Tropical: mar, palmeiras e farol (vença a Cidade)\n• Tropas: Atirador de Elite e Muralha Móvel na loja\n• Captura a Bandeira 2P cooperativo e versus\n• Skins animadas Fogo, Gelo e Arco-Íris"
+	rot_novo.add_theme_font_size_override("font_size", 13)
+	rot_novo.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
+	rot_novo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	painel.add_child(rot_novo)
+	col_mapas.add_child(painel)
 	var col_modos := VBoxContainer.new()
 	col_modos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col_modos.add_theme_constant_override("separation", 3)
@@ -94,6 +111,9 @@ func _ready() -> void:
 	col_modos.add_child(_botao("DEFESA DA BASE — 2 JOGADORES  •  RECORDE %d" % Jogo.defesa_recorde_2p, true, _ao_defesa_2p))
 	col_modos.add_child(_botao("MISSÕES DA HISTÓRIA  —  10 CAPÍTULOS COM OBJETIVO", true, _ao_missoes))
 	col_modos.add_child(_botao("CAPTURA A BANDEIRA  —  PEGUE E ENTREGUE 3 VEZES", true, _ao_bandeira))
+	# Bandeira 2P cooperativo e versus (v17), mesmas regras.
+	col_modos.add_child(_botao("BANDEIRA — 2 JOGADORES  •  CO-OP CONTRA A IA", true, _ao_bandeira_2p))
+	col_modos.add_child(_botao("BANDEIRA VERSUS 2P  —  P1 × P2, PRIMEIRO A 3", true, _ao_bandeira_versus))
 	col_modos.add_child(_botao("EDITOR DE MAPA  —  MONTE SEU MAPA E JOGUE", true, _ao_editor))
 	var voltar := _botao("VOLTAR", true, _ao_voltar)
 	voltar.custom_minimum_size = Vector2(0, 34)
@@ -126,7 +146,7 @@ func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
 		icone_modo = "escudo"
 	elif texto.begins_with("MISSÕES"):
 		icone_modo = "tutorial"
-	elif texto.begins_with("CAPTURA"):
+	elif texto.begins_with("CAPTURA") or texto.begins_with("BANDEIRA"):
 		icone_modo = "conquistas"
 	elif texto.begins_with("EDITOR"):
 		icone_modo = "editor"
@@ -225,6 +245,16 @@ func _ao_missoes() -> void:
 func _ao_bandeira() -> void:
 	Sons.tocar("clique")
 	Jogo.iniciar_bandeira()
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_bandeira_2p() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_bandeira_2p()
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_bandeira_versus() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_bandeira_versus()
 	get_tree().change_scene_to_file("res://batalha.tscn")
 
 func _ao_editor() -> void:

@@ -107,6 +107,8 @@ var _skin_efeito := ""
 var _mat_skin: StandardMaterial3D = null
 var _tempo_skin := 0.0
 var _estrelas: Array = [] # Galáxia: [{no, fase}]
+var _cristais_skin: Array = [] # Gelo (v17): [{mat, fase}]
+var _chamas_skin: GPUParticles3D = null # Fogo (v17).
 # Detalhes visuais v13: luzes de navegação, chamas do motor, rastro,
 # fumaça de HP baixo e recuo visual do tiro (sem mudar regra nenhuma).
 var _mat_luz_esq: StandardMaterial3D = null
@@ -418,7 +420,7 @@ func _construir_visual() -> void:
 		_skin_efeito = String(Dados.SKINS[_skin_id()].get("efeito", ""))
 		if _skin_efeito != "":
 			_mat_skin = mat
-			if _skin_efeito == "neon" or _skin_efeito == "galaxia":
+			if _skin_efeito in ["neon", "galaxia", "fogo", "gelo", "arco_iris"]:
 				mat.emission_enabled = true
 				mat.emission = cor
 				mat.emission_energy_multiplier = 0.8
@@ -703,6 +705,68 @@ func _construir_visual() -> void:
 			estrela.material_override = mat_estrela
 			_visual.add_child(estrela)
 			_estrelas.append({"mat": mat_estrela, "fase": rng.randf_range(0.0, TAU)})
+	# Skin Fogo (v17): chamas subindo pela nave (partículas por
+	# código, laranja/vermelho) + brilho quente pulsante.
+	if _skin_efeito == "fogo":
+		_chamas_skin = GPUParticles3D.new()
+		_chamas_skin.name = "ChamasSkinFogoV17"
+		_chamas_skin.amount = 42
+		_chamas_skin.lifetime = 0.75
+		_chamas_skin.preprocess = 0.75
+		_chamas_skin.local_coords = false
+		var mat_p := ParticleProcessMaterial.new()
+		mat_p.direction = Vector3(0, 1, 0.25)
+		mat_p.spread = 24.0
+		mat_p.initial_velocity_min = 1.6
+		mat_p.initial_velocity_max = 3.2
+		mat_p.gravity = Vector3(0, 2.2, 0)
+		mat_p.scale_min = 0.22
+		mat_p.scale_max = 0.5
+		mat_p.color = Color(1.0, 0.45, 0.08, 0.85)
+		mat_p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		mat_p.emission_box_extents = Vector3(1.9, 0.25, 1.5)
+		_chamas_skin.process_material = mat_p
+		var mat_chama := StandardMaterial3D.new()
+		mat_chama.albedo_color = Color(1.0, 0.45, 0.08, 0.85)
+		mat_chama.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat_chama.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat_chama.emission_enabled = true
+		mat_chama.emission = Color(1.0, 0.38, 0.05)
+		mat_chama.emission_energy_multiplier = 2.2
+		var esf_chama := SphereMesh.new()
+		esf_chama.radius = 0.5
+		esf_chama.height = 1.0
+		esf_chama.radial_segments = 8
+		esf_chama.rings = 4
+		esf_chama.material = mat_chama
+		_chamas_skin.draw_pass_1 = esf_chama
+		_chamas_skin.position = Vector3(0, 0.35, 0)
+		_chamas_skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_visual.add_child(_chamas_skin)
+	# Skin Gelo (v17): cristais azul-claros brilhando nas asas e
+	# no corpo, cada um pulsando com a própria fase.
+	if _skin_efeito == "gelo":
+		var rng_g := RandomNumberGenerator.new()
+		rng_g.seed = 17017
+		for i in range(12):
+			var mat_cristal := StandardMaterial3D.new()
+			mat_cristal.albedo_color = Color(0.65, 0.90, 1.0, 0.92)
+			mat_cristal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat_cristal.emission_enabled = true
+			mat_cristal.emission = Color(0.45, 0.80, 1.0)
+			mat_cristal.emission_energy_multiplier = 1.4
+			var cristal := MeshInstance3D.new()
+			cristal.name = "CristalSkinGeloV17_%d" % i
+			var cone_c := CylinderMesh.new()
+			cone_c.top_radius = 0.02
+			cone_c.bottom_radius = rng_g.randf_range(0.13, 0.24)
+			cone_c.height = rng_g.randf_range(0.55, 1.05)
+			cristal.mesh = cone_c
+			cristal.position = Vector3(rng_g.randf_range(-2.0, 2.0), 0.55, rng_g.randf_range(-1.3, 1.5))
+			cristal.rotation = Vector3(rng_g.randf_range(-0.35, 0.35), 0, rng_g.randf_range(-0.35, 0.35))
+			cristal.material_override = mat_cristal
+			_visual.add_child(cristal)
+			_cristais_skin.append({"mat": mat_cristal, "fase": rng_g.randf_range(0.0, TAU)})
 	# Visual do mech (mesma cor/skin): pernas, torso, braços e cabeça.
 	_visual_mech = Node3D.new()
 	_visual_mech.visible = false
@@ -1384,9 +1448,10 @@ func _soltar_veneno() -> void:
 			no.queue_free())
 	Sons.tocar("onda")
 
-## Skin animada (v11): Neon pulsa ciano ↔ magenta com brilho,
-## Camuflagem alterna tons de verde devagar, Galáxia mantém o roxo
-## escuro e cintila as estrelas.
+## Skin animada (v11; Fogo/Gelo/Arco-Íris na v17): Neon pulsa
+## ciano ↔ magenta, Camuflagem alterna verdes, Galáxia cintila
+## estrelas, Fogo pulsa laranja/vermelho com chamas subindo,
+## Gelo cintila cristais e Arco-Íris gira pelo espectro.
 func _atualizar_skin(delta: float) -> void:
 	if _skin_efeito == "" or _mat_skin == null:
 		return
@@ -1409,6 +1474,29 @@ func _atualizar_skin(delta: float) -> void:
 			for e in _estrelas:
 				var mat_e: StandardMaterial3D = e["mat"]
 				mat_e.emission_energy_multiplier = 0.6 + 1.6 * (0.5 + 0.5 * sin(_tempo_skin * 4.0 + float(e["fase"])))
+		"fogo":
+			var tf := 0.5 + 0.5 * sin(_tempo_skin * 5.0) * sin(_tempo_skin * 2.3)
+			var cf := Color(0.85, 0.16, 0.04).lerp(Color(1.0, 0.55, 0.10), tf)
+			_mat_skin.albedo_color = cf
+			_mat_skin.emission = cf
+			_mat_skin.emission_energy_multiplier = 0.9 + 0.7 * tf
+			cor_principal = cf
+		"gelo":
+			var tg := 0.5 + 0.5 * sin(_tempo_skin * 1.8)
+			var cg := Color(0.45, 0.78, 1.0).lerp(Color(0.78, 0.94, 1.0), tg)
+			_mat_skin.albedo_color = cg
+			_mat_skin.emission = cg
+			_mat_skin.emission_energy_multiplier = 0.55 + 0.45 * tg
+			cor_principal = cg
+			for c in _cristais_skin:
+				var mat_c: StandardMaterial3D = c["mat"]
+				mat_c.emission_energy_multiplier = 0.7 + 1.9 * (0.5 + 0.5 * sin(_tempo_skin * 3.6 + float(c["fase"])))
+		"arco_iris":
+			var ca := Color.from_hsv(fposmod(_tempo_skin * 0.14, 1.0), 0.88, 1.0)
+			_mat_skin.albedo_color = ca
+			_mat_skin.emission = ca
+			_mat_skin.emission_energy_multiplier = 0.95
+			cor_principal = ca
 
 func _direcao_ia(_delta: float) -> Vector3:
 	# Captura a Bandeira (v16): a batalha diz o objetivo da IA
