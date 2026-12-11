@@ -19,6 +19,10 @@ var _inimigos_perto: Array[Node3D] = []
 var _visual: Node3D
 var _canhao: MeshInstance3D
 var _barra: Dictionary = {}
+var _mat_luz: StandardMaterial3D = null
+var _fumaca_hp: GPUParticles3D = null
+var _tempo_visual := 0.0
+var _recuo_visual := 0.0
 
 func _ready() -> void:
 	hp_max = Dados.TORRETA_HP
@@ -104,13 +108,101 @@ func _construir_visual() -> void:
 	_canhao.mesh = cil_canhao
 	_canhao.rotation.x = PI * 0.5 - 0.3
 	_canhao.position = Vector3(0, 2.8, -0.7)
+	_canhao.name = "CanhaoTorreta"
 	_canhao.material_override = mat_escuro
 	_visual.add_child(_canhao)
+	# Detalhes v13: anel do time, placas, cúpula, boca do canhão,
+	# antena com luz piscando e luzes laterais.
+	_mat_luz = StandardMaterial3D.new()
+	_mat_luz.albedo_color = cor
+	_mat_luz.emission_enabled = true
+	_mat_luz.emission = cor
+	_mat_luz.emission_energy_multiplier = 1.9
+	var anel := MeshInstance3D.new()
+	anel.name = "AnelLuzTorreta"
+	var toro := TorusMesh.new()
+	toro.inner_radius = 1.42
+	toro.outer_radius = 1.66
+	anel.mesh = toro
+	anel.position.y = 1.22
+	anel.material_override = _mat_luz
+	_visual.add_child(anel)
+	var cupula := MeshInstance3D.new()
+	cupula.name = "CupulaTorreta"
+	var esf_cup := SphereMesh.new()
+	esf_cup.radius = 0.82
+	esf_cup.height = 1.64
+	cupula.mesh = esf_cup
+	cupula.scale = Vector3(1.0, 0.58, 1.0)
+	cupula.position.y = 2.68
+	cupula.material_override = mat
+	_visual.add_child(cupula)
+	for i in range(6):
+		var ang := TAU * float(i) / 6.0
+		var placa := MeshInstance3D.new()
+		placa.name = "PlacaTorreta"
+		var caixa_placa := BoxMesh.new()
+		caixa_placa.size = Vector3(0.72, 0.95, 0.14)
+		placa.mesh = caixa_placa
+		placa.position = Vector3(cos(ang) * 1.28, 1.55, sin(ang) * 1.28)
+		placa.rotation.y = -ang + PI * 0.5
+		placa.rotation.x = -0.12
+		placa.material_override = mat
+		_visual.add_child(placa)
+		var luz := MeshInstance3D.new()
+		luz.name = "LuzLateralTorreta"
+		var esf_luz := SphereMesh.new()
+		esf_luz.radius = 0.13
+		esf_luz.height = 0.26
+		luz.mesh = esf_luz
+		luz.position = Vector3(cos(ang) * 1.48, 2.22, sin(ang) * 1.48)
+		luz.material_override = _mat_luz
+		_visual.add_child(luz)
+	var boca := MeshInstance3D.new()
+	boca.name = "BocaCanhaoTorreta"
+	var cil_boca := CylinderMesh.new()
+	cil_boca.top_radius = 0.34
+	cil_boca.bottom_radius = 0.34
+	cil_boca.height = 0.34
+	boca.mesh = cil_boca
+	boca.rotation.x = PI * 0.5 - 0.3
+	boca.position = Vector3(0, 3.08, -1.72)
+	boca.material_override = _mat_luz
+	_visual.add_child(boca)
+	var antena := MeshInstance3D.new()
+	antena.name = "AntenaTorreta"
+	var cil_ant := CylinderMesh.new()
+	cil_ant.top_radius = 0.03
+	cil_ant.bottom_radius = 0.05
+	cil_ant.height = 1.05
+	antena.mesh = cil_ant
+	antena.position = Vector3(0.55, 3.55, 0.45)
+	antena.rotation.z = -0.16
+	antena.material_override = mat_escuro
+	_visual.add_child(antena)
+	var luz_topo := MeshInstance3D.new()
+	luz_topo.name = "LuzTopoTorreta"
+	var esf_topo := SphereMesh.new()
+	esf_topo.radius = 0.16
+	esf_topo.height = 0.32
+	luz_topo.mesh = esf_topo
+	luz_topo.position = Vector3(0.64, 4.10, 0.45)
+	luz_topo.material_override = _mat_luz
+	_visual.add_child(luz_topo)
+	_fumaca_hp = Efeitos.criar_fumaca_hp_baixo(self, Vector3(0, 3.2, 0), 0.9)
 
 func _process(delta: float) -> void:
 	if _morta:
 		return
 	_cooldown = maxf(0.0, _cooldown - delta)
+	_tempo_visual += delta
+	if _mat_luz != null:
+		_mat_luz.emission_energy_multiplier = 1.25 + 1.15 * (0.5 + 0.5 * sin(_tempo_visual * 5.0))
+	if _fumaca_hp != null and is_instance_valid(_fumaca_hp):
+		_fumaca_hp.emitting = hp_max > 0.0 and hp / hp_max <= 0.32
+	_recuo_visual = move_toward(_recuo_visual, 0.0, delta * 1.5)
+	if _canhao != null and is_instance_valid(_canhao):
+		_canhao.position = Vector3(0, 2.8, -0.7 + _recuo_visual)
 	_tempo_busca -= delta
 	if _tempo_busca <= 0.0:
 		_tempo_busca = 0.4
@@ -157,6 +249,9 @@ func _atirar() -> void:
 	p.fonte = self
 	get_parent().add_child(p)
 	p.global_position = global_position + Vector3(0, 2.8, 0)
+	var frente := -_visual.global_transform.basis.z
+	Efeitos.clarao_cano(get_parent(), global_position + frente * 1.95 + Vector3(0, 3.05, 0), Color(1.0, 0.78, 0.28), 1.05)
+	_recuo_visual = 0.20
 	Sons.tocar("tiro")
 
 func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> void:
@@ -172,6 +267,6 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 		Efeitos.impacto(pai, global_position + Vector3(0, 2, 0), Dados.CORES_DONO[dono])
 	if hp <= 0.0:
 		_morta = true
-		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1.5, 0), Dados.CORES_DONO[dono])
+		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1.5, 0), Dados.CORES_DONO[dono], 1.2)
 		Sons.tocar("explosao")
 		queue_free()

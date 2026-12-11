@@ -1,9 +1,11 @@
 class_name ConfigUI
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Painel de configurações reutilizável (menu e pausa da batalha):
 ## volume (slider, funcional) + qualidade gráfica (3 botões, funcional).
 
 static func construir() -> PanelContainer:
 	var painel := PanelContainer.new()
+	EstiloVisual.aplicar_moldura(painel)
 	painel.set_anchors_preset(Control.PRESET_CENTER)
 	painel.custom_minimum_size = Vector2(400, 280)
 	painel.offset_left = -200

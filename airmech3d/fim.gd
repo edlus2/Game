@@ -1,4 +1,5 @@
 extends Control
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Tela de fim de partida: vitória ou derrota + estatísticas.
 
 func _ready() -> void:
@@ -7,9 +8,7 @@ func _ready() -> void:
 		Sons.tocar("desbloqueio")
 	elif not Jogo.missoes_cumpridas_partida.is_empty():
 		Sons.tocar("moeda")
-	var fundo := ColorRect.new()
-	fundo.color = Color(0.06, 0.08, 0.14)
-	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	# Estrutura com rolagem (v10): a tela de fim do Boss Rush tem
 	# linhas demais (prêmio + conquistas + XP + patentes) e estourava
@@ -202,12 +201,14 @@ func _ready() -> void:
 	if Jogo.modo == "sobrevivencia" and vitoria and Jogo.ondas_sobrevividas >= Dados.SOBREVIVENCIA_ONDAS_VITORIA and not Jogo.sobrevivencia_infinita:
 		var b_inf := Button.new()
 		b_inf.text = "CONTINUAR (INFINITO)"
+		EstiloVisual.aplicar_icone(b_inf, "avancar", 20)
 		b_inf.custom_minimum_size = Vector2(380, 46)
 		b_inf.add_theme_font_size_override("font_size", 19)
 		b_inf.pressed.connect(_ao_continuar_infinito)
 		botoes.add_child(b_inf)
 	var b_novo := Button.new()
 	b_novo.text = "TENTAR DE NOVO" if (Jogo.modo == "missao" and not vitoria) else "JOGAR NOVAMENTE"
+	EstiloVisual.aplicar_icone(b_novo, "jogar", 20)
 	b_novo.custom_minimum_size = Vector2(380, 46)
 	b_novo.add_theme_font_size_override("font_size", 19)
 	b_novo.pressed.connect(_ao_jogar_novamente)
@@ -216,18 +217,21 @@ func _ready() -> void:
 	if Jogo.modo == "missao":
 		var b_missoes := Button.new()
 		b_missoes.text = "LISTA DE MISSÕES"
+		EstiloVisual.aplicar_icone(b_missoes, "tutorial", 20)
 		b_missoes.custom_minimum_size = Vector2(380, 42)
 		b_missoes.add_theme_font_size_override("font_size", 18)
 		b_missoes.pressed.connect(_ao_lista_missoes)
 		botoes.add_child(b_missoes)
 	var b_loja := Button.new()
 	b_loja.text = "LOJA"
+	EstiloVisual.aplicar_icone(b_loja, "loja", 20)
 	b_loja.custom_minimum_size = Vector2(380, 42)
 	b_loja.add_theme_font_size_override("font_size", 18)
 	b_loja.pressed.connect(_ao_loja)
 	botoes.add_child(b_loja)
 	var b_menu := Button.new()
 	b_menu.text = "MENU PRINCIPAL"
+	EstiloVisual.aplicar_icone(b_menu, "voltar", 20)
 	b_menu.custom_minimum_size = Vector2(380, 42)
 	b_menu.add_theme_font_size_override("font_size", 18)
 	b_menu.pressed.connect(_ao_menu)

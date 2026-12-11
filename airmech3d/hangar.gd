@@ -1,4 +1,5 @@
 extends Control
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Hangar / Deck (v3): só as tropas possuídas (3 da v1 + as compradas
 ## na loja, até 7) aparecem, em grade com rolagem; o jogador escolhe
 ## até 3 para levar (mínimo 1). Mostra a nave e a skin equipadas.
@@ -7,9 +8,7 @@ extends Control
 var _cartoes: Dictionary = {}
 
 func _ready() -> void:
-	var fundo := ColorRect.new()
-	fundo.color = Color(0.06, 0.08, 0.14)
-	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	var centro := CenterContainer.new()
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -61,12 +60,14 @@ func _ready() -> void:
 	var b_jogar := Button.new()
 	b_jogar.name = "BotaoJogar"
 	b_jogar.text = "JOGAR COM ESTE DECK"
+	EstiloVisual.aplicar_icone(b_jogar, "jogar", 22)
 	b_jogar.custom_minimum_size = Vector2(460, 50)
 	b_jogar.add_theme_font_size_override("font_size", 19)
 	b_jogar.pressed.connect(_ao_jogar)
 	v.add_child(b_jogar)
 	var b_voltar := Button.new()
 	b_voltar.text = "VOLTAR"
+	EstiloVisual.aplicar_icone(b_voltar, "voltar", 22)
 	b_voltar.custom_minimum_size = Vector2(460, 46)
 	b_voltar.add_theme_font_size_override("font_size", 18)
 	b_voltar.pressed.connect(_ao_voltar)

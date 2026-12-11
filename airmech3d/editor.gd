@@ -1,4 +1,5 @@
 extends Control
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Editor de mapa (v9): o jogador monta um mapa personalizado
 ## escolhendo tema, número de bases neutras (0, 2 ou 4),
 ## dificuldade da IA e se tem Rei da Colina (a colina central
@@ -15,9 +16,7 @@ var _status: Label
 
 func _ready() -> void:
 	_cfg = Jogo.mapa_personalizado.duplicate()
-	var fundo := ColorRect.new()
-	fundo.color = Color(0.06, 0.08, 0.14)
-	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	var centro := CenterContainer.new()
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -60,24 +59,28 @@ func _ready() -> void:
 	v.add_child(linha_botoes)
 	var b_jogar := Button.new()
 	b_jogar.text = "JOGAR"
+	EstiloVisual.aplicar_icone(b_jogar, "jogar", 20)
 	b_jogar.custom_minimum_size = Vector2(160, 46)
 	b_jogar.add_theme_font_size_override("font_size", 20)
 	b_jogar.pressed.connect(_ao_jogar)
 	linha_botoes.add_child(b_jogar)
 	var b_salvar := Button.new()
 	b_salvar.text = "SALVAR"
+	EstiloVisual.aplicar_icone(b_salvar, "mapa", 20)
 	b_salvar.custom_minimum_size = Vector2(160, 46)
 	b_salvar.add_theme_font_size_override("font_size", 20)
 	b_salvar.pressed.connect(_ao_salvar)
 	linha_botoes.add_child(b_salvar)
 	var b_carregar := Button.new()
 	b_carregar.text = "CARREGAR"
+	EstiloVisual.aplicar_icone(b_carregar, "mapa", 20)
 	b_carregar.custom_minimum_size = Vector2(160, 46)
 	b_carregar.add_theme_font_size_override("font_size", 20)
 	b_carregar.pressed.connect(_ao_carregar)
 	linha_botoes.add_child(b_carregar)
 	var b_voltar := Button.new()
 	b_voltar.text = "VOLTAR"
+	EstiloVisual.aplicar_icone(b_voltar, "voltar", 20)
 	b_voltar.custom_minimum_size = Vector2(160, 46)
 	b_voltar.add_theme_font_size_override("font_size", 20)
 	b_voltar.pressed.connect(_ao_voltar)

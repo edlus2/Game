@@ -1,4 +1,5 @@
 extends Control
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Intervalo do torneio versus 2P (v11): entre as partidas da
 ## melhor de 3, mostra o placar (ex.: "P1 1 × 0 P2 — partida 2 de
 ## até 3"), com botões CONTINUAR (próxima partida) e DESISTIR.
@@ -6,9 +7,7 @@ extends Control
 ## o jogo encerra o torneio sem prêmio (sessão só).
 
 func _ready() -> void:
-	var fundo := ColorRect.new()
-	fundo.color = Color(0.06, 0.08, 0.14)
-	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	var centro := CenterContainer.new()
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -43,12 +42,14 @@ func _ready() -> void:
 		v.add_child(l)
 	var b_continuar := Button.new()
 	b_continuar.text = "CONTINUAR"
+	EstiloVisual.aplicar_icone(b_continuar, "avancar", 22)
 	b_continuar.custom_minimum_size = Vector2(380, 46)
 	b_continuar.add_theme_font_size_override("font_size", 20)
 	b_continuar.pressed.connect(_ao_continuar)
 	v.add_child(b_continuar)
 	var b_desistir := Button.new()
 	b_desistir.text = "DESISTIR DO TORNEIO"
+	EstiloVisual.aplicar_icone(b_desistir, "sair", 20)
 	b_desistir.custom_minimum_size = Vector2(380, 46)
 	b_desistir.add_theme_font_size_override("font_size", 20)
 	b_desistir.pressed.connect(_ao_desistir)

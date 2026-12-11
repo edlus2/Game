@@ -43,6 +43,12 @@ var tempo_colina: Dictionary = {0: 0.0, 1: 0.0}
 # jogador mover a nave (ou trocar de cena).
 var _camera_foco_ativo := false
 var _camera_foco_x := 0.0
+# Tremida de tela (v13): só deslocamento visual da câmera (h/v_offset),
+# sem mexer na posição nem nas regras. Chefe caindo e base do jogador
+# tomando dano pesado chamam tremer_camera().
+var _tremida_tempo := 0.0
+var _tremida_duracao := 0.0
+var _tremida_forca := 0.0
 # Treino (v8): inimigos invocados para teste (para o reset limpar).
 var inimigos_teste: Array = []
 # Dicas da primeira batalha (v5): 3 textos curtos no topo, 6 s cada.
@@ -97,18 +103,18 @@ func _ready() -> void:
 		var bases_n: Array = [Terreno.POS_BASE_JOGADOR, Terreno.POS_BASE_INIMIGO]
 		bases_n.append_array(neutras_bat)
 		Terreno.definir_bases(bases_n)
-	add_child(Efeitos.criar_ambiente(tema_bat))
+	add_child(Efeitos.criar_ambiente(tema_bat, Jogo.qualidade))
 	# Estação Orbital (v12): planeta com anel e estrelas ao fundo.
 	if tema_bat == "orbital":
 		add_child(Efeitos.criar_ceu_orbital())
 	# Clima do mapa (v6): neve, poeira, cinzas ou chuva; a posição
 	# segue a câmera a cada frame. Qualidade baixa desliga o clima.
 	if Jogo.qualidade > 0:
-		_clima = Efeitos.criar_clima(tema_bat)
+		_clima = Efeitos.criar_clima(tema_bat, Jogo.qualidade)
 		add_child(_clima)
 	# Música do mapa (v6): tema próprio, sintetizado, em loop.
 	Sons.tocar_musica(tema_bat)
-	luz = Efeitos.criar_luz()
+	luz = Efeitos.criar_luz(tema_bat, Jogo.qualidade)
 	luz.shadow_enabled = Jogo.qualidade > 0
 	add_child(luz)
 	Jogo.qualidade_mudou.connect(func(nivel: int) -> void: luz.shadow_enabled = nivel > 0)
@@ -177,8 +183,8 @@ func _construir_terreno() -> void:
 	_regiao.add_child(t["malha"])
 	add_child(t["corpo"])
 	add_child(t["chao"])
-	# Decorações: na qualidade Baixa (v7), menos objetos no terreno.
-	add_child(Terreno.decoracoes(12 if Jogo.qualidade == 0 else 26))
+	# Decorações (v13: o dobro na qualidade alta): na Baixa, menos objetos.
+	add_child(Terreno.decoracoes(18 if Jogo.qualidade == 0 else (38 if Jogo.qualidade == 1 else 52)))
 
 func _criar_bases() -> void:
 	if Jogo.modo == "sobrevivencia":
@@ -472,12 +478,36 @@ func _atualizar_camera(delta: float) -> void:
 	var taxa := 12.0 if _camera_foco_ativo else 3.0
 	camera.global_position = camera.global_position.lerp(desejada, minf(1.0, delta * taxa))
 	camera.look_at(Vector3(cam_x, 3.0, 0), Vector3.UP)
+	# Tremida curta (v13): decai até zero e volta exatamente ao normal.
+	if _tremida_tempo > 0.0:
+		_tremida_tempo = maxf(0.0, _tremida_tempo - delta)
+		var fracao := _tremida_tempo / maxf(0.01, _tremida_duracao)
+		var amp := _tremida_forca * fracao
+		camera.h_offset = randf_range(-amp, amp)
+		camera.v_offset = randf_range(-amp, amp)
+		if _tremida_tempo <= 0.0:
+			camera.h_offset = 0.0
+			camera.v_offset = 0.0
+			_tremida_forca = 0.0
+	elif camera.h_offset != 0.0 or camera.v_offset != 0.0:
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
 
 ## Mini-mapa clicável (v8): foca a câmera no X do mundo clicado
 ## (o X da câmera é travado em ±30, como no seguimento normal).
 func focar_camera_mundo(x_mundo: float) -> void:
 	_camera_foco_x = clampf(x_mundo, -30.0, 30.0)
 	_camera_foco_ativo = true
+
+## Tremida de tela (v13): chefe caindo, base destruída ou dano pesado
+## na base do jogador. Só visual; a câmera volta ao normal sozinha.
+func tremer_camera(forca: float = 0.45, duracao: float = 0.45) -> void:
+	_tremida_forca = maxf(_tremida_forca, forca)
+	_tremida_duracao = maxf(_tremida_duracao, duracao)
+	_tremida_tempo = maxf(_tremida_tempo, duracao)
+	if camera != null:
+		camera.h_offset = randf_range(-forca, forca)
+		camera.v_offset = randf_range(-forca, forca)
 
 ## O jogador está movendo a nave? Qualquer direção do P1 ou do P2.
 func _jogador_movendo() -> bool:

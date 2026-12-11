@@ -15,7 +15,9 @@ var fonte: Node3D = null # Quem atirou (v7: para contar o dano causado).
 var _tempo_rastro := 0.0
 
 func _ready() -> void:
+	# Núcleo alongado + halo (v13): lê como traçante, não bolinha.
 	var esfera := MeshInstance3D.new()
+	esfera.name = "NucleoProjetil"
 	var malha := SphereMesh.new()
 	malha.radius = raio
 	malha.height = raio * 2.0
@@ -26,7 +28,25 @@ func _ready() -> void:
 	mat.emission = cor
 	mat.emission_energy_multiplier = 2.0
 	esfera.material_override = mat
+	esfera.scale = Vector3(0.82, 0.82, 2.55)
 	add_child(esfera)
+	var halo := MeshInstance3D.new()
+	halo.name = "HaloProjetil"
+	var malha_halo := SphereMesh.new()
+	malha_halo.radius = raio * 1.85
+	malha_halo.height = raio * 3.7
+	halo.mesh = malha_halo
+	halo.scale = Vector3(1.0, 1.0, 1.9)
+	var mat_halo := StandardMaterial3D.new()
+	mat_halo.albedo_color = Color(cor.r, cor.g, cor.b, 0.20)
+	mat_halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_halo.emission_enabled = true
+	mat_halo.emission = cor
+	mat_halo.emission_energy_multiplier = 1.4
+	halo.material_override = mat_halo
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(halo)
 
 func _process(delta: float) -> void:
 	if alvo == null or not is_instance_valid(alvo):
@@ -55,11 +75,16 @@ func _process(delta: float) -> void:
 			alvo.sofrer_dano(_dano_para(alvo), f)
 		queue_free()
 		return
+	if dist > 0.05:
+		look_at(destino, Vector3.UP)
 	global_position += dir.normalized() * velocidade * delta
-	if rastro:
+	# Rastro: míssil sempre; projétil comum só na qualidade Alta
+	# (Baixa/Média economizam nós temporários).
+	var qualidade := Efeitos.qualidade_visual()
+	if rastro or qualidade >= 2:
 		_tempo_rastro -= delta
 		if _tempo_rastro <= 0.0:
-			_tempo_rastro = 0.06
+			_tempo_rastro = 0.06 if rastro else 0.11
 			_soltar_rastro()
 
 ## Rastro do míssil: bolinha que encolhe e some em 0,35 s.

@@ -171,6 +171,18 @@ static func construir() -> Dictionary:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.95
+	# Acabamento por tema (v13): metal da estação reflete um pouco,
+	# neve e pântano são mais lisos/úmidos que a terra seca.
+	match tema_atual:
+		"orbital":
+			mat.roughness = 0.42
+			mat.metallic = 0.38
+		"neve":
+			mat.roughness = 0.62
+		"pantano":
+			mat.roughness = 0.55
+		"deserto":
+			mat.roughness = 1.0
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	malha.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
@@ -199,81 +211,163 @@ static func construir() -> Dictionary:
 	chao.position.y = -3.5
 	return {"malha": mi, "corpo": corpo, "chao": chao}
 
-## Decorações do tema (cactos e pedras no deserto, pinheiros com neve
-## e cristais na neve, árvores na planície). Posições determinísticas
-## (mesma semente por tema), longe das bases e das estradas.
-## Na qualidade Baixa (v7), a batalha pede menos decorações.
-static func decoracoes(quantidade: int = 26) -> Node3D:
+## Decorações do tema (v13: o dobro na qualidade alta, com rotação
+## e escala variadas). Posições determinísticas (mesma semente por
+## tema), longe das bases e das estradas. Na qualidade Baixa a
+## batalha pede menos; na Alta são 52 objetos + postes das estradas.
+static func decoracoes(quantidade: int = 52) -> Node3D:
 	var raiz := Node3D.new()
 	raiz.name = "Decoracoes"
+	raiz.set_meta("quantidade_pedida", quantidade)
+	raiz.set_meta("tema", tema_atual)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1234 + tema_atual.hash()
 	var colocadas := 0
 	var tentativas := 0
-	while colocadas < quantidade and tentativas < 300:
+	while colocadas < quantidade and tentativas < quantidade * 22:
 		tentativas += 1
 		var x := rng.randf_range(-76.0, 76.0)
 		var z := rng.randf_range(-26.0, 26.0)
 		var p := Vector2(x, z)
 		var perto := false
 		for b in bases_pos:
-			if p.distance_to(b) < 12.0:
+			if p.distance_to(b) < 11.0:
 				perto = true
 				break
 		if perto:
 			continue
 		for e in ESTRADAS:
-			if _dist_ponto_segmento(p, e[0], e[1]) < 4.0:
+			if _dist_ponto_segmento(p, e[0], e[1]) < 3.6:
 				perto = true
 				break
 		if perto:
 			continue
 		var y := altura(x, z)
+		var objeto: Node3D = null
 		match tema_atual:
-			# Estação Orbital (v12): torres de antena, painéis
-			# solares e luzes de pista no piso de metal.
 			"orbital":
-				if colocadas % 3 == 0:
-					raiz.add_child(_antena_orbital(Vector3(x, y, z), rng.randf_range(1.0, 1.6)))
-				elif colocadas % 3 == 1:
-					raiz.add_child(_painel_solar(Vector3(x, y, z), rng.randf_range(0.9, 1.4)))
-				else:
-					raiz.add_child(_luz_pista(Vector3(x, y, z), rng.randf_range(0.9, 1.3)))
-			# Pântano (v10): poças com brilho, árvores retorcidas e
-			# ruínas afundadas (meio enterradas no lodo).
+				match colocadas % 4:
+					0:
+						objeto = _antena_orbital(Vector3(x, y, z), rng.randf_range(1.0, 1.6))
+					1:
+						objeto = _painel_solar(Vector3(x, y, z), rng.randf_range(0.9, 1.4))
+					2:
+						objeto = _luz_pista(Vector3(x, y, z), rng.randf_range(0.9, 1.3))
+					_:
+						objeto = _caixa_orbital(Vector3(x, y, z), rng.randf_range(0.9, 1.5))
 			"pantano":
-				if colocadas % 3 == 0:
-					raiz.add_child(_poca_brilho(Vector3(x, y, z), rng.randf_range(1.2, 2.2)))
-				elif colocadas % 3 == 1:
-					raiz.add_child(_arvore_retorcida(Vector3(x, y, z), rng.randf_range(1.0, 1.7)))
-				else:
-					raiz.add_child(_ruina_pantano(Vector3(x, y, z), rng.randf_range(0.9, 1.4)))
+				match colocadas % 4:
+					0:
+						objeto = _poca_brilho(Vector3(x, y, z), rng.randf_range(1.2, 2.2))
+					1:
+						objeto = _arvore_retorcida(Vector3(x, y, z), rng.randf_range(1.0, 1.7))
+					2:
+						objeto = _ruina_pantano(Vector3(x, y, z), rng.randf_range(0.9, 1.4))
+					_:
+						objeto = _cogumelo(Vector3(x, y, z), rng.randf_range(0.8, 1.5))
 			"selva":
-				if colocadas % 3 == 2:
-					raiz.add_child(_ruina(Vector3(x, y, z), rng.randf_range(0.9, 1.5)))
-				else:
-					raiz.add_child(_pinheiro(Vector3(x, y, z), rng.randf_range(1.5, 2.4), false))
+				match colocadas % 4:
+					0, 1:
+						objeto = _pinheiro(Vector3(x, y, z), rng.randf_range(1.5, 2.4), false)
+					2:
+						objeto = _ruina(Vector3(x, y, z), rng.randf_range(0.9, 1.5))
+					_:
+						objeto = _arbusto(Vector3(x, y, z), rng.randf_range(1.0, 1.8), Color(0.08, 0.38, 0.14))
 			"vulcao":
-				if colocadas % 3 == 0:
-					raiz.add_child(_lava(Vector3(x, y, z), rng.randf_range(1.2, 2.4)))
-				elif colocadas % 3 == 1:
-					raiz.add_child(_pedra_vulcanica(Vector3(x, y, z), rng.randf_range(0.8, 1.8)))
-				else:
-					raiz.add_child(_brasa(Vector3(x, y, z), rng.randf_range(0.8, 1.5)))
+				match colocadas % 3:
+					0:
+						objeto = _lava(Vector3(x, y, z), rng.randf_range(1.2, 2.4))
+					1:
+						objeto = _pedra_vulcanica(Vector3(x, y, z), rng.randf_range(0.8, 1.8))
+					_:
+						objeto = _brasa(Vector3(x, y, z), rng.randf_range(0.8, 1.5))
 			"deserto":
-				if colocadas % 2 == 0:
-					raiz.add_child(_cacto(Vector3(x, y, z), rng.randf_range(0.8, 1.4)))
-				else:
-					raiz.add_child(_pedra(Vector3(x, y, z), rng.randf_range(0.8, 2.0)))
+				match colocadas % 4:
+					0:
+						objeto = _cacto(Vector3(x, y, z), rng.randf_range(0.8, 1.4))
+					1, 2:
+						objeto = _pedra(Vector3(x, y, z), rng.randf_range(0.8, 2.0))
+					_:
+						objeto = _arbusto(Vector3(x, y, z), rng.randf_range(0.7, 1.2), Color(0.48, 0.42, 0.20))
 			"neve":
-				if colocadas % 3 == 2:
-					raiz.add_child(_cristal(Vector3(x, y, z), rng.randf_range(0.8, 1.6)))
-				else:
-					raiz.add_child(_pinheiro(Vector3(x, y, z), rng.randf_range(0.9, 1.5), true))
-			_:
-				raiz.add_child(_pinheiro(Vector3(x, y, z), rng.randf_range(0.9, 1.5), false))
+				match colocadas % 4:
+					0, 1:
+						objeto = _pinheiro(Vector3(x, y, z), rng.randf_range(0.9, 1.5), true)
+					2:
+						objeto = _cristal(Vector3(x, y, z), rng.randf_range(0.8, 1.6))
+					_:
+						objeto = _pedra(Vector3(x, y, z), rng.randf_range(0.7, 1.4))
+			_: # Planície: pinheiros, pedras, arbustos e flores.
+				match colocadas % 4:
+					0, 1:
+						objeto = _pinheiro(Vector3(x, y, z), rng.randf_range(0.9, 1.6), false)
+					2:
+						objeto = _arbusto(Vector3(x, y, z), rng.randf_range(0.9, 1.5), Color(0.16, 0.45, 0.18))
+					_:
+						objeto = _flores(Vector3(x, y, z), rng.randf_range(0.9, 1.5)) if colocadas % 8 == 3 else _pedra(Vector3(x, y, z), rng.randf_range(0.7, 1.5))
+		if objeto == null:
+			continue
+		objeto.name = "Decoracao"
+		_sem_sombra(objeto)
+		objeto.rotation.y = rng.randf_range(0.0, TAU)
+		# Variação leve de proporção: nenhum objeto é clone exato.
+		objeto.scale = objeto.scale * Vector3(rng.randf_range(0.88, 1.16), rng.randf_range(0.92, 1.18), rng.randf_range(0.88, 1.16))
+		raiz.add_child(objeto)
 		colocadas += 1
+	raiz.set_meta("quantidade_colocada", colocadas)
+	_adicionar_postes_estrada(raiz)
 	return raiz
+
+## Postes/luzes ao longo das estradas entre bases (v13): marcam o
+## caminho e dão escala ao mapa. Cor e brilho seguem o tema.
+static func _adicionar_postes_estrada(raiz: Node3D) -> void:
+	var cor := Color(1.0, 0.82, 0.38)
+	match tema_atual:
+		"orbital":
+			cor = Color(0.25, 0.90, 1.0)
+		"vulcao":
+			cor = Color(1.0, 0.42, 0.12)
+		"pantano", "selva":
+			cor = Color(0.55, 1.0, 0.55)
+		"neve":
+			cor = Color(0.75, 0.90, 1.0)
+	var mat_poste := _mat(Color(0.18, 0.20, 0.24), 0.65)
+	var mat_luz := _mat(cor, 0.35)
+	(mat_luz as StandardMaterial3D).emission_enabled = true
+	(mat_luz as StandardMaterial3D).emission = cor
+	(mat_luz as StandardMaterial3D).emission_energy_multiplier = 1.7
+	var total := 0
+	for e in ESTRADAS:
+		var a: Vector2 = e[0]
+		var b: Vector2 = e[1]
+		var direcao := (b - a).normalized()
+		var perpendicular := Vector2(-direcao.y, direcao.x)
+		for i in range(1, 5):
+			var t := float(i) / 5.0
+			var lado := 1.0 if i % 2 == 0 else -1.0
+			var p := a.lerp(b, t) + perpendicular * 3.1 * lado
+			var poste := Node3D.new()
+			poste.name = "PosteEstrada"
+			poste.position = Vector3(p.x, altura(p.x, p.y), p.y)
+			_cilindro_no(poste, 0.07, 0.10, 1.5, Vector3(0, 0.75, 0), mat_poste)
+			var lampada := MeshInstance3D.new()
+			var esf := SphereMesh.new()
+			esf.radius = 0.20
+			esf.height = 0.40
+			lampada.mesh = esf
+			lampada.position.y = 1.62
+			lampada.material_override = mat_luz
+			poste.add_child(lampada)
+			_sem_sombra(poste)
+			raiz.add_child(poste)
+			total += 1
+	raiz.set_meta("postes_estrada", total)
+
+static func _sem_sombra(no: Node) -> void:
+	if no is MeshInstance3D:
+		(no as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for filho in no.get_children():
+		_sem_sombra(filho)
 
 static func _mat(cor: Color, rugosidade: float = 0.9) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -500,6 +594,81 @@ static func _brasa(pos: Vector3, escala: float) -> Node3D:
 	mi.rotation.z = -0.2
 	mi.material_override = fogo
 	n.add_child(mi)
+	return n
+
+static func _arbusto(pos: Vector3, escala: float, cor: Color) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	var folha := _mat(cor)
+	var folha_clara := _mat(cor.lightened(0.22))
+	for i in range(4):
+		var mi := MeshInstance3D.new()
+		var esf := SphereMesh.new()
+		var r := 0.55 + 0.10 * float(i % 2)
+		esf.radius = r
+		esf.height = r * 2.0
+		mi.mesh = esf
+		mi.scale = Vector3(1.25, 0.72, 1.0)
+		mi.position = Vector3(-0.55 + 0.36 * float(i), 0.42 + 0.10 * float(i % 2), 0.18 * sin(float(i) * 2.1))
+		mi.material_override = folha_clara if i % 2 == 0 else folha
+		n.add_child(mi)
+	return n
+
+static func _flores(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	var verde := _mat(Color(0.16, 0.45, 0.18))
+	var cores := [Color(1.0, 0.45, 0.65), Color(1.0, 0.85, 0.25), Color(0.65, 0.45, 1.0), Color(1.0, 1.0, 1.0)]
+	for i in range(7):
+		var x := -0.8 + 0.27 * float(i)
+		var z := 0.35 * sin(float(i) * 1.9)
+		_cilindro_no(n, 0.025, 0.035, 0.55, Vector3(x, 0.28, z), verde)
+		var flor := MeshInstance3D.new()
+		var esf := SphereMesh.new()
+		esf.radius = 0.16
+		esf.height = 0.32
+		flor.mesh = esf
+		flor.position = Vector3(x, 0.62, z)
+		var mat_flor := _mat(cores[i % cores.size()], 0.5)
+		(mat_flor as StandardMaterial3D).emission_enabled = true
+		(mat_flor as StandardMaterial3D).emission = cores[i % cores.size()]
+		(mat_flor as StandardMaterial3D).emission_energy_multiplier = 0.35
+		flor.material_override = mat_flor
+		n.add_child(flor)
+	return n
+
+static func _cogumelo(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	var caule := _mat(Color(0.78, 0.72, 0.58))
+	var chapeu := _mat(Color(0.25, 0.75, 0.55), 0.45)
+	(chapeu as StandardMaterial3D).emission_enabled = true
+	(chapeu as StandardMaterial3D).emission = Color(0.12, 0.55, 0.35)
+	(chapeu as StandardMaterial3D).emission_energy_multiplier = 0.8
+	for i in range(3):
+		var x := -0.55 + 0.55 * float(i)
+		var h := 0.75 + 0.28 * float(i % 2)
+		_cilindro_no(n, 0.16, 0.24, h, Vector3(x, h * 0.5, 0.18 * sin(float(i) * 2.0)), caule)
+		_cone_no(n, 0.58, 0.48, Vector3(x, h + 0.22, 0.18 * sin(float(i) * 2.0)), chapeu)
+	return n
+
+static func _caixa_orbital(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	var metal := _mat(Color(0.42, 0.48, 0.58), 0.45)
+	var escuro := _mat(Color(0.18, 0.22, 0.30), 0.55)
+	var luz := _mat(Color(0.25, 0.90, 1.0), 0.3)
+	(luz as StandardMaterial3D).emission_enabled = true
+	(luz as StandardMaterial3D).emission = Color(0.15, 0.75, 1.0)
+	(luz as StandardMaterial3D).emission_energy_multiplier = 1.8
+	_caixa_no(n, Vector3(1.7, 1.1, 1.3), Vector3(0, 0.55, 0), metal)
+	_caixa_no(n, Vector3(1.25, 0.75, 1.0), Vector3(0.15, 1.45, 0), escuro)
+	_caixa_no(n, Vector3(1.74, 0.12, 0.18), Vector3(0, 0.92, -0.58), luz)
+	_cilindro_no(n, 0.32, 0.32, 1.5, Vector3(-1.05, 0.75, 0.25), escuro)
 	return n
 
 ## Estação Orbital (v12): torre de antena — mastro de metal com

@@ -1,4 +1,5 @@
 extends Control
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Tela de opções (v7): remapeamento das teclas do P1, volume da
 ## música e dos efeitos (0–100%) e qualidade gráfica (Alta/Baixa).
 ## Tudo é persistido no config e aplicado ao abrir o jogo.
@@ -21,9 +22,7 @@ var _b_qualidade: OptionButton
 
 func _ready() -> void:
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var fundo := ColorRect.new()
-	fundo.color = Color(0.02, 0.04, 0.09, 0.98)
-	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	# Estrutura igual à do tutorial: área de rolagem com o conteúdo
 	# e os botões fixos embaixo — tudo cabe em 1152x648.
@@ -154,6 +153,7 @@ func _ready() -> void:
 	var b_reset := Button.new()
 	b_reset.name = "BotaoRestaurarPadrao"
 	b_reset.text = "RESTAURAR PADRÃO"
+	EstiloVisual.aplicar_icone(b_reset, "opcoes", 20)
 	b_reset.custom_minimum_size = Vector2(230, 46)
 	b_reset.add_theme_font_size_override("font_size", 17)
 	b_reset.pressed.connect(_ao_restaurar)
@@ -161,6 +161,7 @@ func _ready() -> void:
 	var b_voltar := Button.new()
 	b_voltar.name = "BotaoVoltar"
 	b_voltar.text = "VOLTAR"
+	EstiloVisual.aplicar_icone(b_voltar, "voltar", 22)
 	b_voltar.custom_minimum_size = Vector2(230, 46)
 	b_voltar.add_theme_font_size_override("font_size", 17)
 	b_voltar.pressed.connect(_ao_voltar)

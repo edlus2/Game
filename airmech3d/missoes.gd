@@ -1,13 +1,12 @@
 extends Control
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Missões da História (v12): lista dos 5 capítulos jogáveis, cada
 ## um com objetivo próprio e diálogo antes/depois. Os capítulos
 ## desbloqueiam em sequência; a primeira vitória paga +150 moedas,
 ## repetir paga +30. Capítulo trancado mostra o que falta vencer.
 
 func _ready() -> void:
-	var fundo := ColorRect.new()
-	fundo.color = Color(0.06, 0.08, 0.14)
-	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	var centro := CenterContainer.new()
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -34,6 +33,7 @@ func _ready() -> void:
 		var nome_mapa := String(Dados.MAPAS[String(info["mapa"])]["nome"])
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(640, 54)
+		EstiloVisual.aplicar_icone(b, "mapa", 26)
 		b.add_theme_font_size_override("font_size", 16)
 		if Jogo.missao_capitulo_desbloqueado(capitulo):
 			var marca := "✓ " if Jogo.missao_capitulo_concluido(capitulo) else ""

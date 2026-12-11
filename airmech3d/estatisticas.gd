@@ -1,13 +1,12 @@
 extends Control
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Estatísticas locais (v5): partidas, vitórias, derrotas, melhor
 ## onda no Sobrevivência, moedas totais, bases capturadas e o
 ## recorde (melhor onda + maior sequência de vitórias). Tudo lido
 ## de Jogo.estatisticas (persistido no config, nunca zerado).
 
 func _ready() -> void:
-	var fundo := ColorRect.new()
-	fundo.color = Color(0.06, 0.08, 0.14)
-	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	var centro := CenterContainer.new()
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -52,6 +51,7 @@ func _ready() -> void:
 	v.add_child(recorde)
 	var b_voltar := Button.new()
 	b_voltar.text = "VOLTAR"
+	EstiloVisual.aplicar_icone(b_voltar, "voltar", 22)
 	b_voltar.custom_minimum_size = Vector2(340, 50)
 	b_voltar.add_theme_font_size_override("font_size", 19)
 	b_voltar.pressed.connect(_ao_voltar)

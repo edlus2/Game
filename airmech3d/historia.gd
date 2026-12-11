@@ -1,4 +1,5 @@
 extends Control
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Tela de história da campanha (v7): diálogos curtos antes de cada
 ## mapa e tela de final ao vencer o Mapa 6. Retratos desenhados por
 ## código (sem imagens), falas em balões, botão PULAR sempre visível.
@@ -13,9 +14,7 @@ var _botao_proximo: Button
 
 func _ready() -> void:
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var fundo := ColorRect.new()
-	fundo.color = Color(0.02, 0.04, 0.09, 0.98)
-	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	var centro := CenterContainer.new()
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -63,6 +62,7 @@ func _ready() -> void:
 	_botao_proximo = Button.new()
 	_botao_proximo.name = "BotaoProximo"
 	_botao_proximo.text = "CONTINUAR ▸"
+	EstiloVisual.aplicar_icone(_botao_proximo, "avancar", 20)
 	_botao_proximo.custom_minimum_size = Vector2(220, 52)
 	_botao_proximo.add_theme_font_size_override("font_size", 20)
 	_botao_proximo.pressed.connect(_ao_proximo)
@@ -70,6 +70,7 @@ func _ready() -> void:
 	var b_pular := Button.new()
 	b_pular.name = "BotaoPular"
 	b_pular.text = "PULAR"
+	EstiloVisual.aplicar_icone(b_pular, "avancar", 18)
 	b_pular.custom_minimum_size = Vector2(220, 52)
 	b_pular.add_theme_font_size_override("font_size", 20)
 	b_pular.pressed.connect(_ao_pular)

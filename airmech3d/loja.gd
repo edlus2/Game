@@ -1,4 +1,5 @@
 extends Control
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Loja (v9): 4 abas — Naves, Soldados, Skins e Melhorias (upgrades
 ## permanentes da nave). Tudo com moedas do jogo (ganhas em batalha
 ## + bônus de lançamento da v2); nada de dinheiro real. Comprar
@@ -17,9 +18,7 @@ var _botoes_aba: Dictionary = {}
 var _botoes_item: Dictionary = {}
 
 func _ready() -> void:
-	var fundo := ColorRect.new()
-	fundo.color = Color(0.06, 0.08, 0.14)
-	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	# Estrutura igual à do tutorial/opções (v7): área de rolagem com
 	# o conteúdo e o VOLTAR fixo embaixo — com 8 tropas na grade,
@@ -59,6 +58,7 @@ func _ready() -> void:
 	for par in [["nave", "NAVES"], ["tropa", "SOLDADOS"], ["skin", "SKINS"], ["melhoria", "MELHORIAS"]]:
 		var b := Button.new()
 		b.text = String(par[1])
+		EstiloVisual.aplicar_icone(b, "hangar" if String(par[0]) == "nave" else ("tropa" if String(par[0]) == "tropa" else ("conquistas" if String(par[0]) == "skin" else "opcoes")), 24)
 		b.toggle_mode = true
 		b.button_group = grupo
 		b.button_pressed = String(par[0]) == _aba
@@ -82,6 +82,7 @@ func _ready() -> void:
 	v.add_child(centro_botao)
 	var b_voltar := Button.new()
 	b_voltar.text = "VOLTAR"
+	EstiloVisual.aplicar_icone(b_voltar, "voltar", 22)
 	b_voltar.custom_minimum_size = Vector2(460, 48)
 	b_voltar.add_theme_font_size_override("font_size", 18)
 	b_voltar.pressed.connect(_ao_voltar)

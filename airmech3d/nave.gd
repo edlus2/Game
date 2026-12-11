@@ -85,6 +85,17 @@ var _skin_efeito := ""
 var _mat_skin: StandardMaterial3D = null
 var _tempo_skin := 0.0
 var _estrelas: Array = [] # Galáxia: [{no, fase}]
+# Detalhes visuais v13: luzes de navegação, chamas do motor, rastro,
+# fumaça de HP baixo e recuo visual do tiro (sem mudar regra nenhuma).
+var _mat_luz_esq: StandardMaterial3D = null
+var _mat_luz_dir: StandardMaterial3D = null
+var _mat_luz_cauda: StandardMaterial3D = null
+var _chamas_motor: Array[MeshInstance3D] = []
+var _rastro_motor: GPUParticles3D = null
+var _fumaca_hp: GPUParticles3D = null
+var _cano_mech: MeshInstance3D = null
+var _tempo_visual := 0.0
+var _recuo_visual := 0.0
 
 func _ready() -> void:
 	# A nave do jogador usa os atributos da nave equipada na loja.
@@ -350,6 +361,12 @@ func _construir_visual() -> void:
 			"sentinela":
 				corpo = Vector3(1.7, 0.7, 3.4)
 				asa = Vector3(5.4, 0.22, 1.6)
+			"relampago", "libelula":
+				corpo = Vector3(0.85, 0.38, 3.9)
+				asa = Vector3(3.5, 0.12, 0.95)
+			"fortaleza", "mamute":
+				corpo = Vector3(2.25, 0.82, 3.7)
+				asa = Vector3(6.1, 0.26, 1.85)
 	_adicionar_caixa(_visual, corpo, Vector3(0, 0, 0), mat)
 	_adicionar_caixa(_visual, asa, Vector3(0, 0, 0.2), mat)
 	_adicionar_caixa(_visual, Vector3(1.8, 0.16, 0.9), Vector3(0, 0.1, 1.5), mat_escuro)
@@ -371,6 +388,7 @@ func _construir_visual() -> void:
 		motor.position = Vector3(lado, 0, 1.7)
 		motor.material_override = mat_brilho
 		_visual.add_child(motor)
+	_adicionar_detalhes_nave(mat, mat_escuro, mat_brilho, corpo, asa)
 	# Sentinela: anel de escudo passivo ao redor da nave.
 	if e_jogador and _nave_id() == "sentinela":
 		var mat_anel := StandardMaterial3D.new()
@@ -513,21 +531,170 @@ func _construir_visual() -> void:
 	_adicionar_caixa(_visual_mech, Vector3(0.35, 1.2, 0.35), Vector3(-1.05, 2.0, 0), mat)
 	_adicionar_caixa(_visual_mech, Vector3(0.35, 1.2, 0.35), Vector3(1.05, 2.0, 0), mat)
 	# Canhão no braço direito do mech.
-	_adicionar_caixa(_visual_mech, Vector3(0.25, 0.25, 1.4), Vector3(1.05, 1.9, -0.6), mat_escuro)
+	_cano_mech = _adicionar_caixa(_visual_mech, Vector3(0.25, 0.25, 1.4), Vector3(1.05, 1.9, -0.6), mat_escuro)
+	_adicionar_detalhes_mech(mat, mat_escuro, mat_brilho)
 
-func _adicionar_caixa(pai: Node3D, tamanho: Vector3, pos: Vector3, mat: Material) -> void:
+func _adicionar_caixa(pai: Node3D, tamanho: Vector3, pos: Vector3, mat: Material, nome: String = "PecaNave", rotacao: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
+	mi.name = nome if pai.get_node_or_null(nome) == null else nome + str(pai.get_child_count())
 	var caixa := BoxMesh.new()
 	caixa.size = tamanho
 	mi.mesh = caixa
 	mi.position = pos
+	mi.rotation = rotacao
 	mi.material_override = mat
 	pai.add_child(mi)
+	return mi
+
+func _mat_visual(cor: Color, rugosidade: float = 0.55, emissao: float = 0.0, alpha: float = 1.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(cor.r, cor.g, cor.b, alpha)
+	m.roughness = rugosidade
+	m.metallic = 0.18
+	if alpha < 0.999:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if emissao > 0.0:
+		m.emission_enabled = true
+		m.emission = Color(cor.r, cor.g, cor.b)
+		m.emission_energy_multiplier = emissao
+	return m
+
+func _cilindro_visual(pai: Node3D, nome: String, raio_topo: float, raio_base: float, altura: float, pos: Vector3, mat: Material, rotacao: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = nome if pai.get_node_or_null(nome) == null else nome + str(pai.get_child_count())
+	var cil := CylinderMesh.new()
+	cil.top_radius = raio_topo
+	cil.bottom_radius = raio_base
+	cil.height = altura
+	cil.radial_segments = 16
+	mi.mesh = cil
+	mi.position = pos
+	mi.rotation = rotacao
+	mi.material_override = mat
+	pai.add_child(mi)
+	return mi
+
+func _esfera_visual(pai: Node3D, nome: String, raio: float, pos: Vector3, mat: Material, escala: Vector3 = Vector3.ONE) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = nome if pai.get_node_or_null(nome) == null else nome + str(pai.get_child_count())
+	var esf := SphereMesh.new()
+	esf.radius = raio
+	esf.height = raio * 2.0
+	esf.radial_segments = 16
+	esf.rings = 8
+	mi.mesh = esf
+	mi.position = pos
+	mi.scale = escala
+	mi.material_override = mat
+	pai.add_child(mi)
+	return mi
+
+## Detalhes da nave (v13): nariz, cockpit de vidro, pontas de asa,
+## leme, canhões laterais, luzes de navegação, carcaças dos motores
+## com chama, antena e placas extras nos chefes.
+func _adicionar_detalhes_nave(mat: Material, mat_escuro: Material, mat_brilho: Material, corpo: Vector3, asa: Vector3) -> void:
+	var mat_vidro := _mat_visual(Color(0.35, 0.85, 1.0), 0.12, 0.85, 0.58)
+	var mat_metal := _mat_visual(Color(0.58, 0.64, 0.72), 0.38)
+	# Nariz afunilado e faixa do time na fuselagem.
+	_cilindro_visual(_visual, "NarizNave", 0.06, corpo.x * 0.42, 1.05, Vector3(0, 0.02, -corpo.z * 0.5 - 0.42), mat, Vector3(-PI * 0.5, 0, 0))
+	_adicionar_caixa(_visual, Vector3(corpo.x * 1.04, 0.13, corpo.z * 0.72), Vector3(0, corpo.y * 0.58, 0.12), mat_escuro, "FaixaFuselagem")
+	# Cockpit de vidro sobre a cabine escura + moldura.
+	_esfera_visual(_visual, "CockpitVidro", 0.52, Vector3(0, 0.43, -0.42), mat_vidro, Vector3(0.88, 0.58, 1.42))
+	_adicionar_caixa(_visual, Vector3(0.10, 0.10, 1.05), Vector3(0, 0.72, -0.42), mat_escuro, "MolduraCockpit")
+	# Pontas de asa levantadas, ailerons e faixas nas asas.
+	for lado in [-1.0, 1.0]:
+		var ponta := _adicionar_caixa(_visual, Vector3(0.85, 0.14, asa.z * 0.92), Vector3(lado * (asa.x * 0.5 + 0.28), 0.16, 0.24), mat, "PontaAsa", Vector3(0, 0, -lado * 0.30))
+		ponta.set_meta("visual_v13", true)
+		_adicionar_caixa(_visual, Vector3(asa.x * 0.34, 0.07, 0.28), Vector3(lado * asa.x * 0.30, 0.13, 0.72), mat_escuro, "Aileron")
+		_adicionar_caixa(_visual, Vector3(0.20, 0.19, asa.z * 1.02), Vector3(lado * asa.x * 0.34, 0.02, 0.20), mat_brilho, "FaixaAsa")
+		# Canhão lateral com anel na boca.
+		_cilindro_visual(_visual, "CanhaoLateral", 0.10, 0.14, 1.55, Vector3(lado * (corpo.x * 0.5 + 0.30), -0.08, -0.78), mat_escuro, Vector3(PI * 0.5, 0, 0))
+		_cilindro_visual(_visual, "BocaCanhao", 0.17, 0.17, 0.22, Vector3(lado * (corpo.x * 0.5 + 0.30), -0.08, -1.58), mat_metal, Vector3(PI * 0.5, 0, 0))
+		# Carcaça do motor + chama translúcida atrás.
+		_cilindro_visual(_visual, "CarcacaMotor", 0.34, 0.42, 0.95, Vector3(lado * 0.8, 0, 1.48), mat_escuro, Vector3(PI * 0.5, 0, 0))
+		var chama := _cilindro_visual(_visual, "ChamaMotor", 0.30, 0.05, 1.15, Vector3(lado * 0.8, 0, 2.35), _mat_visual(Color(1.0, 0.52, 0.12), 0.2, 2.4, 0.72), Vector3(PI * 0.5, 0, 0))
+		chama.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_chamas_motor.append(chama)
+	# Leme vertical, estabilizadores e antena.
+	_adicionar_caixa(_visual, Vector3(0.14, 0.95, 0.95), Vector3(0, 0.58, 1.42), mat, "LemeVertical", Vector3(-0.18, 0, 0))
+	_adicionar_caixa(_visual, Vector3(2.25, 0.13, 0.72), Vector3(0, 0.18, 1.62), mat, "Estabilizador")
+	_cilindro_visual(_visual, "AntenaNave", 0.025, 0.045, 0.85, Vector3(0.28, 0.72, 0.72), mat_metal, Vector3(0.35, 0, -0.18))
+	# Luzes de navegação: vermelha à esquerda, verde à direita,
+	# branca piscando na cauda (padrão de avião de verdade).
+	_mat_luz_esq = _mat_visual(Color(1.0, 0.12, 0.10), 0.25, 2.4)
+	_mat_luz_dir = _mat_visual(Color(0.15, 1.0, 0.35), 0.25, 2.4)
+	_mat_luz_cauda = _mat_visual(Color.WHITE, 0.25, 2.8)
+	_esfera_visual(_visual, "LuzNavegacaoEsquerda", 0.17, Vector3(-asa.x * 0.5 - 0.62, 0.34, 0.24), _mat_luz_esq)
+	_esfera_visual(_visual, "LuzNavegacaoDireita", 0.17, Vector3(asa.x * 0.5 + 0.62, 0.34, 0.24), _mat_luz_dir)
+	_esfera_visual(_visual, "LuzCauda", 0.15, Vector3(0, 0.30, 1.98), _mat_luz_cauda)
+	# Chefes: placas de blindagem, pods laterais, coroa de antenas e
+	# luzes extras — mesmo tamanho/HP, só mais presença visual.
+	if e_chefe:
+		for lado in [-1.0, 1.0]:
+			_adicionar_caixa(_visual, Vector3(0.28, 0.72, 2.25), Vector3(lado * (corpo.x * 0.5 + 0.48), 0.18, 0.15), mat_escuro, "PlacaChefe", Vector3(0, 0, lado * 0.10))
+			_cilindro_visual(_visual, "PodChefe", 0.34, 0.46, 1.75, Vector3(lado * (asa.x * 0.34), -0.28, 0.45), mat, Vector3(PI * 0.5, 0, 0))
+			_esfera_visual(_visual, "LuzChefe", 0.20, Vector3(lado * (asa.x * 0.34), 0.28, -0.55), mat_brilho)
+		for i in range(5):
+			var x := -0.72 + 0.36 * float(i)
+			_cilindro_visual(_visual, "AntenaChefe", 0.035, 0.07, 0.85, Vector3(x, 0.82, 0.95), mat_metal, Vector3(0.28, 0, -x * 0.22))
+			_esfera_visual(_visual, "PontaAntenaChefe", 0.10, Vector3(x, 1.28, 1.08), mat_brilho)
+	# Rastro do motor + fumaça de HP baixo.
+	_rastro_motor = Efeitos.criar_rastro_motor(_visual, Vector3(0, 0, 2.15), Color(1.0, 0.55, 0.16), 1.0)
+	_fumaca_hp = Efeitos.criar_fumaca_hp_baixo(self, Vector3(0, 1.15, 0), chefe_escala if e_chefe else 1.0)
+
+## Detalhes do mech (v13): ombreiras, mochila propulsora com chamas,
+## visor brilhante, núcleo no peito, joelheiras, pés e antena.
+func _adicionar_detalhes_mech(mat: Material, mat_escuro: Material, mat_brilho: Material) -> void:
+	var mat_visor := _mat_visual(Color(0.35, 0.92, 1.0), 0.18, 2.2)
+	for lado in [-1.0, 1.0]:
+		_esfera_visual(_visual_mech, "OmbreiraMech", 0.52, Vector3(lado * 1.08, 2.62, 0), mat, Vector3(1.0, 0.72, 1.0))
+		_adicionar_caixa(_visual_mech, Vector3(0.62, 0.55, 0.18), Vector3(lado * 0.5, 0.82, -0.34), mat, "JoelheiraMech")
+		_adicionar_caixa(_visual_mech, Vector3(0.72, 0.28, 1.05), Vector3(lado * 0.5, 0.14, -0.18), mat_escuro, "PeMech")
+		_cilindro_visual(_visual_mech, "PropulsorMech", 0.24, 0.34, 1.05, Vector3(lado * 0.48, 2.25, 0.78), mat_escuro)
+		var chama := _cilindro_visual(_visual_mech, "ChamaPropulsorMech", 0.25, 0.04, 0.85, Vector3(lado * 0.48, 1.38, 0.78), _mat_visual(Color(0.35, 0.80, 1.0), 0.2, 2.2, 0.72))
+		chama.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_chamas_motor.append(chama)
+	_adicionar_caixa(_visual_mech, Vector3(1.25, 1.25, 0.55), Vector3(0, 2.15, 0.72), mat_escuro, "MochilaPropulsora")
+	_adicionar_caixa(_visual_mech, Vector3(0.58, 0.16, 0.08), Vector3(0, 3.08, -0.38), mat_visor, "VisorMech")
+	_esfera_visual(_visual_mech, "NucleoPeitoMech", 0.30, Vector3(0, 2.18, -0.62), mat_brilho, Vector3(1.0, 1.0, 0.45))
+	_adicionar_caixa(_visual_mech, Vector3(1.78, 0.18, 1.16), Vector3(0, 1.38, 0), mat_escuro, "CinturaMech")
+	_cilindro_visual(_visual_mech, "AntenaMech", 0.025, 0.045, 0.80, Vector3(0.34, 3.68, 0.10), mat_escuro, Vector3(0.2, 0, -0.25))
+	_esfera_visual(_visual_mech, "LuzAntenaMech", 0.11, Vector3(0.44, 4.08, 0.18), mat_brilho)
+	if _cano_mech != null:
+		_cilindro_visual(_visual_mech, "BocaCanhaoMech", 0.20, 0.20, 0.28, Vector3(1.05, 1.9, -1.38), mat_brilho, Vector3(PI * 0.5, 0, 0))
+
+## Animação visual contínua: luzes piscando, chamas/rastro conforme
+## a velocidade, fumaça com HP baixo e recuo do tiro.
+func _atualizar_visual(delta: float) -> void:
+	_tempo_visual += delta
+	var pulso := 0.5 + 0.5 * sin(_tempo_visual * 6.0)
+	if _mat_luz_esq != null:
+		_mat_luz_esq.emission_energy_multiplier = 0.7 + 2.4 * pulso
+	if _mat_luz_dir != null:
+		_mat_luz_dir.emission_energy_multiplier = 0.7 + 2.4 * (1.0 - pulso)
+	if _mat_luz_cauda != null:
+		_mat_luz_cauda.emission_energy_multiplier = 3.2 if fmod(_tempo_visual, 1.15) < 0.12 else 0.45
+	var fracao_vel := clampf(velocity.length() / maxf(1.0, velocidade), 0.0, 1.0)
+	var chama_escala := 0.72 + fracao_vel * 0.85 + 0.10 * sin(_tempo_visual * 18.0)
+	for chama in _chamas_motor:
+		if is_instance_valid(chama):
+			chama.scale = Vector3(1.0, chama_escala, 1.0)
+	if _rastro_motor != null and is_instance_valid(_rastro_motor):
+		_rastro_motor.emitting = modo == "nave" and _transformando <= 0.0
+		_rastro_motor.amount_ratio = clampf(0.22 + fracao_vel * 0.95, 0.18, 1.0)
+	if _fumaca_hp != null and is_instance_valid(_fumaca_hp):
+		_fumaca_hp.emitting = hp_max > 0.0 and hp / hp_max <= 0.32
+	_recuo_visual = move_toward(_recuo_visual, 0.0, delta * 1.8)
+	if _visual != null:
+		_visual.position.z = _recuo_visual
+	if _cano_mech != null and is_instance_valid(_cano_mech):
+		_cano_mech.position.z = -0.6 + _recuo_visual * 0.75
 
 func _physics_process(delta: float) -> void:
 	if _morto:
 		return
 	_cooldown_ataque = maxf(0.0, _cooldown_ataque - delta)
+	_atualizar_visual(delta)
 	_tempo_busca -= delta
 	# Poderes: cooldowns e duração do escudo.
 	for id in _cd_poderes.keys():
@@ -924,6 +1091,10 @@ func _atirar() -> void:
 	p.fonte = self
 	get_parent().add_child(p)
 	p.global_position = global_position + Vector3(0, -0.5, 0)
+	# Clarão + recuo visual (v13); projétil e dano iguais.
+	var frente := -_visual.global_transform.basis.z if modo == "nave" else -_visual_mech.global_transform.basis.z
+	Efeitos.clarao_cano(get_parent(), global_position + frente * 1.9 + Vector3(0, -0.15 if modo == "nave" else 1.9, 0), Color(1.0, 0.72, 0.22), chefe_escala if e_chefe else 1.0)
+	_recuo_visual = 0.18
 	Sons.tocar("tiro")
 
 ## Dano recebido. "silencioso" (veneno do Leviatã, v11): sem número
@@ -960,6 +1131,10 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 		Efeitos.impacto(pai, global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono])
 	if hp <= 0.0:
 		_morto = true
-		Efeitos.explosao(get_parent(), global_position, Dados.CORES_DONO[dono])
+		Efeitos.explosao(get_parent(), global_position, Dados.CORES_DONO[dono], 2.05 if e_chefe else 1.15)
 		Sons.tocar("explosao")
+		if e_chefe:
+			var pai_chefe := get_parent()
+			if pai_chefe != null and pai_chefe.has_method("tremer_camera"):
+				pai_chefe.tremer_camera(0.62, 0.58)
 		queue_free()

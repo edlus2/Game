@@ -1,4 +1,5 @@
 extends Node
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Autoload Jogo: estado global, energia, deck, moedas, progresso
 ## (mapas, naves, tropas e skins comprados/equipados), configurações.
 ## A lógica da partida (spawn, IA, captura) fica em batalha.gd; aqui
@@ -197,6 +198,9 @@ func _ready() -> void:
 	# O config vem antes das ações: os controles do P1 (remapeáveis)
 	# já nascem com as teclas salvas, não com o padrão.
 	_carregar_config()
+	# Tema visual v13: botões com brilho no hover e painéis com
+	# moldura dourada dupla em todas as telas (só aparência).
+	get_tree().root.theme = EstiloVisual.criar_tema_global()
 	_definir_acoes()
 	aplicar_volume()
 	aplicar_qualidade()

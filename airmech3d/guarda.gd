@@ -22,6 +22,8 @@ var _alvo: Node3D = null
 var _inimigos_perto: Array[Node3D] = []
 var _visual: Node3D
 var _barra: Dictionary = {}
+var _fumaca_hp: GPUParticles3D = null
+var _recuo_visual := 0.0
 
 func _ready() -> void:
 	collision_layer = 1 << dono
@@ -74,21 +76,66 @@ func _construir_visual() -> void:
 	_adicionar_caixa(Vector3(0.8, 1.0, 0.5), Vector3(0, 1.0, 0), mat)
 	_adicionar_caixa(Vector3(0.45, 0.45, 0.45), Vector3(0, 1.75, 0), mat_escuro)
 	# Lança.
-	_adicionar_caixa(Vector3(0.12, 2.2, 0.12), Vector3(0.5, 1.2, -0.3), mat_escuro)
+	_adicionar_caixa(Vector3(0.12, 2.2, 0.12), Vector3(0.5, 1.2, -0.3), mat_escuro, "LancaGuarda")
+	# Detalhes v13: capacete com pluma branca, visor, escudo neutro,
+	# ombreiras, mochila, pernas/botas e ponta de lança brilhante.
+	var mat_branco := StandardMaterial3D.new()
+	mat_branco.albedo_color = Color(0.94, 0.96, 1.0)
+	mat_branco.emission_enabled = true
+	mat_branco.emission = Color(0.75, 0.82, 0.95)
+	mat_branco.emission_energy_multiplier = 0.55
+	var capacete := MeshInstance3D.new()
+	capacete.name = "CapaceteGuarda"
+	var esf_cap := SphereMesh.new()
+	esf_cap.radius = 0.35
+	esf_cap.height = 0.7
+	capacete.mesh = esf_cap
+	capacete.scale = Vector3(1.0, 0.74, 1.0)
+	capacete.position.y = 1.94
+	capacete.material_override = mat
+	_visual.add_child(capacete)
+	_adicionar_caixa(Vector3(0.16, 0.42, 0.72), Vector3(0, 2.28, 0.05), mat_branco, "PlumaGuarda")
+	_adicionar_caixa(Vector3(0.44, 0.12, 0.06), Vector3(0, 1.79, -0.26), mat_branco, "VisorGuarda")
+	_adicionar_caixa(Vector3(0.72, 1.05, 0.14), Vector3(-0.58, 1.05, -0.34), mat, "EscudoGuarda")
+	_adicionar_caixa(Vector3(0.46, 0.14, 0.06), Vector3(-0.58, 1.08, -0.44), mat_branco, "FaixaEscudoGuarda")
+	_adicionar_caixa(Vector3(0.14, 0.72, 0.06), Vector3(-0.58, 1.08, -0.44), mat_branco, "CruzEscudoGuarda")
+	for lado in [-1.0, 1.0]:
+		_adicionar_caixa(Vector3(0.42, 0.28, 0.52), Vector3(lado * 0.52, 1.45, 0), mat, "OmbreiraGuarda")
+		_adicionar_caixa(Vector3(0.28, 0.62, 0.34), Vector3(lado * 0.22, 0.36, 0), mat_escuro, "PernaGuarda")
+		_adicionar_caixa(Vector3(0.34, 0.16, 0.58), Vector3(lado * 0.22, 0.08, -0.10), mat_escuro, "BotaGuarda")
+	_adicionar_caixa(Vector3(0.58, 0.72, 0.28), Vector3(0, 1.08, 0.42), mat, "MochilaGuarda")
+	var ponta := MeshInstance3D.new()
+	ponta.name = "PontaLancaGuarda"
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.02
+	cone.bottom_radius = 0.16
+	cone.height = 0.55
+	ponta.mesh = cone
+	ponta.position = Vector3(0.5, 2.55, -0.3)
+	ponta.material_override = mat_branco
+	_visual.add_child(ponta)
+	_fumaca_hp = Efeitos.criar_fumaca_hp_baixo(self, Vector3(0, 1.9, 0), 0.8)
 
-func _adicionar_caixa(tamanho: Vector3, pos: Vector3, mat: Material) -> void:
+func _adicionar_caixa(tamanho: Vector3, pos: Vector3, mat: Material, nome: String = "PecaGuarda") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
+	mi.name = nome
 	var caixa := BoxMesh.new()
 	caixa.size = tamanho
 	mi.mesh = caixa
 	mi.position = pos
 	mi.material_override = mat
 	_visual.add_child(mi)
+	return mi
 
 func _physics_process(delta: float) -> void:
 	if _morto or base == null:
 		return
 	_cooldown_ataque = maxf(0.0, _cooldown_ataque - delta)
+	_recuo_visual = move_toward(_recuo_visual, 0.0, delta * 1.7)
+	if _visual != null:
+		_visual.position.z = _recuo_visual
+	if _fumaca_hp != null and is_instance_valid(_fumaca_hp):
+		_fumaca_hp.emitting = hp_max > 0.0 and hp / hp_max <= 0.32
 	_tempo_busca -= delta
 	if _tempo_busca <= 0.0:
 		_tempo_busca = 0.4
@@ -107,6 +154,7 @@ func _physics_process(delta: float) -> void:
 			if _cooldown_ataque <= 0.0:
 				_cooldown_ataque = 1.0
 				_alvo.sofrer_dano(dano, self)
+				_recuo_visual = -0.18 # avanço visual da lançada (v13)
 				Sons.tocar("tiro")
 			velocity = Vector3.ZERO
 		else:
@@ -168,6 +216,6 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 		Efeitos.impacto(pai, global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono])
 	if hp <= 0.0:
 		_morto = true
-		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1, 0), Color(0.6, 0.6, 0.65))
+		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1, 0), Color(0.6, 0.6, 0.65), 0.92)
 		Sons.tocar("explosao")
 		queue_free()

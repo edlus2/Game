@@ -1,13 +1,12 @@
 extends Control
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Seleção de modos (v3): Campanha com 3 mapas (desbloqueio
 ## sequencial), Batalha Rápida em qualquer mapa desbloqueado,
 ## Sobrevivência (10 ondas + infinito) e seletor de dificuldade
 ## da IA (Fácil / Normal / Difícil).
 
 func _ready() -> void:
-	var fundo := ColorRect.new()
-	fundo.color = Color(0.06, 0.08, 0.14)
-	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	var centro := CenterContainer.new()
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -112,6 +111,25 @@ func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
 	# VOLTAR caía em y=699, fora da janela).
 	b.custom_minimum_size = Vector2(520, 15)
 	b.add_theme_font_size_override("font_size", 10)
+	# Ícone pequeno por modo (v13), sem aumentar a altura do botão.
+	var icone_modo := "jogar"
+	if texto.begins_with("CAMPANHA") or texto.contains("MAPA"):
+		icone_modo = "mapa"
+	elif texto.begins_with("SOBREVIVÊNCIA"):
+		icone_modo = "onda"
+	elif texto.begins_with("BOSS RUSH"):
+		icone_modo = "chefe"
+	elif texto.begins_with("DEFESA"):
+		icone_modo = "escudo"
+	elif texto.begins_with("MISSÕES"):
+		icone_modo = "tutorial"
+	elif texto.begins_with("EDITOR"):
+		icone_modo = "editor"
+	elif texto.begins_with("TORNEIO"):
+		icone_modo = "conquistas"
+	elif texto.begins_with("VOLTAR"):
+		icone_modo = "voltar"
+	EstiloVisual.aplicar_icone(b, icone_modo, 12)
 	b.disabled = not habilitado
 	if habilitado and acao.is_valid():
 		b.pressed.connect(acao)

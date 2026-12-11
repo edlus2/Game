@@ -1,23 +1,42 @@
 class_name Hud
 extends CanvasLayer
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## HUD da batalha: barra superior (energia/bases/pausa), cartas do deck
 ## com custo e cooldown, minimapa 2D e painel de pausa.
 
 class Minimapa extends Control:
 	var batalha: Batalha = null
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.12, 0.85))
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.85, 0.7, 0.3), false, 2.0)
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.07, 0.11, 0.92))
+		# Grade tática + estradas entre bases (v13).
+		for i in range(1, 8):
+			var x := size.x * float(i) / 8.0
+			draw_line(Vector2(x, 0), Vector2(x, size.y), Color(0.35, 0.55, 0.75, 0.16), 1.0)
+		for i in range(1, 4):
+			var y := size.y * float(i) / 4.0
+			draw_line(Vector2(0, y), Vector2(size.x, y), Color(0.35, 0.55, 0.75, 0.16), 1.0)
+		for estrada in Terreno.ESTRADAS:
+			var a: Vector2 = estrada[0]
+			var b_estrada: Vector2 = estrada[1]
+			draw_line(_para_mapa(Vector3(a.x, 0, a.y)), _para_mapa(Vector3(b_estrada.x, 0, b_estrada.y)), Color(0.85, 0.70, 0.38, 0.42), 3.0, true)
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.92, 0.72, 0.28), false, 2.0)
+		draw_rect(Rect2(Vector2(4, 4), size - Vector2(8, 8)), Color(1.0, 0.88, 0.45, 0.45), false, 1.0)
 		if batalha == null:
 			return
 		for b in batalha.bases:
 			if b == null or not is_instance_valid(b):
 				continue
-			draw_circle(_para_mapa(b.global_position), 6.0, Dados.CORES_DONO[b.dono])
+			var centro_base := _para_mapa(b.global_position)
+			draw_circle(centro_base, 8.0, Color(Dados.CORES_DONO[b.dono], 0.35))
+			draw_arc(centro_base, 8.0, 0.0, TAU, 24, Dados.CORES_DONO[b.dono], 2.0, true)
+			draw_circle(centro_base, 5.5, Dados.CORES_DONO[b.dono])
+			draw_circle(centro_base, 2.0, Color.WHITE)
 		for u in batalha.todas_unidades():
 			if u == null or not is_instance_valid(u):
 				continue
-			draw_circle(_para_mapa(u.global_position), 3.0, Dados.CORES_DONO[int(u.get("dono"))])
+			var pos_u := _para_mapa(u.global_position)
+			draw_circle(pos_u, 3.6, Color(0.02, 0.03, 0.05, 0.85))
+			draw_circle(pos_u, 2.8, Dados.CORES_DONO[int(u.get("dono"))])
 	func _para_mapa(p: Vector3) -> Vector2:
 		var ex := size.x / Terreno.LARGURA
 		var ey := size.y / Terreno.PROFUNDIDADE
@@ -70,6 +89,17 @@ func setup(ref: Batalha) -> void:
 	_construir_rotulo_captura()
 	_construir_rotulo_onda()
 	_construir_pausa()
+	_aplicar_tema_v13(self)
+
+## O CanvasLayer não herda o tema global da janela: aplica o estilo
+## v13 (botões com brilho + moldura dourada) em tudo que já existe.
+func _aplicar_tema_v13(no: Node) -> void:
+	if no is Button:
+		EstiloVisual.estilizar_botao(no as Button)
+	elif no is PanelContainer:
+		EstiloVisual.aplicar_moldura(no as PanelContainer)
+	for filho in no.get_children():
+		_aplicar_tema_v13(filho)
 
 func _construir_topo() -> void:
 	var painel := PanelContainer.new()
@@ -128,6 +158,7 @@ func _construir_topo() -> void:
 	h.add_child(espaco)
 	var b_pausa := Button.new()
 	b_pausa.text = "PAUSA"
+	EstiloVisual.aplicar_icone(b_pausa, "pausa", 20)
 	b_pausa.custom_minimum_size = Vector2(120, 36)
 	b_pausa.pressed.connect(_ao_clicar_pausa)
 	h.add_child(b_pausa)
@@ -153,6 +184,7 @@ func _construir_deck() -> void:
 	# Transformação nave <-> mech (tecla remapeável do P1) — também clicável.
 	_botao_transformar = Button.new()
 	_botao_transformar.custom_minimum_size = Vector2(170, 86)
+	EstiloVisual.aplicar_icone(_botao_transformar, "transformar", 24)
 	_botao_transformar.add_theme_font_size_override("font_size", 15)
 	_botao_transformar.pressed.connect(_ao_clicar_transformar)
 	h.add_child(_botao_transformar)
@@ -160,6 +192,7 @@ func _construir_deck() -> void:
 	if Jogo.dois_jogadores or Jogo.versus:
 		_botao_transformar2 = Button.new()
 		_botao_transformar2.custom_minimum_size = Vector2(170, 86)
+		EstiloVisual.aplicar_icone(_botao_transformar2, "transformar", 24)
 		_botao_transformar2.add_theme_font_size_override("font_size", 15)
 		_botao_transformar2.pressed.connect(_ao_clicar_transformar2)
 		h.add_child(_botao_transformar2)
@@ -191,12 +224,14 @@ func _construir_poderes() -> void:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(170, 72)
 		b.add_theme_font_size_override("font_size", 14)
+		EstiloVisual.aplicar_icone(b, "missil" if id == "missil" else ("escudo" if id == "escudo" else "reparo"), 24)
 		var pid: String = id
 		b.pressed.connect(func() -> void: _ao_clicar_poder(pid))
 		h.add_child(b)
 		_botoes_poderes[id] = b
 	_botao_torreta = Button.new()
 	_botao_torreta.custom_minimum_size = Vector2(170, 72)
+	EstiloVisual.aplicar_icone(_botao_torreta, "escudo", 24)
 	_botao_torreta.add_theme_font_size_override("font_size", 14)
 	_botao_torreta.pressed.connect(_ao_clicar_torreta)
 	h.add_child(_botao_torreta)
@@ -321,16 +356,19 @@ func _construir_treino() -> void:
 	var b_invocar := Button.new()
 	b_invocar.name = "BotaoInvocarTeste"
 	b_invocar.text = "INVOCAR INIMIGO"
+	EstiloVisual.aplicar_icone(b_invocar, "chefe", 20)
 	b_invocar.pressed.connect(_ao_invocar_teste)
 	v.add_child(b_invocar)
 	var b_reset := Button.new()
 	b_reset.name = "BotaoResetTreino"
 	b_reset.text = "RESETAR MAPA"
+	EstiloVisual.aplicar_icone(b_reset, "opcoes", 20)
 	b_reset.pressed.connect(_ao_resetar_treino)
 	v.add_child(b_reset)
 	var b_sair := Button.new()
 	b_sair.name = "BotaoSairTreino"
 	b_sair.text = "SAIR"
+	EstiloVisual.aplicar_icone(b_sair, "sair", 20)
 	b_sair.pressed.connect(_ao_clicar_sair)
 	v.add_child(b_sair)
 
@@ -376,7 +414,7 @@ func _construir_rotulo_captura() -> void:
 func _construir_rotulo_onda() -> void:
 	_rotulo_onda = Label.new()
 	_rotulo_onda.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_rotulo_onda.offset_top = 92
+	_rotulo_onda.offset_top = 106
 	_rotulo_onda.offset_left = -260
 	_rotulo_onda.offset_right = 260
 	_rotulo_onda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -410,16 +448,19 @@ func _construir_pausa() -> void:
 	v.add_child(titulo)
 	var b_cont := Button.new()
 	b_cont.text = "CONTINUAR"
+	EstiloVisual.aplicar_icone(b_cont, "jogar", 22)
 	b_cont.custom_minimum_size = Vector2(0, 48)
 	b_cont.pressed.connect(_ao_clicar_pausa)
 	v.add_child(b_cont)
 	var b_conf := Button.new()
 	b_conf.text = "CONFIGURAÇÕES"
+	EstiloVisual.aplicar_icone(b_conf, "opcoes", 22)
 	b_conf.custom_minimum_size = Vector2(0, 48)
 	b_conf.pressed.connect(func() -> void: _painel_config.visible = true)
 	v.add_child(b_conf)
 	var b_sair := Button.new()
 	b_sair.text = "SAIR PARA O MENU"
+	EstiloVisual.aplicar_icone(b_sair, "sair", 22)
 	b_sair.custom_minimum_size = Vector2(0, 48)
 	b_sair.pressed.connect(_ao_clicar_sair)
 	v.add_child(b_sair)
@@ -451,6 +492,7 @@ func atualizar() -> void:
 		# Tecla do deck segue o remapeamento do P1 (v7).
 		var tecla_carta := Jogo.tecla_nome_p1("tropa%d" % (i + 1))
 		b.text = "%s\n$%d  -  tecla %s\n%s" % [String(d["nome"]).to_upper(), custo, tecla_carta, estado]
+		EstiloVisual.aplicar_icone(b, "tanque" if id in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia"] else ("hangar" if id in ["drone", "bombardeiro", "caca"] else "tropa"), 24)
 		b.disabled = cd > 0.0 or Jogo.energia < custo
 	var mostrando := false
 	for base in batalha.bases:

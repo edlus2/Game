@@ -1,4 +1,5 @@
 extends Control
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Tutorial "Como Jogar" (v5): regras e controles, com um mini
 ## tabuleiro desenhado por código (vista de lado: base do jogador à
 ## esquerda, inimiga à direita, nave e mech) e botão VOLTAR fixo.
@@ -31,9 +32,7 @@ class Ilustracao extends Control:
 		draw_circle(centro, 13, cor)
 
 func _ready() -> void:
-	var fundo := ColorRect.new()
-	fundo.color = Color(0.06, 0.08, 0.14)
-	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -86,6 +85,7 @@ func _ready() -> void:
 	v.add_child(centro_botao)
 	var b_voltar := Button.new()
 	b_voltar.text = "VOLTAR"
+	EstiloVisual.aplicar_icone(b_voltar, "voltar", 22)
 	b_voltar.custom_minimum_size = Vector2(340, 50)
 	b_voltar.add_theme_font_size_override("font_size", 19)
 	b_voltar.pressed.connect(_ao_voltar)

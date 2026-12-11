@@ -1,11 +1,60 @@
-# AirMech 3D — v12 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v13 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v12 (local — ainda não enviado)
+## Novidades da v13 (local — ainda não enviado)
+
+Passada **puramente visual** (layout/gráficos), sem mudar nenhuma
+regra, preço, HP, dano ou número de gameplay. Progresso preservado.
+
+- **Cenário e iluminação**: sombras dinâmicas de verdade
+  (DirectionalLight3D; qualidade Baixa desliga), sol com cor/ângulo
+  por mapa (manhã na Planície, entardecer no Deserto, luz fria na
+  Neve, brasa no Vulcão, verde no Pântano/Selva e branco-azulado na
+  Estação Orbital), céu procedural em degradê, névoa de distância
+  suave por mapa (Pântano sem clarear demais), brilho (glow) e
+  ajuste de cor na qualidade Alta, o dobro de decorações na Alta
+  (52, com rotação/escala variadas e objetos novos: arbustos,
+  flores, cogumelos do pântano, caixas da estação) e postes de luz
+  ao longo das estradas.
+- **Naves e tropas detalhadas**: nave com nariz, cockpit de vidro,
+  pontas de asa, leme, canhões laterais, carcaças de motor com
+  chama e luzes de navegação piscando (vermelha/verde/branca);
+  mech com ombreiras, mochila propulsora, visor brilhante e núcleo
+  no peito; infantaria com capacete do time, visor, mochila,
+  ombreiras e botas; veículos com esteiras, rodas, placas, faróis
+  e antena; Drone com pás girando, Bombardeiro com hélices girando
+  e Caça com turbina/chama de jato; guardas com escudo e pluma;
+  torretas com anel de luz, placas e antena; chefes com placas,
+  pods e coroa de antenas (mesmo tamanho/HP). Cor do time bem
+  visível em tudo.
+- **Efeitos de batalha**: explosões em camadas (fogo + fumaça +
+  faíscas + clarão de luz), rastro de fogo atrás da nave em voo
+  (mais forte ao acelerar), tremida de tela curta quando um chefe
+  cai, uma base é destruída ou a base do jogador toma dano pesado,
+  clarão no cano e recuo visual ao atirar, fumaça em unidades com
+  HP baixo e projéteis alongados com halo. Qualidade Baixa usa
+  menos partículas, sem sombras e menos decorações.
+- **Telas e menus**: fundo animado no menu (nuvens e estrelas se
+  movendo + silhueta de montanhas, por código), botões com brilho
+  ao passar o mouse e ícones desenhados por código (jogar, loja,
+  conquistas, opções e demais ações), painéis com moldura dupla
+  dourada, título com brilho pulsante, fundos em degradê com
+  silhueta nas telas 2D e mini-mapa com grade/estradas/anel nas
+  bases. Textos e navegação iguais; a tela de modos continua
+  cabendo em 1152x648 com todos os botões clicáveis.
+- **Bases mais bonitas**: plataforma em camadas com anel de luz da
+  cor do time, torre central com janelas luminosas e núcleo de
+  energia, antena com luz piscando, bandeira tremulando, painéis
+  laterais, postes de luz e holofotes; base neutra cinza com luz
+  branca; captura muda luzes/bandeira na hora e mostra feixe de
+  captura; base destruída explode, apaga e entorta. Barra de HP e
+  raio de captura iguais.
+
+## Novidades da v12
 
 - **Mapa 7 - Estação Orbital**: novo tema de campanha — chão de
   metal escuro com luzes de pista, torres de antena e painéis
@@ -329,6 +378,8 @@ completo sem copiar nada.
 | `menu/modos/hangar/loja/batalha/fim` | telas (`.tscn` + `.gd`) |
 | `hud.gd` | HUD: energia, bases, dificuldade, deck, transformar, minimapa, onda, pausa |
 | `config_ui.gd` | painel de configurações reutilizável |
+| `estilo_visual.gd` | tema v13: moldura dourada dupla, fundos em degradê e ícones por código |
+| `fundo_menu.gd` | fundo animado do menu v13: nuvens, estrelas e silhueta por código |
 | `teste_airmech3d.gd` | teste automatizado v1 (cliques reais + prints) |
 | `teste_airmech3d_v2.gd` | teste automatizado v2 (loja, mapas, desbloqueio) |
 | `teste_airmech3d_v3.gd` | teste automatizado v3 (lado, mech, sobrevivência, loja, dificuldade) |
@@ -338,6 +389,7 @@ completo sem copiar nada.
 | `teste_airmech3d_v7.gd` | teste automatizado v7 (versus, história, desafios semanais, opções, Bombardeiro/Caça) + regressão v6/v5 |
 | `teste_airmech3d_v8.gd` | teste automatizado v8 (Rei da Colina, patente, treino, Rainha/Titã, mini-mapa clicável) + regressão v7/v6 |
 | `teste_airmech3d_v12.gd` | teste automatizado v12 (Mapa 7 Estação Orbital, Libélula/Mamute, Defesa da Base, Missões da História) + regressão v11/v10 |
+| `teste_airmech3d_v13.gd` | teste automatizado v13 (visual: sombras/céu/névoa por mapa e qualidade, modelos detalhados, efeitos, menu/modos/loja, bases e captura) + regressão |
 | `torneio.gd` / `torneio.tscn` | tela de intervalo do torneio (placar, próximo adversário, CONTINUAR/DESISTIR) |
 | `editor.gd` / `editor.tscn` | editor de mapa personalizado (tema, neutras, dificuldade, colina, salvar/carregar) |
 
@@ -345,19 +397,19 @@ completo sem copiar nada.
 
 ```sh
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . --resolution 1152x648 \
-  --script res://teste_airmech3d_v10.gd -- --res=1152x648
+  --script res://teste_airmech3d_v13.gd -- --res=1152x648
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . --resolution 1600x900 \
-  --script res://teste_airmech3d_v10.gd -- --res=1600x900
+  --script res://teste_airmech3d_v13.gd -- --res=1600x900
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . --resolution 1152x648 \
   --script res://teste_airmech3d_v8.gd -- --res=1152x648
 ```
 
-Prints em `~/workspace/airmech3d-prints/` (os da v11 têm sufixo `-v11`).
+Prints em `~/workspace/airmech3d-prints/` (os da v13 têm sufixo `-v13`).
 Nota: o nome da foto usa o tamanho real da imagem renderizada — em
-1600x900 o arquivo sai como `...-1600x900-v11.png` (o visible rect do
+1600x900 o arquivo sai como `...-1600x900-v13.png` (o visible rect do
 root fica no tamanho-base do projeto, 1152x648).
 
-## Ideias para a v12
+## Ideias para a v14
 
 - Ranking (placar local de vitórias/ondas).
 - Mais mapas e chefes.

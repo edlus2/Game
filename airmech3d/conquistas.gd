@@ -1,13 +1,12 @@
 extends Control
+const EstiloVisual := preload("res://estilo_visual.gd")
 ## Tela de conquistas (v6, compacta na v11): as 18 conquistas,
 ## descrição, requisito e recompensa. Desbloqueadas em dourado com ✓;
 ## trancadas em cinza, com o que falta. Tudo lido de
 ## Dados.CONQUISTAS + Jogo.conquistas_desbloqueadas (persistido).
 
 func _ready() -> void:
-	var fundo := ColorRect.new()
-	fundo.color = Color(0.06, 0.08, 0.14)
-	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	var centro := CenterContainer.new()
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -51,6 +50,7 @@ func _ready() -> void:
 		v.add_child(l)
 	var b_voltar := Button.new()
 	b_voltar.text = "VOLTAR"
+	EstiloVisual.aplicar_icone(b_voltar, "voltar", 22)
 	b_voltar.custom_minimum_size = Vector2(340, 44)
 	b_voltar.add_theme_font_size_override("font_size", 19)
 	b_voltar.pressed.connect(_ao_voltar)
