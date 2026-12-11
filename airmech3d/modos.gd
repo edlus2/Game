@@ -13,25 +13,24 @@ func _ready() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(centro)
 	var v := VBoxContainer.new()
-	# Compacto (v8): 17 botões + título + dificuldade têm que caber
-	# em 648 px — botões de 28 px, fonte 14 e separação 1 (antes
-	# 30/16/2: com os 5 mapas desbloqueados o VOLTAR caía para
-	# fora da janela, fim em 658 px; a altura mínima do botão é
-	# dada pela fonte, não pelo custom_minimum_size).
+	# Compacto (v9): 19 botões + título + dificuldade têm que caber
+	# em 648 px — botões de 24 px, fonte 13 e separação 1 (v8: 17
+	# botões de 28 px terminavam em 647 px; os 2 botões novos da
+	# v9 — Torneio e Editor — estouravam a janela sem compactar).
 	v.add_theme_constant_override("separation", 1)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
 	var titulo := Label.new()
 	titulo.text = "ESCOLHER MODO"
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 28)
+	titulo.add_theme_font_size_override("font_size", 24)
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(titulo)
 	# Seletor de dificuldade da IA.
 	var rot_dif := Label.new()
 	rot_dif.text = "DIFICULDADE DA IA"
 	rot_dif.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rot_dif.add_theme_font_size_override("font_size", 16)
+	rot_dif.add_theme_font_size_override("font_size", 14)
 	rot_dif.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(rot_dif)
 	var linha_dif := HBoxContainer.new()
@@ -45,8 +44,8 @@ func _ready() -> void:
 		b.toggle_mode = true
 		b.button_group = grupo
 		b.button_pressed = Jogo.dificuldade == id
-		b.custom_minimum_size = Vector2(150, 30)
-		b.add_theme_font_size_override("font_size", 16)
+		b.custom_minimum_size = Vector2(150, 26)
+		b.add_theme_font_size_override("font_size", 14)
 		var did: String = id
 		b.pressed.connect(func() -> void: _ao_dificuldade(did))
 		linha_dif.add_child(b)
@@ -80,13 +79,20 @@ func _ready() -> void:
 	v.add_child(_botao("REI DA COLINA  —  VERSUS 2 JOGADORES", true, _ao_colina_versus))
 	# Treino / sandbox (v8): sem inimigo, sem derrota, energia infinita.
 	v.add_child(_botao("TREINO  —  SANDBOX SEM INIMIGO", true, _ao_treino))
+	# Torneio / liga (v9): 5 batalhas contra a IA, dificuldade
+	# crescente (Fácil no Mapa 1 até Difícil no Mapa 5). Vencer as
+	# 5 paga +500 moedas e a conquista "Campeão do Torneio".
+	v.add_child(_botao("TORNEIO  —  5 BATALHAS, DIFICULDADE CRESCENTE", true, _ao_torneio))
+	# Editor de mapa (v9): monte um mapa personalizado (tema,
+	# bases neutras, dificuldade e colina) e jogue contra a IA.
+	v.add_child(_botao("EDITOR DE MAPA  —  MONTE SEU MAPA E JOGUE", true, _ao_editor))
 	v.add_child(_botao("VOLTAR", true, _ao_voltar))
 
 func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
 	var b := Button.new()
 	b.text = texto
-	b.custom_minimum_size = Vector2(520, 28)
-	b.add_theme_font_size_override("font_size", 14)
+	b.custom_minimum_size = Vector2(520, 24)
+	b.add_theme_font_size_override("font_size", 13)
 	b.disabled = not habilitado
 	if habilitado and acao.is_valid():
 		b.pressed.connect(acao)
@@ -139,6 +145,15 @@ func _ao_treino() -> void:
 	Sons.tocar("clique")
 	Jogo.iniciar_partida("treino", "mapa1")
 	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_torneio() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_torneio()
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_editor() -> void:
+	Sons.tocar("clique")
+	get_tree().change_scene_to_file("res://editor.tscn")
 
 func _ao_voltar() -> void:
 	Sons.tocar("clique")

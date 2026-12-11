@@ -190,6 +190,52 @@ func _construir_visual() -> void:
 			tubo.position = Vector3(lado, 1.6, -0.2)
 			tubo.material_override = mat_escuro
 			_visual.add_child(tubo)
+	elif tipo == "tanque_pesado":
+		# Tanque Pesado (v9): chassi maior e mais largo, torre
+		# reforçada e cano grosso — o mais resistente do jogo.
+		_adicionar_caixa(Vector3(2.2, 0.9, 2.9), Vector3(0, 0.7, 0), mat)
+		var torre_p := MeshInstance3D.new()
+		var cil_p := CylinderMesh.new()
+		cil_p.top_radius = 0.75
+		cil_p.bottom_radius = 0.75
+		cil_p.height = 0.6
+		torre_p.mesh = cil_p
+		torre_p.position.y = 1.45
+		torre_p.material_override = mat_escuro
+		_visual.add_child(torre_p)
+		_adicionar_caixa(Vector3(0.3, 0.3, 2.0), Vector3(0, 1.45, -1.5), mat_escuro)
+		for lado in [-1.15, 1.15]:
+			var lagarta := MeshInstance3D.new()
+			var cil_l := CylinderMesh.new()
+			cil_l.top_radius = 0.5
+			cil_l.bottom_radius = 0.5
+			cil_l.height = 3.0
+			lagarta.mesh = cil_l
+			lagarta.rotation.x = PI * 0.5
+			lagarta.position = Vector3(lado, 0.5, 0)
+			lagarta.material_override = mat_escuro
+			_visual.add_child(lagarta)
+	elif tipo == "lanca_chamas":
+		# Lança-chamas (v9): infantaria com tanque de combustível
+		# laranja nas costas e bico cônico apontado para frente.
+		_adicionar_caixa(Vector3(0.8, 1.0, 0.5), Vector3(0, 1.0, 0), mat)
+		_adicionar_caixa(Vector3(0.45, 0.45, 0.45), Vector3(0, 1.75, 0), mat_escuro)
+		var mat_fogo_t := StandardMaterial3D.new()
+		mat_fogo_t.albedo_color = Color(1.0, 0.45, 0.1)
+		mat_fogo_t.emission_enabled = true
+		mat_fogo_t.emission = Color(1.0, 0.4, 0.08)
+		mat_fogo_t.emission_energy_multiplier = 1.2
+		_adicionar_caixa(Vector3(0.55, 0.8, 0.35), Vector3(0, 1.15, 0.45), mat_fogo_t)
+		var bico := MeshInstance3D.new()
+		var cone_f := CylinderMesh.new()
+		cone_f.top_radius = 0.06
+		cone_f.bottom_radius = 0.22
+		cone_f.height = 1.1
+		bico.mesh = cone_f
+		bico.rotation.x = PI * 0.5
+		bico.position = Vector3(0.25, 1.2, -0.9)
+		bico.material_override = mat_escuro
+		_visual.add_child(bico)
 	elif tipo == "drone":
 		# Drone voador: corpo compacto com 4 rotores (discos finos).
 		var corpo_d := MeshInstance3D.new()
@@ -376,7 +422,9 @@ func _pedir_objetivo() -> Node3D:
 	return null
 
 func _atacar() -> void:
-	cooldown_ataque = INTERVALO_ATAQUE
+	# Intervalo de ataque próprio da tropa (v9): o Lança-chamas
+	# ataca a cada 0,5 s; as outras usam o padrão de 0,9 s.
+	cooldown_ataque = float(def.get("intervalo_ataque", INTERVALO_ATAQUE))
 	if alvo == null:
 		return
 	# Caça (v7): +50% de dano contra naves no ar.

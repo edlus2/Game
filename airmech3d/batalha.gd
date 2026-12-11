@@ -68,30 +68,35 @@ const TEMPO_ZOOM := 0.4
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var def_mapa: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
-	Terreno.definir_tema(String(def_mapa["tema"]))
+	# Tema e neutras da batalha (v9): o mapa personalizado do editor
+	# traz tema e neutras próprios; os outros modos usam o mapa.
+	var tema_bat := Jogo.tema_batalha()
+	var neutras_bat: Array = Jogo.neutras_batalha()
+	Terreno.definir_tema(tema_bat)
 	if Jogo.modo == "sobrevivencia":
 		# Sobrevivência: só a base do jogador (esquerda); as ondas vêm da direita.
 		Terreno.definir_bases([Terreno.POS_BASE_JOGADOR])
 	elif Jogo.modo == "treino":
 		# Treino (v8): só a base do jogador e as neutras (sem base inimiga).
-		var neutras_t: Array = def_mapa["neutras"]
-		Terreno.definir_bases([Terreno.POS_BASE_JOGADOR, neutras_t[0], neutras_t[1]])
-	elif Jogo.modo == "colina":
-		# Rei da Colina (v8): as bases normais + a colina central (0, 0).
-		var neutras_c: Array = def_mapa["neutras"]
-		Terreno.definir_bases([Terreno.POS_BASE_JOGADOR, Terreno.POS_BASE_INIMIGO, neutras_c[0], neutras_c[1], Dados.COLINA_POS])
+		Terreno.definir_bases([Terreno.POS_BASE_JOGADOR, neutras_bat[0], neutras_bat[1]])
+	elif Jogo.colina_batalha():
+		# Rei da Colina (v8/v9): as bases normais + a colina central (0, 0).
+		var bases_c: Array = [Terreno.POS_BASE_JOGADOR, Terreno.POS_BASE_INIMIGO]
+		bases_c.append_array(neutras_bat)
+		bases_c.append(Dados.COLINA_POS)
+		Terreno.definir_bases(bases_c)
 	else:
-		var neutras: Array = def_mapa["neutras"]
-		Terreno.definir_bases([Terreno.POS_BASE_JOGADOR, Terreno.POS_BASE_INIMIGO, neutras[0], neutras[1]])
-	add_child(Efeitos.criar_ambiente(String(def_mapa["tema"])))
+		var bases_n: Array = [Terreno.POS_BASE_JOGADOR, Terreno.POS_BASE_INIMIGO]
+		bases_n.append_array(neutras_bat)
+		Terreno.definir_bases(bases_n)
+	add_child(Efeitos.criar_ambiente(tema_bat))
 	# Clima do mapa (v6): neve, poeira, cinzas ou chuva; a posição
 	# segue a câmera a cada frame. Qualidade baixa desliga o clima.
 	if Jogo.qualidade > 0:
-		_clima = Efeitos.criar_clima(String(def_mapa["tema"]))
+		_clima = Efeitos.criar_clima(tema_bat)
 		add_child(_clima)
 	# Música do mapa (v6): tema próprio, sintetizado, em loop.
-	Sons.tocar_musica(String(def_mapa["tema"]))
+	Sons.tocar_musica(tema_bat)
 	luz = Efeitos.criar_luz()
 	luz.shadow_enabled = Jogo.qualidade > 0
 	add_child(luz)
@@ -110,10 +115,9 @@ func _ready() -> void:
 	_criar_bases()
 	_criar_naves()
 	Jogo.registrar_bases(1, 1 if (Jogo.modo != "sobrevivencia" and Jogo.modo != "treino") else 0)
-	var def_mapa2: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
 	# Intervalo da IA: base do mapa x dificuldade (Fácil +50% tempo,
 	# Difícil -30%). Na Batalha Rápida o intervalo base é 6 s.
-	var base_intervalo := float(def_mapa2["intervalo_ia"]) if Jogo.modo == "campanha" else 6.0
+	var base_intervalo := Jogo.intervalo_ia_mapa()
 	_intervalo_ia = base_intervalo * Jogo.dif_spawn_mult()
 	if Jogo.modo == "sobrevivencia":
 		onda_atual = Jogo.onda_inicial_sobrevivencia - 1
@@ -155,23 +159,23 @@ func _criar_bases() -> void:
 		_adicionar_base(0, true, Terreno.POS_BASE_JOGADOR)
 		return
 	if Jogo.modo == "treino":
-		# Treino (v8): base do jogador invulnerável + 2 neutras sem
+		# Treino (v8): base do jogador invulnerável + as neutras sem
 		# guardas (para treinar captura); sem base inimiga.
 		var b_jog := _adicionar_base(0, true, Terreno.POS_BASE_JOGADOR)
 		b_jog.invulneravel = true
-		var def_t: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
-		var neutras_t: Array = def_t["neutras"]
-		_adicionar_base(2, false, neutras_t[0])
-		_adicionar_base(2, false, neutras_t[1])
+		var neutras_t: Array = Jogo.neutras_batalha()
+		for pos_t in neutras_t:
+			_adicionar_base(2, false, pos_t)
 		return
-	var def_mapa: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
-	var neutras: Array = def_mapa["neutras"]
+	# Bases neutras da batalha (v9): as do mapa da campanha, ou as
+	# do mapa personalizado (0, 2 ou 4 — 0 deixa a lista vazia).
+	var neutras: Array = Jogo.neutras_batalha()
 	_adicionar_base(0, true, Terreno.POS_BASE_JOGADOR)
 	_adicionar_base(1, true, Terreno.POS_BASE_INIMIGO)
-	_adicionar_base(2, false, neutras[0])
-	_adicionar_base(2, false, neutras[1])
-	if Jogo.modo == "colina":
-		# Rei da Colina (v8): base central neutra e fortificada (HP 200).
+	for pos_n in neutras:
+		_adicionar_base(2, false, pos_n)
+	if Jogo.colina_batalha():
+		# Rei da Colina (v8/v9): base central neutra e fortificada (HP 200).
 		colina = _adicionar_base(2, false, Dados.COLINA_POS)
 		colina.marcar_colina()
 	# Versus (v7): as neutras começam vazias, sem guardas, para os
@@ -238,8 +242,7 @@ func _criar_naves() -> void:
 		return # Sobrevivência: sem nave inimiga; só as ondas.
 	if Jogo.modo == "treino":
 		return # Treino (v8): sem nave inimiga; só o jogador e os testes.
-	var def_mapa: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
-	var mult_hp: float = float(def_mapa["hp_mult_inimigo"]) * Jogo.dif_hp_mult()
+	var mult_hp: float = Jogo.hp_mult_mapa() * Jogo.dif_hp_mult()
 	nave_inimiga = Nave.new()
 	nave_inimiga.dono = 1
 	nave_inimiga.e_jogador = false
@@ -339,7 +342,7 @@ func _process(delta: float) -> void:
 			_tempo_ia = 0.0
 			_spawn_ia()
 		_atualizar_capturas()
-		if Jogo.modo == "colina":
+		if Jogo.colina_batalha():
 			_atualizar_colina(delta)
 	_atualizar_camera(delta)
 	# O clima segue a câmera (a caixa de emissão cobre a tela toda).
@@ -474,12 +477,14 @@ func _atualizar_colina(delta: float) -> void:
 		return
 	if float(tempo_colina[0]) >= Dados.COLINA_TEMPO_VITORIA:
 		_fim_agendado = true
+		Jogo.fim_por_colina = true
 		Jogo.terminar("vitoria")
 		Sons.tocar("vitoria")
 		var t := get_tree().create_timer(1.0)
 		t.timeout.connect(_ir_para_fim)
 	elif float(tempo_colina[1]) >= Dados.COLINA_TEMPO_VITORIA:
 		_fim_agendado = true
+		Jogo.fim_por_colina = true
 		Jogo.terminar("derrota")
 		Sons.tocar("derrota")
 		var t2 := get_tree().create_timer(1.0)
@@ -619,6 +624,13 @@ func _ir_para_fim() -> void:
 		Jogo.historia_mapa = "mapa5"
 		get_tree().change_scene_to_file("res://historia.tscn")
 		return
+	# Intervalo do torneio (v9): entre as rodadas, a tela de
+	# intervalo mostra o placar e o próximo adversário; na 5ª
+	# rodada (ou derrota), vai direto à tela de fim.
+	if Jogo.modo == "torneio" and Jogo.torneio_ativo:
+		if Jogo.ultimo_resultado == "vitoria":
+			get_tree().change_scene_to_file("res://torneio.tscn")
+			return
 	get_tree().change_scene_to_file("res://fim.tscn")
 
 # --- Sobrevivência (v3): ondas da direita contra a base da esquerda ---
@@ -798,8 +810,7 @@ func _spawn_ia() -> void:
 	var t := Tropa.new()
 	t.dono = 1
 	t.tipo = id
-	var def_mapa3: Dictionary = Dados.MAPAS.get(Jogo.mapa_id, Dados.MAPAS["mapa1"])
-	t.hp_mult = float(def_mapa3["hp_mult_inimigo"]) * Jogo.dif_hp_mult()
+	t.hp_mult = Jogo.hp_mult_mapa() * Jogo.dif_hp_mult()
 	t.dano_mult = Jogo.dif_dano_mult()
 	add_child(t)
 	var pos := origem.global_position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
@@ -808,7 +819,9 @@ func _spawn_ia() -> void:
 	tropas.append(t)
 	# A IA também constrói torretas na base dela (Normal/Difícil,
 	# v6): 30% de chance a cada spawn, até 2 na base principal.
-	if Jogo.dificuldade != "facil" and randf() < 0.3:
+	# Vale a dificuldade efetiva (a rodada do torneio ou o mapa
+	# personalizado podem ser Normal/Difícil).
+	if Jogo.dificuldade_efetiva() != "facil" and randf() < 0.3:
 		var base_ini := base_principal(1)
 		if base_ini != null and _torretas_da_base(base_ini).size() < Dados.TORRETA_MAX_POR_BASE:
 			_construir_torreta_em(base_ini, 1)

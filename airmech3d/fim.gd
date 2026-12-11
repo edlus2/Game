@@ -37,8 +37,8 @@ func _ready() -> void:
 		subt.text = "A base do Jogador 2 foi destruída." if Jogo.versus_vencedor == 1 else "A base do Jogador 1 foi destruída."
 	elif Jogo.modo == "sobrevivencia":
 		subt.text = "Você sobreviveu a %d ondas." % Jogo.ondas_sobrevividas if vitoria else "Sua base foi destruída na onda %d." % maxi(1, Jogo.ondas_sobrevividas + 1)
-	elif Jogo.modo == "colina":
-		# Rei da Colina (v8): a vitória é segurar a colina 60 s,
+	elif Jogo.fim_por_colina:
+		# Rei da Colina (v8/v9): a vitória é segurar a colina 60 s,
 		# não destruir a base inimiga.
 		subt.text = "Você segurou a colina por 60 s!" if vitoria else "O inimigo segurou a colina por 60 s."
 	else:
@@ -48,9 +48,9 @@ func _ready() -> void:
 	v.add_child(subt)
 	var minutos := int(Jogo.tempo_partida) / 60
 	var segundos := int(Jogo.tempo_partida) % 60
-	var modo_txt := "Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else "Batalha Rápida")))))
+	var modo_txt := "Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else ("Torneio" if Jogo.modo == "torneio" else ("Personalizado" if Jogo.modo == "personalizado" else "Batalha Rápida")))))))
 	var linhas: Array = [
-		"Modo: %s  •  Mapa: %s  •  Dificuldade: %s" % [modo_txt, Jogo.mapa, Jogo.nome_dificuldade()],
+		"Modo: %s  •  Mapa: %s  •  Dificuldade: %s" % [modo_txt, Jogo.mapa, String(Dados.DIFICULDADES[Jogo.dificuldade_ultima]["nome"]) if Jogo.dificuldade_ultima != "" and Dados.DIFICULDADES.has(Jogo.dificuldade_ultima) else Jogo.nome_dificuldade()],
 		"Tempo de partida: %02d:%02d" % [minutos, segundos],
 		"Tropas invocadas: %d" % Jogo.tropas_invocadas,
 		"Bases no fim: %d x %d" % [Jogo.bases_jogador, Jogo.bases_inimigo],
@@ -61,6 +61,14 @@ func _ready() -> void:
 		linhas.append("Moedas ganhas: +%d  (saldo: %d)" % [Jogo.moedas_ganhas, Jogo.moedas])
 	if Jogo.modo == "sobrevivencia":
 		linhas.append("Ondas sobrevividas: %d" % Jogo.ondas_sobrevividas)
+	# Torneio (v9): até onde chegou e, se venceu as 5, o prêmio.
+	if Jogo.modo == "torneio":
+		if vitoria and Jogo.torneios_vencidos > 0:
+			linhas.append("🏆 CAMPEÃO DO TORNEIO! Prêmio: +%d moedas" % Dados.TORNEIO_PREMIO)
+		elif vitoria:
+			linhas.append("Torneio: você chegou à rodada %d de 5." % maxi(1, Jogo.torneio_rodada))
+		else:
+			linhas.append("Torneio encerrado na rodada %d de 5." % maxi(1, Jogo.torneio_rodada))
 	# Estatísticas locais (v5): números da carreira até aqui.
 	var e: Dictionary = Jogo.estatisticas
 	var partidas := int(e.get("partidas", 0))
@@ -136,7 +144,14 @@ func _ready() -> void:
 
 func _ao_jogar_novamente() -> void:
 	Sons.tocar("clique")
-	Jogo.iniciar_partida(Jogo.modo, Jogo.mapa_id)
+	# Torneio (v9): recomeça do zero, na rodada 1. Mapa
+	# personalizado (v9): joga de novo no mesmo mapa salvo.
+	if Jogo.modo == "torneio":
+		Jogo.iniciar_torneio()
+	elif Jogo.modo == "personalizado":
+		Jogo.iniciar_personalizado()
+	else:
+		Jogo.iniciar_partida(Jogo.modo, Jogo.mapa_id)
 	get_tree().change_scene_to_file("res://batalha.tscn")
 
 func _ao_continuar_infinito() -> void:

@@ -17,11 +17,13 @@ const TROPAS := {
 	"drone": {"nome": "Drone de Combate", "custo": 35, "hp": 15, "dano": 10, "velocidade": 9.0, "alcance": 8.0, "visao": 14.0, "cooldown": 2.0, "preco_moedas": 300, "area": 0.0, "voa": true, "descricao": "Drone voador, muito rápido e frágil."},
 	"bombardeiro": {"nome": "Bombardeiro", "custo": 60, "hp": 50, "dano": 50, "velocidade": 3.0, "alcance": 12.0, "visao": 16.0, "cooldown": 12.0, "preco_moedas": 600, "area": 5.0, "voa": true, "descricao": "Bombardeio pesado em área. Lento e voa."},
 	"caca": {"nome": "Caça", "custo": 40, "hp": 20, "dano": 12, "velocidade": 10.0, "alcance": 10.0, "visao": 16.0, "cooldown": 2.0, "preco_moedas": 450, "area": 0.0, "voa": true, "descricao": "Muito rápido; +50% de dano contra naves no ar."},
+	"tanque_pesado": {"nome": "Tanque Pesado", "custo": 70, "hp": 180, "dano": 20, "velocidade": 2.5, "alcance": 4.0, "visao": 12.0, "cooldown": 6.0, "preco_moedas": 500, "area": 0.0, "descricao": "Muito resistente e lento. Segura tudo na frente."},
+	"lanca_chamas": {"nome": "Lança-chamas", "custo": 30, "hp": 45, "dano": 8, "velocidade": 5.0, "alcance": 5.0, "visao": 12.0, "cooldown": 1.0, "preco_moedas": 400, "area": 3.0, "intervalo_ataque": 0.5, "descricao": "Jato de fogo em área, a cada 0,5 s. Ótimo contra grupos."},
 }
 
 const ORDEM_TROPAS := ["soldado", "tanque", "artilharia"]
-const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca"]
-const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca"]
+const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas"]
+const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas"]
 
 ## Naves comandantes: multiplicadores sobre a base do Falcão
 ## (velocidade 20, HP 120, dano 10, intervalo de ataque 0,8 s).
@@ -47,9 +49,22 @@ const SKINS := {
 	"oceano": {"nome": "Oceano", "preco": 200, "cor": Color(0.1, 0.6, 0.9)},
 	"vulcao": {"nome": "Vulcão", "preco": 250, "cor": Color(0.9, 0.25, 0.1)},
 	"selva": {"nome": "Selva", "preco": 250, "cor": Color(0.2, 0.55, 0.2)},
+	# Skins por conquista (v9): não são compradas — desbloqueiam ao
+	# cumprir o requisito e aparecem na loja para equipar sem custo.
+	"cacador": {"nome": "Caçador", "preco": 0, "cor": Color(0.55, 0.45, 0.12)},
+	"lenda": {"nome": "Lenda Viva", "preco": 0, "cor": Color(0.95, 0.95, 0.98)},
+	"campeao": {"nome": "Campeão", "preco": 0, "cor": Color(0.15, 0.25, 0.9)},
 }
 
-const ORDEM_SKINS := ["padrao", "dourada", "carmesim", "esmeralda", "sombra", "oceano", "vulcao", "selva"]
+const ORDEM_SKINS := ["padrao", "dourada", "carmesim", "esmeralda", "sombra", "oceano", "vulcao", "selva", "cacador", "lenda", "campeao"]
+
+## Requisito de cada skin por conquista (v9): "tipo" é "conquista"
+## (id em Dados.CONQUISTAS) ou "patente" (nome em Dados.PATENTES).
+const SKINS_CONQUISTA := {
+	"cacador": {"tipo": "conquista", "id": "cacador_chefes", "requisito": "Derrote o Destruidor"},
+	"lenda": {"tipo": "patente", "id": "Lenda", "requisito": "Chegue à patente Lenda"},
+	"campeao": {"tipo": "conquista", "id": "campeao_torneio", "requisito": "Vença o Torneio"},
+}
 
 ## Poderes especiais da nave (v5): teclas Q/E/F + botões no HUD.
 ## Custo em energia, cooldown em segundos. A IA usa no Normal e
@@ -168,9 +183,31 @@ const CONQUISTAS := {
 	"explorador": {"nome": "Explorador", "descricao": "Desbloqueie os 5 mapas.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 5},
 	"cacador_rainha": {"nome": "Caçador da Rainha", "descricao": "Derrote a Rainha da Colmeia no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "rainha_derrotados", "meta": 1},
 	"destruidor_titas": {"nome": "Destruidor de Titãs", "descricao": "Derrote o Titã de Aço no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "tita_derrotados", "meta": 1},
+	"campeao_torneio": {"nome": "Campeão do Torneio", "descricao": "Vença as 5 rodadas do Torneio.", "recompensa": 50, "tipo": "progresso", "chave": "torneios_vencidos", "meta": 1},
 }
 
-const ORDEM_CONQUISTAS := ["primeira_vitoria", "veterano", "imparavel", "cacador_chefes", "sobrevivente", "dificil_e_facil", "colecionador", "magnata", "conquistador", "explorador", "cacador_rainha", "destruidor_titas"]
+const ORDEM_CONQUISTAS := ["primeira_vitoria", "veterano", "imparavel", "cacador_chefes", "sobrevivente", "dificil_e_facil", "colecionador", "magnata", "conquistador", "explorador", "cacador_rainha", "destruidor_titas", "campeao_torneio"]
+
+## Torneio / liga (v9): 5 rodadas contra a IA com dificuldade
+## crescente (rodada 1 Fácil no Mapa 1 ... rodada 5 Difícil no Mapa 5).
+## Vencer as 5 paga +500 moedas e a conquista "Campeão do Torneio".
+## O torneio é numa sessão só: desistir ou fechar encerra sem prêmio.
+const TORNEIO_RODADAS := [
+	{"mapa": "mapa1", "dificuldade": "facil"},
+	{"mapa": "mapa2", "dificuldade": "normal"},
+	{"mapa": "mapa3", "dificuldade": "normal"},
+	{"mapa": "mapa4", "dificuldade": "dificil"},
+	{"mapa": "mapa5", "dificuldade": "dificil"},
+]
+const TORNEIO_PREMIO := 500
+
+## Editor de mapa (v9): o jogador monta o mapa personalizado
+## escolhendo tema, número de bases neutras (0, 2 ou 4), dificuldade
+## da IA e se tem Rei da Colina. As posições das neutras do mapa
+## personalizado (2: como o Mapa 1; 4: espalhadas como os mapas 2-5).
+const EDITOR_NEUTRAS_OPCOES := [0, 2, 4]
+const EDITOR_NEUTRAS_2 := [Vector2(-20, 0), Vector2(20, 0)]
+const EDITOR_NEUTRAS_4 := [Vector2(-22, 6), Vector2(22, -6), Vector2(-22, -6), Vector2(22, 6)]
 
 ## Upgrades permanentes da nave (v6): nova aba MELHORIAS na loja.
 ## O upgrade é do jogador (vale para qualquer nave equipada), com

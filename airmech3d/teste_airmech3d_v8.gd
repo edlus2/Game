@@ -724,7 +724,7 @@ func _estagio_sobrevivencia_tita() -> void:
 		_estagio_espera = 2.5
 	elif _etapa == 4:
 		_ok("tita: conquista Destruidor de Titãs desbloqueada", jogo.conquistas_desbloqueadas.has("destruidor_titas"))
-		_ok("chefes: total de conquistas agora é 12", Dados.ORDEM_CONQUISTAS.size() == 12)
+		_ok("chefes: total de conquistas agora é 13 (v9: +Campeão do Torneio)", Dados.ORDEM_CONQUISTAS.size() == 13)
 		bat.sair_para_menu()
 		_avancar(13, 0.8)
 

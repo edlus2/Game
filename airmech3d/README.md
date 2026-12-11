@@ -1,11 +1,50 @@
-# AirMech 3D — v8 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v9 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v8 (local — ainda não enviado)
+## Novidades da v9 (local — ainda não enviado)
+
+- **Modo torneio / liga**: uma sequência de 5 batalhas contra a IA com
+  dificuldade crescente (rodada 1 Fácil no Mapa 1 - Planície, rodada 2
+  Normal no Mapa 2 - Deserto, rodada 3 Normal no Mapa 3 - Neve, rodada
+  4 Difícil no Mapa 4 - Vulcão, rodada 5 Difícil no Mapa 5 - Selva),
+  com a nave e as melhorias do jogador valendo em todas. Entre as
+  rodadas, a tela de intervalo mostra o placar (rodada atual, vitórias)
+  e o próximo adversário/mapa, com botões CONTINUAR e DESISTIR. Perder
+  uma rodada encerra o torneio (a tela de fim mostra até onde chegou).
+  Vencer as 5 paga +500 moedas e a conquista nova "Campeão do Torneio"
+  (+50 moedas; total de conquistas: 13). O torneio é numa sessão só:
+  desistir ou fechar o jogo encerra sem prêmio.
+- **Novas tropas terrestres**: Tanque Pesado (500 moedas: HP 180, dano
+  20, alcance 4, vel 2,5, cd 6 s — muito resistente, lento) e
+  Lança-chamas (400 moedas: HP 45, dano 8 por 0,5 s em área de 3 m à
+  frente, alcance 5, vel 5, cd 1 s — ótimo contra grupos de tropas
+  fracas). As duas andam no chão e aparecem no Hangar após a compra
+  (o deck continua com no máximo 3). Totais: 7 naves, 13 tropas,
+  11 skins, 5 mapas. Preços são chute inicial — a testar jogando.
+- **Skins desbloqueáveis por conquista**: 3 skins novas que NÃO são
+  compradas — desbloqueiam ao completar conquistas e aparecem na aba
+  SKINS da loja marcadas como "Desbloqueada por conquista": "Caçador"
+  (preto/dourado, ao derrotar o Destruidor), "Lenda Viva"
+  (branco/prateado, ao chegar à patente Lenda) e "Campeão" (azul royal
+  com dourado, ao vencer o Torneio). A skin aparece trancada na loja
+  com o requisito escrito até a conquista ser cumprida; depois, é só
+  equipar (sem custo). Quem já cumpriu a conquista antes da v9 ganha
+  a skin na hora ao abrir a loja.
+- **Editor de mapa**: monte um mapa personalizado escolhendo tema
+  (Planície, Deserto, Neve, Vulcão, Selva), número de bases neutras
+  (0, 2 ou 4), dificuldade da IA (Fácil/Normal/Difícil) e se tem Rei
+  da Colina (sim/não — a colina central entra no lugar das neutras
+  do meio quando ativada). O botão JOGAR abre a batalha nesse mapa
+  contra a IA; SALVAR guarda 1 slot (persistido no config) e
+  CARREGAR traz o mapa salvo de volta. Vitórias no mapa personalizado
+  contam para as estatísticas e pagam moedas como uma Batalha Rápida,
+  mas não desbloqueiam mapas da campanha nem contam para a história.
+
+## Novidades da v8
 
 - **Modo Rei da Colina**: uma base central neutra fortificada (HP 200)
   no meio do mapa. Quem capturar e segurar por 60 s acumulados vence,
@@ -180,24 +219,27 @@ completo sem copiar nada.
 | `teste_airmech3d_v6.gd` | teste automatizado v6 (conquistas, melhorias, torretas, co-op, clima/música) |
 | `teste_airmech3d_v7.gd` | teste automatizado v7 (versus, história, desafios semanais, opções, Bombardeiro/Caça) + regressão v6/v5 |
 | `teste_airmech3d_v8.gd` | teste automatizado v8 (Rei da Colina, patente, treino, Rainha/Titã, mini-mapa clicável) + regressão v7/v6 |
+| `teste_airmech3d_v9.gd` | teste automatizado v9 (torneio, Tanque Pesado/Lança-chamas, skins por conquista, editor de mapa) + regressão v8/v7 |
+| `torneio.gd` / `torneio.tscn` | tela de intervalo do torneio (placar, próximo adversário, CONTINUAR/DESISTIR) |
+| `editor.gd` / `editor.tscn` | editor de mapa personalizado (tema, neutras, dificuldade, colina, salvar/carregar) |
 
 ## Teste
 
 ```sh
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . --resolution 1152x648 \
-  --script res://teste_airmech3d_v8.gd -- --res=1152x648
+  --script res://teste_airmech3d_v9.gd -- --res=1152x648
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . --resolution 1600x900 \
-  --script res://teste_airmech3d_v8.gd -- --res=1600x900
+  --script res://teste_airmech3d_v9.gd -- --res=1600x900
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . --resolution 1152x648 \
-  --script res://teste_airmech3d_v7.gd -- --res=1152x648
+  --script res://teste_airmech3d_v8.gd -- --res=1152x648
 ```
 
-Prints em `~/workspace/airmech3d-prints/` (os da v8 têm sufixo `-v8`).
+Prints em `~/workspace/airmech3d-prints/` (os da v9 têm sufixo `-v9`).
 Nota: o nome da foto usa o tamanho real da imagem renderizada — em
-1600x900 o arquivo sai como `...-1600x900-v8.png` (o visible rect do
+1600x900 o arquivo sai como `...-1600x900-v9.png` (o visible rect do
 root fica no tamanho-base do projeto, 1152x648).
 
-## Ideias para a v9
+## Ideias para a v10
 
 - Ranking (placar local de vitórias/ondas).
 - Mais mapas (ex.: pântano) e chefes.

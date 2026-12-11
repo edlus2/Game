@@ -1,12 +1,14 @@
 extends Control
-## Loja (v6): 4 abas — Naves, Soldados, Skins e Melhorias (upgrades
+## Loja (v9): 4 abas — Naves, Soldados, Skins e Melhorias (upgrades
 ## permanentes da nave). Tudo com moedas do jogo (ganhas em batalha
 ## + bônus de lançamento da v2); nada de dinheiro real. Comprar
 ## desbloqueia; Equipar escolhe o que vai para a batalha. Sem saldo,
 ## o botão mostra "Sem moedas" e é clicável de propósito: clicar
 ## toca o som de erro (v4). Textos curtos ("COMPRAR — 900") para as
-## 7 naves e 8 skins caberem numa só linha em 1152x648 sem cortar
-## a última carta.
+## 7 naves e 11 skins caberem numa só linha em 1152x648 sem cortar
+## a última carta. As 3 skins por conquista (Caçador, Lenda Viva e
+## Campeão) aparecem trancadas com o requisito até a conquista ser
+## cumprida; depois, equipam sem custo.
 
 var _aba: String = "nave"
 var _linha: GridContainer
@@ -68,9 +70,9 @@ func _ready() -> void:
 		_botoes_aba[tipo] = b
 	var centro_linha := CenterContainer.new()
 	conteudo.add_child(centro_linha)
-	# Grade de até 4 colunas (v7): com 8 tropas, 2 fileiras de 4 —
-	# os nomes cabem (antes, 8 cartas de 118 px cortavam o nome e
-	# o VOLTAR caía fora da tela em 1152x648).
+	# Grade de até 4 colunas (v7): com 10 tropas e 11 skins, 3
+	# fileiras de 4 — os nomes cabem (antes, 8 cartas de 118 px
+	# cortavam o nome e o VOLTAR caía fora da tela em 1152x648).
 	_linha = GridContainer.new()
 	_linha.columns = 4
 	_linha.add_theme_constant_override("h_separation", 14)
@@ -84,6 +86,9 @@ func _ready() -> void:
 	b_voltar.add_theme_font_size_override("font_size", 18)
 	b_voltar.pressed.connect(_ao_voltar)
 	centro_botao.add_child(b_voltar)
+	# Skins por conquista (v9): quem já cumpriu a conquista antes
+	# da v9 ganha a skin na hora ao abrir a loja.
+	Jogo.verificar_skins_conquista()
 	_atualizar()
 
 func _trocar_aba(tipo: String) -> void:
@@ -141,7 +146,7 @@ func _pct(mult: float) -> String:
 		return "-%d%%" % int(round((1.0 - mult) * 100.0))
 	return "normal"
 
-func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, tipo: String, id: String, largura: int = 280, amostra_cor: Color = Color(-1, -1, -1)) -> PanelContainer:
+func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, tipo: String, id: String, largura: int = 280, amostra_cor: Color = Color(-1, -1, -1), travado: bool = false) -> PanelContainer:
 	var painel := PanelContainer.new()
 	painel.custom_minimum_size = Vector2(largura, 310)
 	var v := VBoxContainer.new()
@@ -174,7 +179,8 @@ func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, ti
 		l.add_theme_font_size_override("font_size", 16)
 		v.add_child(l)
 	var rot_preco := Label.new()
-	rot_preco.text = "Já é sua" if preco <= 0 else "%d moedas" % preco
+	# Skin por conquista trancada (v9): o preço é o requisito.
+	rot_preco.text = "Desbloqueada por conquista" if travado else ("Já é sua" if preco <= 0 else "%d moedas" % preco)
 	rot_preco.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rot_preco.add_theme_font_size_override("font_size", 16)
 	rot_preco.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
@@ -184,6 +190,13 @@ func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, ti
 	b.add_theme_font_size_override("font_size", 15)
 	b.clip_text = true # Não deixa o texto do botão alargar a carta
 	# e estourar a linha em 1152x648 (v4: 6 naves e 7 skins).
+	if travado:
+		# Skin por conquista trancada (v9): botão travado, sem compra.
+		b.text = "🔒 BLOQUEADA"
+		b.disabled = true
+		v.add_child(b)
+		_botoes_item[id] = b
+		return painel
 	var t := tipo
 	var i: String = id
 	b.pressed.connect(func() -> void: _acao_item(t, i))
@@ -267,6 +280,13 @@ func _cartao_tropa(id: String, largura: int = 280) -> PanelContainer:
 func _cartao_skin(id: String, largura: int = 280) -> PanelContainer:
 	var d: Dictionary = Dados.SKINS[id]
 	var linhas: Array = ["Muda a cor da nave e das tropas do jogador."]
+	# Skin por conquista (v9): trancada até cumprir o requisito,
+	# com o requisito escrito na carta; depois, equipa sem custo.
+	if Dados.SKINS_CONQUISTA.has(id) and not Jogo.possui("skin", id):
+		var req: Dictionary = Dados.SKINS_CONQUISTA[id]
+		linhas.append("🔒 Desbloqueada por conquista")
+		linhas.append("Requisito: %s" % String(req["requisito"]))
+		return _cartao_base(String(d["nome"]), "Visual por código, sem arquivos.", linhas, 0, "skin", id, largura, Color(d["cor"]), true)
 	return _cartao_base(String(d["nome"]), "Visual por código, sem arquivos.", linhas, int(d["preco"]), "skin", id, largura, Color(d["cor"]))
 
 ## Cartão de melhoria permanente (v6): mostra o nível atual (Nv x/5),

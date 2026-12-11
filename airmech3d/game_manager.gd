@@ -119,6 +119,27 @@ var desafio_progresso: int = 0
 var desafio_resgatado: bool = false
 # Teste: força a semana atual ("" = semana real do sistema).
 var semana_forcada: String = ""
+# Torneio / liga (v9): 5 rodadas contra a IA, numa sessão só.
+# torneio_rodada é a rodada atual (1-5); torneios_vencidos conta
+# os torneios completos (persistido, para a conquista).
+var torneio_ativo: bool = false
+var torneio_rodada: int = 1
+var torneios_vencidos: int = 0
+# Dificuldade da partida atual (v9): quando não está vazia, vale
+# para a batalha em curso (rodada do torneio ou mapa personalizado)
+# sem mudar a dificuldade salva do jogador.
+var dificuldade_override: String = ""
+# Dificuldade da última partida terminada (v9): terminar() guarda
+# aqui a dificuldade efetiva ANTES de encerrar o torneio (que limpa
+# o override) — a tela de fim mostra a dificuldade real da partida,
+# não a salva (a 5ª rodada do torneio é Difícil mesmo com Normal salvo).
+var dificuldade_ultima: String = ""
+# Mapa personalizado do editor (v9): tema, neutras (0/2/4),
+# dificuldade e colina. Persistido no config (1 slot).
+var mapa_personalizado: Dictionary = {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false}
+# Vitória pela colina (v9): a tela de fim usa para o subtítulo
+# ("segurou a colina por 60 s") em vez de "base destruída".
+var fim_por_colina: bool = false
 # Opções (v7): volumes separados e teclas do P1 (remapeáveis).
 var volume_musica: float = 0.8
 var volume_efeitos: float = 0.8
@@ -298,6 +319,19 @@ func _carregar_config() -> void:
 		desafio_id = String(cfg.get_value("desafio", "id", ""))
 		desafio_progresso = int(cfg.get_value("desafio", "progresso", 0))
 		desafio_resgatado = bool(cfg.get_value("desafio", "resgatado", false))
+		# Torneio (v9): torneios completos (persistido, conquista).
+		torneios_vencidos = int(cfg.get_value("conquistas", "torneios_vencidos", 0))
+		# Mapa personalizado do editor (v9): 1 slot salvo.
+		mapa_personalizado = Dictionary(cfg.get_value("personalizado", "mapa", {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false}))
+		for chave in ["tema", "neutras", "dificuldade", "colina"]:
+			if not mapa_personalizado.has(chave):
+				mapa_personalizado[chave] = {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false}[chave]
+		if not Terreno.TEMAS.has(String(mapa_personalizado["tema"])):
+			mapa_personalizado["tema"] = "planicie"
+		if int(mapa_personalizado["neutras"]) not in Dados.EDITOR_NEUTRAS_OPCOES:
+			mapa_personalizado["neutras"] = 2
+		if not Dados.DIFICULDADES.has(String(mapa_personalizado["dificuldade"])):
+			mapa_personalizado["dificuldade"] = "normal"
 	_validar_progresso()
 	verificar_missoes_dia()
 	verificar_desafio_semana()
@@ -362,6 +396,8 @@ func salvar_config() -> void:
 	cfg.set_value("conquistas", "rainha_derrotados", rainha_derrotados)
 	cfg.set_value("conquistas", "tita_derrotados", tita_derrotados)
 	cfg.set_value("conquistas", "vitorias_dificil", vitorias_dificil)
+	cfg.set_value("conquistas", "torneios_vencidos", torneios_vencidos)
+	cfg.set_value("personalizado", "mapa", mapa_personalizado)
 	cfg.set_value("progresso", "xp", xp)
 	cfg.set_value("melhorias", "niveis", melhorias)
 	cfg.set_value("desafio", "semana", desafio_semana)
@@ -425,6 +461,9 @@ func verificar_conquistas() -> void:
 			if _valor_conquista(String(d["tipo"]), String(d["chave"])) >= int(d["meta"]):
 				_desbloquear_conquista(id)
 				mudou = true
+	# Skins por conquista (v9): a conquista nova pode desbloquear
+	# uma skin (ex.: derrotar o Destruidor libera a skin Caçador).
+	verificar_skins_conquista()
 
 func _valor_conquista(tipo: String, chave: String) -> int:
 	if tipo == "estat":
@@ -438,6 +477,8 @@ func _valor_conquista(tipo: String, chave: String) -> int:
 			return tita_derrotados
 		"vitorias_dificil":
 			return vitorias_dificil
+		"torneios_vencidos":
+			return torneios_vencidos
 		"naves":
 			return naves_possuidas.size()
 		"moedas":
@@ -678,18 +719,143 @@ func _progredir_missao(id: String, valor: int) -> void:
 	verificar_conquistas()
 	salvar_config()
 
+## Dificuldade efetiva da partida (v9): o override da rodada do
+## torneio ou do mapa personalizado vale para a batalha em curso
+## sem mudar a dificuldade salva do jogador.
+func dificuldade_efetiva() -> String:
+	if dificuldade_override != "" and Dados.DIFICULDADES.has(dificuldade_override):
+		return dificuldade_override
+	return dificuldade
+
 ## Multiplicadores da dificuldade ativa (spawn, HP e dano da IA).
 func dif_spawn_mult() -> float:
-	return float(Dados.DIFICULDADES[dificuldade]["spawn_mult"])
+	return float(Dados.DIFICULDADES[dificuldade_efetiva()]["spawn_mult"])
 
 func dif_hp_mult() -> float:
-	return float(Dados.DIFICULDADES[dificuldade]["hp_mult"])
+	return float(Dados.DIFICULDADES[dificuldade_efetiva()]["hp_mult"])
 
 func dif_dano_mult() -> float:
-	return float(Dados.DIFICULDADES[dificuldade]["dano_mult"])
+	return float(Dados.DIFICULDADES[dificuldade_efetiva()]["dano_mult"])
 
 func nome_dificuldade() -> String:
-	return String(Dados.DIFICULDADES[dificuldade]["nome"])
+	return String(Dados.DIFICULDADES[dificuldade_efetiva()]["nome"])
+
+## --- Dados da batalha atual (v9) ---
+
+## Tema da batalha: o do mapa da campanha ou o do mapa personalizado.
+func tema_batalha() -> String:
+	if modo == "personalizado":
+		return String(mapa_personalizado.get("tema", "planicie"))
+	return String(Dados.MAPAS.get(mapa_id, Dados.MAPAS["mapa1"])["tema"])
+
+## Posições das bases neutras da batalha (vazio no personalizado
+## com 0 neutras; as do mapa da campanha, nos outros modos).
+func neutras_batalha() -> Array:
+	if modo == "personalizado":
+		match int(mapa_personalizado.get("neutras", 2)):
+			0:
+				return []
+			4:
+				return Dados.EDITOR_NEUTRAS_4.duplicate()
+			_:
+				return Dados.EDITOR_NEUTRAS_2.duplicate()
+	var d: Dictionary = Dados.MAPAS.get(mapa_id, Dados.MAPAS["mapa1"])
+	return (d["neutras"] as Array).duplicate()
+
+## A batalha tem Rei da Colina? Modo "colina" ou personalizado com
+## a colina ativada (no versus, o modo é "colina_versus" e vira
+## "colina" com a flag versus — o colina_batalha() cobre).
+func colina_batalha() -> bool:
+	if modo == "colina":
+		return true
+	if modo == "personalizado":
+		return bool(mapa_personalizado.get("colina", false))
+	return false
+
+## Multiplicador de HP das tropas inimigas do mapa (1.0 no
+## personalizado; a dificuldade entra pelo override).
+func hp_mult_mapa() -> float:
+	if modo == "personalizado":
+		return 1.0
+	return float(Dados.MAPAS.get(mapa_id, Dados.MAPAS["mapa1"])["hp_mult_inimigo"])
+
+## Intervalo base de spawn da IA (o da campanha, ou 6 s nos outros).
+func intervalo_ia_mapa() -> float:
+	if modo == "campanha":
+		return float(Dados.MAPAS.get(mapa_id, Dados.MAPAS["mapa1"])["intervalo_ia"])
+	return 6.0
+
+## --- Torneio / liga (v9) ---
+
+## Começa o torneio do zero: rodada 1, Fácil no Mapa 1.
+func iniciar_torneio() -> void:
+	torneio_ativo = true
+	torneio_rodada = 1
+	_iniciar_rodada_torneio()
+
+## Configura a rodada atual (mapa + dificuldade da rodada) e abre
+## a batalha no modo "torneio". O override é aplicado DEPOIS de
+## iniciar_partida (que limpa o override da partida anterior).
+func _iniciar_rodada_torneio() -> void:
+	var idx := clampi(torneio_rodada - 1, 0, Dados.TORNEIO_RODADAS.size() - 1)
+	var rodada: Dictionary = Dados.TORNEIO_RODADAS[idx]
+	iniciar_partida("torneio", String(rodada["mapa"]))
+	dificuldade_override = String(rodada["dificuldade"])
+
+## Avança para a próxima rodada (chamado pela tela de intervalo).
+func proxima_rodada_torneio() -> void:
+	torneio_rodada += 1
+	_iniciar_rodada_torneio()
+
+## Encerra o torneio sem prêmio (desistir no intervalo ou fechar).
+func encerrar_torneio() -> void:
+	torneio_ativo = false
+	dificuldade_override = ""
+
+## Definição da rodada atual (ou {} fora do torneio).
+func rodada_torneio_info() -> Dictionary:
+	if not torneio_ativo:
+		return {}
+	var idx := clampi(torneio_rodada - 1, 0, Dados.TORNEIO_RODADAS.size() - 1)
+	return Dados.TORNEIO_RODADAS[idx]
+
+## --- Mapa personalizado (v9) ---
+
+## Abre a batalha no mapa personalizado do editor (dificuldade do
+## mapa vale só para a partida, via override aplicado depois de
+## iniciar_partida, que limpa o override da partida anterior).
+func iniciar_personalizado() -> void:
+	iniciar_partida("personalizado", "mapa1")
+	dificuldade_override = String(mapa_personalizado.get("dificuldade", "normal"))
+
+## --- Skins por conquista (v9) ---
+
+## Desbloqueia as skins por conquista/patente já cumpridas (quem
+## cumpriu antes da v9 ganha a skin na hora). Idempotente: nunca
+## desbloqueia duas vezes. Chamado ao carregar e ao abrir a loja.
+func verificar_skins_conquista() -> void:
+	for id in Dados.SKINS_CONQUISTA.keys():
+		if skins_possuidas.has(id):
+			continue
+		var req: Dictionary = Dados.SKINS_CONQUISTA[id]
+		var cumprido := false
+		if String(req["tipo"]) == "conquista":
+			cumprido = conquistas_desbloqueadas.has(String(req["id"]))
+		elif String(req["tipo"]) == "patente":
+			cumprido = indice_patente() >= _indice_patente_nome(String(req["id"]))
+		if cumprido:
+			skins_possuidas.append(id)
+			var nome_skin := String(Dados.SKINS[id]["nome"])
+			_fila_avisos.append("🎨 Nova skin desbloqueada: %s!" % nome_skin)
+			Sons.tocar("desbloqueio")
+			salvar_config()
+
+## Índice de uma patente pelo nome (-1 se não existir).
+func _indice_patente_nome(nome: String) -> int:
+	for i in range(Dados.PATENTES.size()):
+		if String(Dados.PATENTES[i]["nome"]) == nome:
+			return i
+	return -1
 
 func aplicar_volume() -> void:
 	if volume <= 0.01:
@@ -770,6 +936,12 @@ func redefinir_progresso() -> void:
 	desafio_progresso = 0
 	desafio_resgatado = false
 	semana_forcada = ""
+	torneio_ativo = false
+	torneio_rodada = 1
+	torneios_vencidos = 0
+	dificuldade_override = ""
+	mapa_personalizado = {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false}
+	fim_por_colina = false
 	_fila_avisos.clear()
 	data_forcada = ""
 
@@ -795,6 +967,10 @@ func possui(tipo: String, id: String) -> bool:
 
 func comprar(tipo: String, id: String) -> bool:
 	if possui(tipo, id):
+		return false
+	# Skin por conquista (v9): não é comprada — só equipa depois
+	# de cumprir o requisito (verificar_skins_conquista desbloqueia).
+	if tipo == "skin" and Dados.SKINS_CONQUISTA.has(id) and not skins_possuidas.has(id):
 		return false
 	var preco := preco_de(tipo, id)
 	if preco <= 0 or moedas < preco:
@@ -832,6 +1008,11 @@ func mapa_desbloqueado(id: String) -> bool:
 # --- Partida ---
 
 func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = false) -> void:
+	# A dificuldade da partida começa limpa (v9): a rodada do
+	# torneio e o mapa personalizado reaplicam o override delas
+	# DEPOIS desta chamada — sem isso, o Difícil do mapa
+	# personalizado vazava para a próxima batalha qualquer.
+	dificuldade_override = ""
 	modo = novo_modo
 	# "colina_versus" (v8): Rei da Colina entre 2 jogadores — o modo
 	# é "colina" e a flag versus liga os controles do P2.
@@ -840,7 +1021,13 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = f
 		modo = "colina"
 	dois_jogadores = novo_modo == "cooperativo"
 	mapa_id = novo_mapa_id
-	mapa = String(Dados.MAPAS[mapa_id]["nome"]) if Dados.MAPAS.has(mapa_id) else "Planície"
+	if novo_modo == "personalizado":
+		# Mapa personalizado (v9): o nome é "Personalizado"; o tema
+		# e as neutras vêm de mapa_personalizado (tema_batalha()).
+		mapa = "Personalizado"
+	else:
+		mapa = String(Dados.MAPAS[mapa_id]["nome"]) if Dados.MAPAS.has(mapa_id) else "Planície"
+	fim_por_colina = false
 	energia = ENERGIA_INICIAL
 	energia_p2 = ENERGIA_INICIAL
 	versus_vencedor = 0
@@ -941,6 +1128,9 @@ func terminar(resultado: String) -> void:
 		return
 	ultimo_resultado = resultado
 	var vitoria := resultado == "vitoria"
+	# Guarda a dificuldade real da partida (v9): encerrar_torneio()
+	# abaixo limpa o override, e a tela de fim lê daqui.
+	dificuldade_ultima = dificuldade_efetiva()
 	if modo == "sobrevivencia":
 		# Sobrevivência: +20 por onda sobrevivida; +100 ao vencer a 10ª.
 		moedas_ganhas = Dados.MOEDAS_POR_ONDA * ondas_sobrevividas
@@ -950,6 +1140,11 @@ func terminar(resultado: String) -> void:
 		# Recompensa em moedas: vitória 100 / derrota 25 + 15 por base
 		# neutra capturada na partida.
 		moedas_ganhas = (MOEDAS_VITORIA if vitoria else MOEDAS_DERROTA) + MOEDAS_POR_NEUTRA * neutras_capturadas
+	# Torneio (v9): vencer a 5ª rodada paga +500 moedas e conta o
+	# torneio completo (conquista "Campeão do Torneio").
+	if modo == "torneio" and vitoria and torneio_rodada >= Dados.TORNEIO_RODADAS.size():
+		moedas_ganhas += Dados.TORNEIO_PREMIO
+		torneios_vencidos += 1
 	moedas += moedas_ganhas
 	# XP da partida (v8): vitória +100 / derrota +30, +10 por onda
 	# sobrevivida, +15 por base neutra capturada. O chefe dá +150
@@ -983,8 +1178,10 @@ func terminar(resultado: String) -> void:
 		if proximo != "" and not mapas_desbloqueados.has(proximo):
 			mapas_desbloqueados.append(proximo)
 			desbloqueou_mapa = proximo
-	# Conquista "Difícil é Fácil": vencer qualquer modo no Difícil.
-	if vitoria and dificuldade == "dificil":
+	# Conquista "Difícil é Fácil": vencer qualquer modo no Difícil
+	# (vale a dificuldade efetiva: a rodada do torneio ou o mapa
+	# personalizado podem ser Difícil sem mudar a salva).
+	if vitoria and dificuldade_efetiva() == "dificil":
 		vitorias_dificil += 1
 		_progredir_desafio("vencer_dificil", 1)
 	# Desafio semanal (v7): neutras da partida e melhor sequência.
@@ -993,6 +1190,10 @@ func terminar(resultado: String) -> void:
 	# Versus (v7): o vencedor é quem destruiu a base do outro.
 	if versus:
 		versus_vencedor = 1 if vitoria else 2
+	# Fim do torneio (v9): a 5ª rodada vencida ou qualquer derrota
+	# encerra a sessão — o intervalo só aparece entre rodadas.
+	if modo == "torneio" and (not vitoria or torneio_rodada >= Dados.TORNEIO_RODADAS.size()):
+		encerrar_torneio()
 	verificar_conquistas()
 	salvar_config()
 	moedas_mudaram.emit(moedas)

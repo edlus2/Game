@@ -277,7 +277,7 @@ func _construir_colina() -> void:
 	_rotulo_colina.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	_rotulo_colina.add_theme_constant_override("shadow_offset_x", 2)
 	_rotulo_colina.add_theme_constant_override("shadow_offset_y", 2)
-	_rotulo_colina.visible = Jogo.modo == "colina"
+	_rotulo_colina.visible = Jogo.colina_batalha()
 	add_child(_rotulo_colina)
 
 ## Treino / sandbox (v8): painel no canto superior esquerdo com a
@@ -509,7 +509,7 @@ func atualizar() -> void:
 		else:
 			_painel_chefe.visible = false
 	# Rei da Colina (v8): tempo acumulado de cada lado.
-	if _rotulo_colina != null and Jogo.modo == "colina":
+	if _rotulo_colina != null and Jogo.colina_batalha():
 		_rotulo_colina.visible = true
 		_rotulo_colina.text = "COLINA  •  AZUL %ds  ×  VERMELHO %ds" % [int(batalha.tempo_colina[0]), int(batalha.tempo_colina[1])]
 	# Indicador da Sobrevivência.
