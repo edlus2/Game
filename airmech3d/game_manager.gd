@@ -222,12 +222,97 @@ func _ready() -> void:
 	# O config vem antes das ações: os controles do P1 (remapeáveis)
 	# já nascem com as teclas salvas, não com o padrão.
 	_carregar_config()
-	# Tema visual v13: botões com brilho no hover e painéis com
-	# moldura dourada dupla em todas as telas (só aparência).
+	# Sistema de design v18: tema global (botões em degradê com
+	# variantes, painéis arredondados, sliders e menus na mesma cara).
 	get_tree().root.theme = EstiloVisual.criar_tema_global()
+	_instalar_ui_pro()
 	_definir_acoes()
 	aplicar_volume()
 	aplicar_qualidade()
+
+# --- Interface profissional (v18) -----------------------------------
+# Todo botão do jogo ganha hover animado (leve escala) + som discreto
+# de passar o mouse, e toda troca de tela entra com um fade rápido.
+# Fica aqui no autoload para valer em todas as telas sem remendo.
+var _fade_retangulo: ColorRect = null
+var _cena_anterior: Node = null
+var _ultimo_hover_msec := 0
+
+func _instalar_ui_pro() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var camada := CanvasLayer.new()
+	camada.name = "TransicaoV18"
+	camada.layer = 120
+	camada.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(camada)
+	_fade_retangulo = ColorRect.new()
+	_fade_retangulo.name = "FadeTransicaoV18"
+	_fade_retangulo.color = Color(0.01, 0.02, 0.05, 1.0)
+	_fade_retangulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade_retangulo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	camada.add_child(_fade_retangulo)
+	get_tree().node_added.connect(_ao_no_adicionado)
+	# Abertura do jogo: entra do escuro.
+	_apagar_fade.call_deferred(0.45)
+
+func _apagar_fade(duracao: float) -> void:
+	if _fade_retangulo == null:
+		return
+	var tween := create_tween()
+	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tween.tween_property(_fade_retangulo, "color:a", 0.0, duracao).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+func _verificar_transicao() -> void:
+	var cena := get_tree().current_scene
+	if cena != _cena_anterior:
+		var primeira := _cena_anterior == null
+		_cena_anterior = cena
+		if not primeira and cena != null and _fade_retangulo != null:
+			_fade_retangulo.color.a = 0.85
+			_apagar_fade(0.28)
+
+func _ao_no_adicionado(no: Node) -> void:
+	if no is BaseButton and not no.has_meta("ui_pro"):
+		no.set_meta("ui_pro", true)
+		var botao := no as BaseButton
+		botao.mouse_entered.connect(_ao_hover_botao.bind(botao))
+		botao.mouse_exited.connect(_ao_sair_botao.bind(botao))
+		botao.button_down.connect(_ao_apertar_botao.bind(botao))
+		botao.button_up.connect(_ao_soltar_botao.bind(botao))
+
+func _animar_escala(botao: BaseButton, escala: float) -> void:
+	if botao == null or not is_instance_valid(botao):
+		return
+	botao.pivot_offset = botao.size * 0.5
+	if botao.has_meta("tween_ui"):
+		var antigo: Variant = botao.get_meta("tween_ui")
+		if antigo is Tween and (antigo as Tween).is_valid():
+			(antigo as Tween).kill()
+	var tween := botao.create_tween()
+	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tween.tween_property(botao, "scale", Vector2(escala, escala), 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	botao.set_meta("tween_ui", tween)
+
+func _ao_hover_botao(botao: BaseButton) -> void:
+	if botao.disabled:
+		return
+	_animar_escala(botao, 1.03)
+	var agora := Time.get_ticks_msec()
+	if agora - _ultimo_hover_msec >= 70:
+		_ultimo_hover_msec = agora
+		var sons := get_node_or_null("/root/Sons")
+		if sons != null and sons.has_method("tocar"):
+			sons.tocar("hover")
+
+func _ao_sair_botao(botao: BaseButton) -> void:
+	_animar_escala(botao, 1.0)
+
+func _ao_apertar_botao(botao: BaseButton) -> void:
+	if not botao.disabled:
+		_animar_escala(botao, 0.96)
+
+func _ao_soltar_botao(botao: BaseButton) -> void:
+	_animar_escala(botao, 1.03 if botao.is_hovered() and not botao.disabled else 1.0)
 
 ## Ações de entrada. As do P1 vêm de controles_p1 (remapeáveis, v7);
 ## as do P2 são fixas (setas/ENTER/7/8/9/,/./). As ações "mover_*"
@@ -594,6 +679,7 @@ func salvar_config() -> void:
 ## Fila de avisos: um por vez, 4 s cada, no topo da tela, em
 ## qualquer cena (menu, loja, batalha ou fim de partida).
 func _process(delta: float) -> void:
+	_verificar_transicao()
 	if _aviso_no != null:
 		_aviso_tempo -= delta
 		_aviso_idade += delta

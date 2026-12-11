@@ -23,12 +23,10 @@ func _ready() -> void:
 	v.custom_minimum_size = Vector2(760, 0)
 	v.add_theme_constant_override("separation", 18)
 	centro.add_child(v)
-	var titulo := Label.new()
+	var titulo := EstiloVisual.titulo_tela("", 32)
 	titulo.name = "TituloHistoria"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 34)
-	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(titulo)
+	v.add_child(EstiloVisual.linha_decorativa(460.0))
 	if Jogo.historia_modo == "final":
 		titulo.text = "A GUERRA ACABOU"
 		_falas = Dados.historia_final()
@@ -47,14 +45,24 @@ func _ready() -> void:
 	v.add_child(h)
 	_retrato_azul = _criar_retrato(Color(0.25, 0.55, 1.0), Color(0.85, 0.9, 1.0), "AZUL")
 	_retrato_vermelha = _criar_retrato(Color(0.85, 0.2, 0.15), Color(1.0, 0.85, 0.8), "VERMELHA")
-	h.add_child(_retrato_azul)
-	h.add_child(_retrato_vermelha)
+	for retrato in [_retrato_azul, _retrato_vermelha]:
+		# Moldura de cartão em volta de cada retrato (v18).
+		var moldura := PanelContainer.new()
+		EstiloVisual.aplicar_cartao(moldura)
+		moldura.add_child(retrato)
+		h.add_child(moldura)
+	# Balão de fala em painel (v18).
+	var balao := PanelContainer.new()
+	balao.custom_minimum_size = Vector2(0, 96)
+	EstiloVisual.aplicar_moldura(balao)
+	v.add_child(balao)
 	_rotulo_fala = Label.new()
 	_rotulo_fala.name = "FalaHistoria"
 	_rotulo_fala.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_fala.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_rotulo_fala.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rotulo_fala.add_theme_font_size_override("font_size", 22)
-	v.add_child(_rotulo_fala)
+	balao.add_child(_rotulo_fala)
 	var botoes := HBoxContainer.new()
 	botoes.alignment = BoxContainer.ALIGNMENT_CENTER
 	botoes.add_theme_constant_override("separation", 20)
@@ -64,6 +72,7 @@ func _ready() -> void:
 	_botao_proximo.text = "CONTINUAR ▸"
 	EstiloVisual.aplicar_icone(_botao_proximo, "avancar", 20)
 	_botao_proximo.custom_minimum_size = Vector2(220, 52)
+	EstiloVisual.aplicar_variante(_botao_proximo, "primario")
 	_botao_proximo.add_theme_font_size_override("font_size", 20)
 	_botao_proximo.pressed.connect(_ao_proximo)
 	botoes.add_child(_botao_proximo)

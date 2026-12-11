@@ -15,11 +15,7 @@ static func construir() -> PanelContainer:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	painel.add_child(v)
-	var titulo := Label.new()
-	titulo.text = "CONFIGURAÇÕES"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 22)
-	v.add_child(titulo)
+	v.add_child(EstiloVisual.cabecalho_secao("CONFIGURAÇÕES", 18))
 	var rot_vol := Label.new()
 	rot_vol.text = "Volume"
 	v.add_child(rot_vol)
@@ -64,6 +60,7 @@ static func construir() -> PanelContainer:
 	var fechar := Button.new()
 	fechar.text = "FECHAR"
 	fechar.custom_minimum_size = Vector2(0, 44)
+	EstiloVisual.aplicar_variante(fechar, "primario")
 	fechar.pressed.connect(func() -> void: painel.hide())
 	v.add_child(fechar)
 	return painel

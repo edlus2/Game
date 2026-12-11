@@ -62,6 +62,7 @@ func _ready() -> void:
 	var vitoria := Jogo.ultimo_resultado == "vitoria"
 	if _celebrando:
 		var trofeu := EstiloVisual.TrofeuAnimado.new()
+		trofeu.custom_minimum_size = Vector2(180, 86)
 		trofeu.name = "TrofeuVitoriaV14"
 		trofeu.set_meta("brilho_girando", true)
 		conteudo.add_child(trofeu)
@@ -93,12 +94,14 @@ func _ready() -> void:
 		titulo.text = "VITÓRIA!" if vitoria else "DERROTA"
 		titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if vitoria else Color(1.0, 0.35, 0.25))
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 38)
+	titulo.add_theme_font_override("font", EstiloVisual.fonte_espacada(2))
+	titulo.add_theme_font_size_override("font_size", 36)
 	if not _celebrando and Jogo.ultimo_resultado != "empate":
 		titulo.add_theme_color_override("font_shadow_color", Color(0.45, 0.0, 0.0, 0.95))
 		titulo.add_theme_constant_override("shadow_offset_x", 4)
 		titulo.add_theme_constant_override("shadow_offset_y", 4)
 	conteudo.add_child(titulo)
+	conteudo.add_child(EstiloVisual.linha_decorativa(460.0))
 	var subt := Label.new()
 	if Jogo.modo == "torneio_versus" and Jogo.torneio_versus_campeao > 0:
 		subt.text = "Placar final: P1 %d × %d P2 — campeão do Torneio Versus 2P!" % [Jogo.torneio_versus_placar_p1, Jogo.torneio_versus_placar_p2]
@@ -246,6 +249,14 @@ func _ready() -> void:
 			linhas.append("XP ganho: +%d  •  Patente: %s (%d/%d XP)" % [Jogo.xp_ganho_partida, String(prog["nome"]), int(prog["xp_atual"]), int(prog["xp_proximo"])])
 	for nome_patente in Jogo.patentes_subidas_partida:
 		linhas.append("⭐ Nova patente: %s! +100 moedas" % nome_patente)
+	# Cartão de estatísticas (v18): números agrupados num painel.
+	var painel_stats := PanelContainer.new()
+	painel_stats.custom_minimum_size = Vector2(600, 0)
+	EstiloVisual.aplicar_cartao(painel_stats)
+	conteudo.add_child(painel_stats)
+	var caixa_stats := VBoxContainer.new()
+	caixa_stats.add_theme_constant_override("separation", 4)
+	painel_stats.add_child(caixa_stats)
 	var indice_linha := 0
 	for linha in linhas:
 		var l := Label.new()
@@ -255,7 +266,7 @@ func _ready() -> void:
 		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas") or String(linha).begins_with("Capítulo") or String(linha).begins_with("Recompensa") or String(linha).begins_with("Novo capítulo") or String(linha).begins_with("Você completou") or String(linha).begins_with("Missão") or String(linha).begins_with("🏆") or String(linha).begins_with("Destaque") or String(linha).begins_with("XP ganho") or String(linha).begins_with("⭐"):
 			l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		l.modulate.a = 0.0
-		conteudo.add_child(l)
+		caixa_stats.add_child(l)
 		_itens_entrada.append({"controle": l, "atraso": 0.25 + float(indice_linha) * 0.16})
 		# Barra animada nas estatísticas numéricas (só enfeite: o
 		# número do texto continua sendo o valor oficial).
@@ -272,7 +283,7 @@ func _ready() -> void:
 			barra.definir(0.0, float(dados_barra[1]))
 			barra.modulate.a = 0.0
 			centro_barra.add_child(barra)
-			conteudo.add_child(centro_barra)
+			caixa_stats.add_child(centro_barra)
 			_itens_entrada.append({"controle": barra, "atraso": 0.32 + float(indice_linha) * 0.16})
 			_barras_stats.append({"barra": barra, "valor": float(dados_barra[0]), "maximo": float(dados_barra[1]), "atraso": 0.32 + float(indice_linha) * 0.16})
 		indice_linha += 1
@@ -282,6 +293,7 @@ func _ready() -> void:
 		b_inf.text = "CONTINUAR (INFINITO)"
 		EstiloVisual.aplicar_icone(b_inf, "avancar", 20)
 		b_inf.custom_minimum_size = Vector2(380, 40)
+		EstiloVisual.aplicar_variante(b_inf, "dourado")
 		b_inf.add_theme_font_size_override("font_size", 19)
 		b_inf.pressed.connect(_ao_continuar_infinito)
 		botoes.add_child(b_inf)
@@ -289,6 +301,7 @@ func _ready() -> void:
 	b_novo.text = "TENTAR DE NOVO" if (Jogo.modo == "missao" and not vitoria) else "JOGAR NOVAMENTE"
 	EstiloVisual.aplicar_icone(b_novo, "jogar", 20)
 	b_novo.custom_minimum_size = Vector2(380, 40)
+	EstiloVisual.aplicar_variante(b_novo, "primario")
 	b_novo.add_theme_font_size_override("font_size", 19)
 	b_novo.pressed.connect(_ao_jogar_novamente)
 	botoes.add_child(b_novo)

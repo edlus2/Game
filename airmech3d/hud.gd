@@ -7,7 +7,9 @@ const EstiloVisual := preload("res://estilo_visual.gd")
 class Minimapa extends Control:
 	var batalha: Batalha = null
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.07, 0.11, 0.92))
+		for i in range(24):
+			var t := float(i) / 23.0
+			draw_rect(Rect2(0, size.y * float(i) / 24.0, size.x, size.y / 24.0 + 1.0), Color(0.07, 0.11, 0.19, 0.94).lerp(Color(0.03, 0.05, 0.10, 0.94), t))
 		# Grade tática + estradas entre bases (v13).
 		for i in range(1, 8):
 			var x := size.x * float(i) / 8.0
@@ -76,6 +78,9 @@ var _rotulo_dica: Label
 var _rotulo_colina: Label = null # Rei da Colina (v8): tempo de cada lado.
 var _rotulo_bandeira: Label = null # Captura a Bandeira (v16): placar + seta.
 var _combo_treino: OptionButton = null # Treino (v8): tipo do inimigo de teste.
+var _recargas_cartoes: Array = [] # Overlay de cooldown das cartas (v18).
+var _recargas_poderes: Dictionary = {}
+var _caixa_pausa: PanelContainer = null
 var _painel_pausa: Control
 var _painel_config: PanelContainer
 var _minimapa: Minimapa
@@ -99,9 +104,11 @@ func setup(ref: Batalha) -> void:
 ## O CanvasLayer não herda o tema global da janela: aplica o estilo
 ## v13 (botões com brilho + moldura dourada) em tudo que já existe.
 func _aplicar_tema_v13(no: Node) -> void:
-	if no is Button:
+	# Só preenche quem ainda não tem variante/painel próprio (v18):
+	# transformar primário, sair em perigo etc. ficam como estão.
+	if no is Button and not no.has_meta("variante_ui"):
 		EstiloVisual.estilizar_botao(no as Button)
-	elif no is PanelContainer:
+	elif no is PanelContainer and not no.has_meta("painel_ui"):
 		EstiloVisual.aplicar_moldura(no as PanelContainer)
 	for filho in no.get_children():
 		_aplicar_tema_v13(filho)
@@ -132,7 +139,9 @@ func _construir_topo() -> void:
 	h.add_child(_retrato_nave)
 	var rot := Label.new()
 	rot.text = "ENERGIA"
-	rot.add_theme_font_size_override("font_size", 18)
+	rot.add_theme_font_override("font", EstiloVisual.fonte_espacada(1))
+	rot.add_theme_font_size_override("font_size", 17)
+	rot.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	h.add_child(rot)
 	_barra_energia = EstiloVisual.BarraGradiente.new()
 	_barra_energia.name = "BarraEnergiaGradienteV14"
@@ -194,11 +203,13 @@ func _construir_deck() -> void:
 		b.pressed.connect(func() -> void: _ao_clicar_carta(idx))
 		h.add_child(b)
 		_cartoes.append(b)
+		_recargas_cartoes.append(_criar_overlay_recarga(b))
 	# Transformação nave <-> mech (tecla remapeável do P1) — também clicável.
 	_botao_transformar = Button.new()
 	_botao_transformar.custom_minimum_size = Vector2(170, 86)
 	EstiloVisual.aplicar_icone(_botao_transformar, "transformar", 24)
 	_botao_transformar.add_theme_font_size_override("font_size", 15)
+	EstiloVisual.aplicar_variante(_botao_transformar, "primario")
 	_botao_transformar.pressed.connect(_ao_clicar_transformar)
 	h.add_child(_botao_transformar)
 	# Cooperativo e versus (v6/v7): segundo botão de transformar, para o P2.
@@ -207,6 +218,7 @@ func _construir_deck() -> void:
 		_botao_transformar2.custom_minimum_size = Vector2(170, 86)
 		EstiloVisual.aplicar_icone(_botao_transformar2, "transformar", 24)
 		_botao_transformar2.add_theme_font_size_override("font_size", 15)
+		EstiloVisual.aplicar_variante(_botao_transformar2, "perigo")
 		_botao_transformar2.pressed.connect(_ao_clicar_transformar2)
 		h.add_child(_botao_transformar2)
 		# Dica dos controles do P2, abaixo da barra superior.
@@ -214,9 +226,10 @@ func _construir_deck() -> void:
 		_rotulo_p2.text = "P2: SETAS • ENTER transforma • 7/8/9 tropas • , . / poderes"
 		_rotulo_p2.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		_rotulo_p2.offset_left = 12
-		_rotulo_p2.offset_top = 58
+		_rotulo_p2.offset_top = 60
 		_rotulo_p2.add_theme_font_size_override("font_size", 14)
 		_rotulo_p2.add_theme_color_override("font_color", Color(0.4, 0.95, 0.5))
+		EstiloVisual.rotulo_pilula(_rotulo_p2)
 		add_child(_rotulo_p2)
 
 ## Poderes especiais (v5, Q/E/F): segunda fileira acima do deck,
@@ -242,6 +255,7 @@ func _construir_poderes() -> void:
 		b.pressed.connect(func() -> void: _ao_clicar_poder(pid))
 		h.add_child(b)
 		_botoes_poderes[id] = b
+		_recargas_poderes[id] = _criar_overlay_recarga(b)
 	_botao_torreta = Button.new()
 	_botao_torreta.custom_minimum_size = Vector2(170, 72)
 	EstiloVisual.aplicar_icone(_botao_torreta, "escudo", 24)
@@ -306,6 +320,7 @@ func _construir_dica() -> void:
 	_rotulo_dica.add_theme_constant_override("shadow_offset_x", 2)
 	_rotulo_dica.add_theme_constant_override("shadow_offset_y", 2)
 	_rotulo_dica.visible = false
+	EstiloVisual.rotulo_pilula(_rotulo_dica)
 	add_child(_rotulo_dica)
 
 func mostrar_dica(texto: String) -> void:
@@ -333,6 +348,7 @@ func _construir_colina() -> void:
 	_rotulo_colina.add_theme_constant_override("shadow_offset_x", 2)
 	_rotulo_colina.add_theme_constant_override("shadow_offset_y", 2)
 	_rotulo_colina.visible = Jogo.colina_batalha()
+	EstiloVisual.rotulo_pilula(_rotulo_colina)
 	add_child(_rotulo_colina)
 
 ## Captura a Bandeira (v16): placar e seta para a bandeira
@@ -351,6 +367,7 @@ func _construir_bandeira() -> void:
 	_rotulo_bandeira.add_theme_constant_override("shadow_offset_x", 2)
 	_rotulo_bandeira.add_theme_constant_override("shadow_offset_y", 2)
 	_rotulo_bandeira.visible = Jogo.modo == "bandeira"
+	EstiloVisual.rotulo_pilula(_rotulo_bandeira)
 	add_child(_rotulo_bandeira)
 
 ## Treino / sandbox (v8): painel no canto superior esquerdo com a
@@ -375,11 +392,7 @@ func _construir_treino() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	margem.add_child(v)
-	var titulo := Label.new()
-	titulo.text = "TREINO — SANDBOX"
-	titulo.add_theme_font_size_override("font_size", 16)
-	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	v.add_child(titulo)
+	v.add_child(EstiloVisual.cabecalho_secao("TREINO — SANDBOX", 15))
 	var dica := Label.new()
 	dica.text = "Sem inimigo, sem derrota.\nEnergia infinita, sem cooldown."
 	dica.add_theme_font_size_override("font_size", 13)
@@ -394,6 +407,7 @@ func _construir_treino() -> void:
 	var b_invocar := Button.new()
 	b_invocar.name = "BotaoInvocarTeste"
 	b_invocar.text = "INVOCAR INIMIGO"
+	EstiloVisual.aplicar_variante(b_invocar, "primario")
 	EstiloVisual.aplicar_icone(b_invocar, "chefe", 20)
 	b_invocar.pressed.connect(_ao_invocar_teste)
 	v.add_child(b_invocar)
@@ -407,6 +421,7 @@ func _construir_treino() -> void:
 	b_sair.name = "BotaoSairTreino"
 	b_sair.text = "SAIR"
 	EstiloVisual.aplicar_icone(b_sair, "sair", 20)
+	EstiloVisual.aplicar_variante(b_sair, "perigo")
 	b_sair.pressed.connect(_ao_clicar_sair)
 	v.add_child(b_sair)
 
@@ -426,10 +441,10 @@ func _ao_resetar_treino() -> void:
 func _construir_minimapa() -> void:
 	var painel := PanelContainer.new()
 	painel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	painel.offset_left = -196
+	painel.offset_left = -208
 	painel.offset_right = -12
 	painel.offset_top = 62
-	painel.offset_bottom = 246
+	painel.offset_bottom = 250
 	add_child(painel)
 	_minimapa = Minimapa.new()
 	_minimapa.custom_minimum_size = Vector2(172, 172)
@@ -446,6 +461,7 @@ func _construir_rotulo_captura() -> void:
 	_rotulo_captura.add_theme_font_size_override("font_size", 20)
 	_rotulo_captura.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	_rotulo_captura.visible = false
+	EstiloVisual.rotulo_pilula(_rotulo_captura)
 	add_child(_rotulo_captura)
 
 ## Indicador da Sobrevivência: onda atual / contagem do preparo.
@@ -459,6 +475,7 @@ func _construir_rotulo_onda() -> void:
 	_rotulo_onda.add_theme_font_size_override("font_size", 20)
 	_rotulo_onda.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	_rotulo_onda.visible = false
+	EstiloVisual.rotulo_pilula(_rotulo_onda)
 	add_child(_rotulo_onda)
 
 func _construir_pausa() -> void:
@@ -474,32 +491,32 @@ func _construir_pausa() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_painel_pausa.add_child(centro)
 	var painel := PanelContainer.new()
-	painel.custom_minimum_size = Vector2(380, 320)
+	painel.custom_minimum_size = Vector2(400, 344)
+	_caixa_pausa = painel
 	centro.add_child(painel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	painel.add_child(v)
-	var titulo := Label.new()
-	titulo.text = "PAUSADO"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 28)
-	v.add_child(titulo)
+	v.add_child(EstiloVisual.titulo_tela("PAUSADO", 30))
+	v.add_child(EstiloVisual.linha_decorativa(300.0))
 	var b_cont := Button.new()
 	b_cont.text = "CONTINUAR"
 	EstiloVisual.aplicar_icone(b_cont, "jogar", 22)
 	b_cont.custom_minimum_size = Vector2(0, 48)
+	EstiloVisual.aplicar_variante(b_cont, "primario")
 	b_cont.pressed.connect(_ao_clicar_pausa)
 	v.add_child(b_cont)
 	var b_conf := Button.new()
 	b_conf.text = "CONFIGURAÇÕES"
 	EstiloVisual.aplicar_icone(b_conf, "opcoes", 22)
 	b_conf.custom_minimum_size = Vector2(0, 48)
-	b_conf.pressed.connect(func() -> void: _painel_config.visible = true)
+	b_conf.pressed.connect(_ao_abrir_config)
 	v.add_child(b_conf)
 	var b_sair := Button.new()
 	b_sair.text = "SAIR PARA O MENU"
 	EstiloVisual.aplicar_icone(b_sair, "sair", 22)
 	b_sair.custom_minimum_size = Vector2(0, 48)
+	EstiloVisual.aplicar_variante(b_sair, "perigo")
 	b_sair.pressed.connect(_ao_clicar_sair)
 	v.add_child(b_sair)
 	_painel_config = ConfigUI.construir()
@@ -550,6 +567,10 @@ func atualizar() -> void:
 			b.add_theme_constant_override("h_separation", 6)
 			b.set_meta("miniatura_tropa", id)
 		b.disabled = cd > 0.0 or Jogo.energia < custo
+		# Carta pronta ganha borda ciano; em recarga, overlay encolhe.
+		EstiloVisual.aplicar_variante(b, "pronto" if not b.disabled else "secundario")
+		if i < _recargas_cartoes.size():
+			_atualizar_overlay_recarga(_recargas_cartoes[i], b, cd / maxf(0.1, float(d["cooldown"])))
 	var mostrando := false
 	for base in batalha.bases:
 		if base != null and is_instance_valid(base) and base.capturando_por >= 0 and base.progresso_captura > 0.05:
@@ -580,6 +601,7 @@ func atualizar() -> void:
 			# Clicável de propósito (como "Sem moedas" na loja): sem
 			# energia ou com a base cheia, o clique toca o som de erro.
 			_botao_torreta.disabled = false
+			EstiloVisual.aplicar_variante(_botao_torreta, "pronto" if estado_torreta == "Pronta" else "secundario")
 		# Poderes especiais (v5): estado no botão (pronto / cooldown / sem energia).
 		for id in _botoes_poderes.keys():
 			var b_poder: Button = _botoes_poderes[id]
@@ -595,6 +617,9 @@ func atualizar() -> void:
 			var tecla_poder := Jogo.tecla_nome_p1(id)
 			b_poder.text = "%s (%s)\n-%d energia\n%s" % [String(d_poder["nome"]).to_upper(), tecla_poder, custo, estado_poder]
 			b_poder.disabled = cd > 0.0 or Jogo.energia < custo
+			EstiloVisual.aplicar_variante(b_poder, "pronto" if not b_poder.disabled else "secundario")
+			if _recargas_poderes.has(id):
+				_atualizar_overlay_recarga(_recargas_poderes[id], b_poder, cd / maxf(0.1, float(d_poder["cd"])))
 	# Barra do chefe (v5/v8): visível enquanto o chefe vive, com o
 	# nome do tipo (Destruidor, Rainha da Colmeia ou Titã de Aço).
 	if _painel_chefe != null:
@@ -677,8 +702,50 @@ func atualizar() -> void:
 
 func mostrar_pausa(mostrar: bool) -> void:
 	_painel_pausa.visible = mostrar
-	if not mostrar and _painel_config != null:
+	if mostrar:
+		# Entrada suave (v18): fade + leve escala do painel.
+		_painel_pausa.modulate.a = 0.0
+		var tween := create_tween()
+		tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tween.tween_property(_painel_pausa, "modulate:a", 1.0, 0.18)
+		if _caixa_pausa != null:
+			_caixa_pausa.pivot_offset = _caixa_pausa.size * 0.5 if _caixa_pausa.size.x > 0.0 else _caixa_pausa.custom_minimum_size * 0.5
+			_caixa_pausa.scale = Vector2(0.96, 0.96)
+			var tween2 := create_tween()
+			tween2.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+			tween2.tween_property(_caixa_pausa, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	elif _painel_config != null:
 		_painel_config.visible = false
+
+func _ao_abrir_config() -> void:
+	if _painel_config == null:
+		return
+	_painel_config.visible = true
+	_painel_config.modulate.a = 0.0
+	var tween := create_tween()
+	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tween.tween_property(_painel_config, "modulate:a", 1.0, 0.18)
+
+## Overlay escuro que encolhe conforme o cooldown passa (v18).
+func _criar_overlay_recarga(botao: Button) -> ColorRect:
+	var overlay := ColorRect.new()
+	overlay.name = "RecargaV18"
+	overlay.color = Color(0.02, 0.03, 0.06, 0.55)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	overlay.offset_top = 0
+	overlay.offset_bottom = 0
+	overlay.visible = false
+	botao.add_child(overlay)
+	return overlay
+
+func _atualizar_overlay_recarga(overlay: ColorRect, botao: Button, fracao: float) -> void:
+	if overlay == null:
+		return
+	var f := clampf(fracao, 0.0, 1.0)
+	overlay.visible = f > 0.01
+	if overlay.visible:
+		overlay.offset_top = -botao.size.y * f
 
 func _ao_clicar_pausa() -> void:
 	Sons.tocar("clique")

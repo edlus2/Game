@@ -86,7 +86,8 @@ class MapaEditor:
 		for d in decoracoes:
 			if d is Dictionary:
 				_desenhar_decoracao(String(Dictionary(d).get("tipo", "")), Vector2(float(Dictionary(d).get("x", 0.0)), float(Dictionary(d).get("z", 0.0))))
-		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.85, 0.3), false, 3.0)
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.92, 0.72, 0.28), false, 3.0)
+		draw_rect(Rect2(Vector2(5, 5), size - Vector2(10, 10)), Color(1.0, 0.88, 0.45, 0.5), false, 1.0)
 
 	func _desenhar_base(pos_mundo: Vector2, cor: Color, rotulo: String) -> void:
 		var p := _mundo_para_tela(pos_mundo)
@@ -95,7 +96,9 @@ class MapaEditor:
 		draw_circle(p, 5.0, Color.WHITE)
 		if rotulo != "":
 			var fonte := get_theme_default_font()
-			draw_string(fonte, p + Vector2(-30, -22), rotulo, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color.WHITE)
+			# Rótulo largo o bastante para "VERMELHO" sem cortar na borda.
+			var x_rotulo := clampf(p.x - 45.0, 2.0, maxf(2.0, size.x - 92.0))
+			draw_string(fonte, Vector2(x_rotulo, p.y - 22), rotulo, HORIZONTAL_ALIGNMENT_CENTER, 90, 13, Color.WHITE)
 
 	func _desenhar_decoracao(tipo: String, pos_mundo: Vector2) -> void:
 		var p := _mundo_para_tela(pos_mundo)
@@ -144,12 +147,7 @@ func _ready() -> void:
 	v.custom_minimum_size = Vector2(552, 0)
 	v.add_theme_constant_override("separation", 5)
 	colunas.add_child(v)
-	var titulo := Label.new()
-	titulo.text = "🗺️ EDITOR DE MAPA AVANÇADO"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 29)
-	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	v.add_child(titulo)
+	v.add_child(EstiloVisual.titulo_tela("🗺️ EDITOR DE MAPA AVANÇADO", 27))
 	var temas: Array = []
 	for id_mapa in Dados.ORDEM_MAPAS:
 		var d_mapa: Dictionary = Dados.MAPAS[id_mapa]
@@ -190,6 +188,7 @@ func _ready() -> void:
 	b_apagar.toggle_mode = true
 	b_apagar.button_group = grupo_paleta
 	b_apagar.custom_minimum_size = Vector2(176, 32)
+	EstiloVisual.aplicar_variante(b_apagar, "perigo")
 	b_apagar.add_theme_font_size_override("font_size", 14)
 	b_apagar.pressed.connect(func() -> void: _ao_ferramenta("apagar"))
 	grade_paleta.add_child(b_apagar)
@@ -197,6 +196,7 @@ func _ready() -> void:
 	b_limpar.name = "BotaoLimparDecoracoesV16"
 	b_limpar.text = "LIMPAR TUDO"
 	b_limpar.custom_minimum_size = Vector2(0, 30)
+	EstiloVisual.aplicar_variante(b_limpar, "perigo")
 	b_limpar.add_theme_font_size_override("font_size", 14)
 	b_limpar.pressed.connect(_ao_limpar)
 	v.add_child(b_limpar)
@@ -235,6 +235,7 @@ func _ready() -> void:
 	EstiloVisual.aplicar_icone(b_jogar, "jogar", 20)
 	b_jogar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b_jogar.custom_minimum_size = Vector2(0, 42)
+	EstiloVisual.aplicar_variante(b_jogar, "primario")
 	b_jogar.add_theme_font_size_override("font_size", 19)
 	b_jogar.pressed.connect(_ao_jogar)
 	linha_botoes.add_child(b_jogar)
@@ -252,18 +253,13 @@ func _ready() -> void:
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.add_theme_font_size_override("font_size", 13)
-	_status.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
+	_status.add_theme_color_override("font_color", EstiloVisual.COR_TEXTO_SEC)
 	v.add_child(_status)
 	var coluna_mapa := VBoxContainer.new()
 	coluna_mapa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	coluna_mapa.add_theme_constant_override("separation", 6)
 	colunas.add_child(coluna_mapa)
-	var titulo_mapa := Label.new()
-	titulo_mapa.text = "CLIQUE NO MAPA PARA COLOCAR A DECORAÇÃO"
-	titulo_mapa.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo_mapa.add_theme_font_size_override("font_size", 16)
-	titulo_mapa.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	coluna_mapa.add_child(titulo_mapa)
+	coluna_mapa.add_child(EstiloVisual.cabecalho_secao("CLIQUE NO MAPA PARA COLOCAR A DECORAÇÃO", 15))
 	_mapa = MapaEditor.new()
 	_mapa.clicou.connect(_ao_clicar_mapa)
 	coluna_mapa.add_child(_mapa)
@@ -271,17 +267,12 @@ func _ready() -> void:
 	_rotulo_contagem.name = "ContagemDecoracoesV16"
 	_rotulo_contagem.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_rotulo_contagem.add_theme_font_size_override("font_size", 14)
-	_rotulo_contagem.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0))
+	_rotulo_contagem.add_theme_color_override("font_color", EstiloVisual.COR_TEXTO_SEC)
 	coluna_mapa.add_child(_rotulo_contagem)
 	_sincronizar_mapa()
 
 func _rotulo_grupo(pai: Control, texto: String) -> void:
-	var l := Label.new()
-	l.text = texto
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 15)
-	l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	pai.add_child(l)
+	pai.add_child(EstiloVisual.cabecalho_secao(texto, 14))
 
 func _criar_grupo(pai: Control, rotulo: String, opcoes: Array, atual: Variant, colunas: int) -> Dictionary:
 	_rotulo_grupo(pai, rotulo)

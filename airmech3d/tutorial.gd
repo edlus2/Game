@@ -49,12 +49,8 @@ func _ready() -> void:
 	conteudo.add_theme_constant_override("separation", 8)
 	conteudo.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(conteudo)
-	var titulo := Label.new()
-	titulo.text = "COMO JOGAR"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 34)
-	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	conteudo.add_child(titulo)
+	conteudo.add_child(EstiloVisual.titulo_tela("COMO JOGAR", 32))
+	conteudo.add_child(EstiloVisual.linha_decorativa(440.0))
 	var ilustracao := Ilustracao.new()
 	ilustracao.custom_minimum_size = Vector2(560, 150)
 	conteudo.add_child(ilustracao)
@@ -71,15 +67,12 @@ func _ready() -> void:
 		["OPÇÕES", "Em OPÇÕES no menu você muda as teclas do P1, o volume da música e dos efeitos e a qualidade gráfica (Alta/Baixa)."],
 	]
 	for par in secoes:
-		var cab := Label.new()
-		cab.text = String(par[0])
-		cab.add_theme_font_size_override("font_size", 18)
-		cab.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-		conteudo.add_child(cab)
+		conteudo.add_child(EstiloVisual.cabecalho_secao(String(par[0]), 17))
 		var txt := Label.new()
 		txt.text = String(par[1])
 		txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		txt.add_theme_font_size_override("font_size", 16)
+		txt.add_theme_color_override("font_color", Color(0.88, 0.92, 1.0))
 		conteudo.add_child(txt)
 	var centro_botao := CenterContainer.new()
 	v.add_child(centro_botao)

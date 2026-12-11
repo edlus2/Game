@@ -15,18 +15,9 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 8)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
-	var titulo := Label.new()
-	titulo.text = "MISSÕES DA HISTÓRIA"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 28)
-	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	v.add_child(titulo)
-	var subt := Label.new()
-	subt.text = "10 capítulos do Comandante Azul contra a General Vermelha.\nPrimeira vitória: +%d moedas  •  repetir: +%d moedas" % [Dados.MISSAO_RECOMPENSA_PRIMEIRA, Dados.MISSAO_RECOMPENSA_REPETIR]
-	subt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subt.add_theme_font_size_override("font_size", 14)
-	subt.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
-	v.add_child(subt)
+	v.add_child(EstiloVisual.titulo_tela("MISSÕES DA HISTÓRIA", 28))
+	v.add_child(EstiloVisual.linha_decorativa(480.0))
+	v.add_child(EstiloVisual.subtitulo_tela("10 capítulos do Comandante Azul contra a General Vermelha.\nPrimeira vitória: +%d moedas  •  repetir: +%d moedas" % [Dados.MISSAO_RECOMPENSA_PRIMEIRA, Dados.MISSAO_RECOMPENSA_REPETIR], 14))
 	var grade := GridContainer.new()
 	grade.columns = 2
 	grade.add_theme_constant_override("h_separation", 12)
@@ -47,6 +38,7 @@ func _ready() -> void:
 			var objetivo_curto := String(info["objetivo"]).replace("Capture todas as bases neutras antes de destruir a base inimiga", "Capture todas as neutras antes da base inimiga")
 			b.text = "%sCAPÍTULO %d — %s  (%s)\nObjetivo: %s  •  +%d moedas" % [marca, capitulo, String(info["nome"]), nome_mapa, objetivo_curto, premio]
 			var cap: int = capitulo
+			EstiloVisual.aplicar_variante(b, "dourado" if Jogo.missao_capitulo_concluido(capitulo) else "secundario")
 			b.pressed.connect(func() -> void: _ao_capitulo(cap))
 		else:
 			b.text = "🔒  CAPÍTULO %d — %s\nVença o Capítulo %d para desbloquear" % [capitulo, String(info["nome"]), capitulo - 1]
@@ -54,6 +46,7 @@ func _ready() -> void:
 		grade.add_child(b)
 	var voltar := Button.new()
 	voltar.text = "VOLTAR"
+	EstiloVisual.aplicar_icone(voltar, "voltar", 22)
 	voltar.custom_minimum_size = Vector2(520, 40)
 	voltar.add_theme_font_size_override("font_size", 17)
 	voltar.pressed.connect(_ao_voltar)

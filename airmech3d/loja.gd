@@ -48,18 +48,24 @@ func _ready() -> void:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 8)
 	horizontal.add_child(v)
-	var titulo := Label.new()
-	titulo.text = "LOJA"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 34)
-	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	v.add_child(titulo)
+	v.add_child(EstiloVisual.titulo_tela("LOJA", 32))
+	v.add_child(EstiloVisual.linha_decorativa(420.0))
+	var linha_moedas := HBoxContainer.new()
+	linha_moedas.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha_moedas.add_theme_constant_override("separation", 7)
+	v.add_child(linha_moedas)
+	var icone_moeda := TextureRect.new()
+	icone_moeda.custom_minimum_size = Vector2(24, 24)
+	icone_moeda.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icone_moeda.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icone_moeda.texture = EstiloVisual.icone("moeda", 28)
+	linha_moedas.add_child(icone_moeda)
 	_rotulo_moedas = Label.new()
 	_rotulo_moedas.name = "RotuloMoedas"
-	_rotulo_moedas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_moedas.add_theme_font_override("font", EstiloVisual.fonte_espacada(1))
 	_rotulo_moedas.add_theme_font_size_override("font_size", 19)
 	_rotulo_moedas.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	v.add_child(_rotulo_moedas)
+	linha_moedas.add_child(_rotulo_moedas)
 	var abas := HBoxContainer.new()
 	abas.alignment = BoxContainer.ALIGNMENT_CENTER
 	abas.add_theme_constant_override("separation", 10)
@@ -127,12 +133,7 @@ func _criar_painel_vitrine() -> PanelContainer:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	margem.add_child(v)
-	var titulo := Label.new()
-	titulo.text = "VITRINE 3D"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 22)
-	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	v.add_child(titulo)
+	v.add_child(EstiloVisual.cabecalho_secao("VITRINE 3D", 19))
 	var container := SubViewportContainer.new()
 	container.name = "ContainerVitrineV15"
 	container.custom_minimum_size = Vector2(286, 302)
@@ -302,7 +303,7 @@ func _atualizar_destaques_vitrine() -> void:
 		var selecionado := (partes[0] == "nave" and partes[1] == _vitrine_nave_id and _aba == "nave") or (partes[0] == "skin" and partes[1] == _vitrine_skin_id and _aba == "skin")
 		var painel := _cartoes[chave] as PanelContainer
 		if painel != null and is_instance_valid(painel):
-			painel.modulate = Color(1.18, 1.12, 0.92) if selecionado else Color.WHITE
+			EstiloVisual.aplicar_cartao(painel, selecionado)
 
 func _trocar_aba(tipo: String) -> void:
 	Sons.tocar("clique")
@@ -381,11 +382,27 @@ func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, ti
 	painel.name = "CartaoLoja_%s_%s" % [tipo, id]
 	painel.set_meta("tipo", tipo)
 	painel.set_meta("item_id", id)
-	painel.custom_minimum_size = Vector2(largura, 442 if tipo in ["nave", "skin"] else 392)
+	painel.custom_minimum_size = Vector2(largura, 442 if tipo in ["nave", "skin"] else 404)
+	EstiloVisual.aplicar_cartao(painel)
 	_cartoes["%s:%s" % [tipo, id]] = painel
+	var raiz := Control.new()
+	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	painel.add_child(raiz)
 	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.add_theme_constant_override("separation", 8)
-	painel.add_child(v)
+	raiz.add_child(v)
+	# Selo em fileira própria no topo do cartão (v18), sem cobrir o
+	# nome: EQUIPADO/POSSUÍDO/NOVO/CONQUISTA. Sem selo, espaçador da
+	# mesma altura para os cartões alinharem.
+	var linha_selo := HBoxContainer.new()
+	linha_selo.alignment = BoxContainer.ALIGNMENT_END
+	linha_selo.custom_minimum_size = Vector2(0, 24)
+	linha_selo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(linha_selo)
+	var selo := _selo_do_item(tipo, id, travado)
+	if selo != null:
+		linha_selo.add_child(selo)
 	var rot := Label.new()
 	rot.text = nome.to_upper()
 	rot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -440,6 +457,7 @@ func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, ti
 		# Skin por conquista trancada (v9): botão travado, sem compra.
 		b.text = "🔒 BLOQUEADA"
 		b.disabled = true
+		EstiloVisual.aplicar_variante(b, "secundario")
 		v.add_child(b)
 		_botoes_item[id] = b
 		return painel
@@ -450,6 +468,21 @@ func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, ti
 	_botoes_item[id] = b
 	_atualizar_botao(tipo, id, b)
 	return painel
+
+## Selo do cartão (v18): o estado do item num relance. NOVO marca
+## os itens que chegaram na v17.
+const ITENS_NOVOS := ["atirador_elite", "muralha_movel", "fogo", "gelo", "arco_iris"]
+
+func _selo_do_item(tipo: String, id: String, travado: bool) -> PanelContainer:
+	if travado:
+		return EstiloVisual.criar_selo("CONQUISTA", Color(0.42, 0.25, 0.65))
+	if (tipo == "nave" and Jogo.nave_equipada == id) or (tipo == "skin" and Jogo.skin_equipada == id):
+		return EstiloVisual.criar_selo("EQUIPADO", Color(0.72, 0.48, 0.10))
+	if Jogo.possui(tipo, id):
+		return EstiloVisual.criar_selo("COMPRADA" if tipo == "tropa" else "POSSUÍDO", Color(0.12, 0.45, 0.20))
+	if id in ITENS_NOVOS:
+		return EstiloVisual.criar_selo("NOVO", Color(0.08, 0.45, 0.62))
+	return null
 
 func _atualizar_botao(tipo: String, id: String, b: Button) -> void:
 	var equipado := false
@@ -462,6 +495,7 @@ func _atualizar_botao(tipo: String, id: String, b: Button) -> void:
 	if equipado:
 		b.text = "EQUIPADA ✓"
 		b.disabled = true
+		EstiloVisual.aplicar_variante(b, "dourado")
 		return
 	if Jogo.possui(tipo, id):
 		if tipo == "tropa":
@@ -470,15 +504,18 @@ func _atualizar_botao(tipo: String, id: String, b: Button) -> void:
 		else:
 			b.text = "EQUIPAR"
 			b.disabled = false
+		EstiloVisual.aplicar_variante(b, "dourado")
 		return
 	var preco := Jogo.preco_de(tipo, id)
 	if Jogo.moedas >= preco:
 		b.text = "COMPRAR — %d" % preco
 		b.disabled = false
+		EstiloVisual.aplicar_variante(b, "primario")
 	else:
 		# Clicável de propósito (v4): clicar sem saldo toca o som de erro.
 		b.text = "Sem moedas"
 		b.disabled = false
+		EstiloVisual.aplicar_variante(b, "perigo")
 
 func _acao_item(tipo: String, id: String) -> void:
 	if tipo in ["nave", "skin"]:
@@ -558,9 +595,20 @@ func _cartao_melhoria(id: String, largura: int = 280) -> PanelContainer:
 	var nivel := Jogo.nivel_melhoria(id)
 	var painel := PanelContainer.new()
 	painel.custom_minimum_size = Vector2(largura, 310)
+	EstiloVisual.aplicar_cartao(painel)
+	var raiz := Control.new()
+	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	painel.add_child(raiz)
 	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.add_theme_constant_override("separation", 8)
-	painel.add_child(v)
+	raiz.add_child(v)
+	var linha_selo := HBoxContainer.new()
+	linha_selo.alignment = BoxContainer.ALIGNMENT_END
+	linha_selo.custom_minimum_size = Vector2(0, 24)
+	linha_selo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(linha_selo)
+	linha_selo.add_child(EstiloVisual.criar_selo("MÁXIMO" if nivel >= Dados.MELHORIA_NIVEIS else "Nv %d/%d" % [nivel, Dados.MELHORIA_NIVEIS], Color(0.72, 0.48, 0.10) if nivel >= Dados.MELHORIA_NIVEIS else Color(0.10, 0.30, 0.52)))
 	var rot := Label.new()
 	rot.text = String(d["nome"]).to_upper()
 	rot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -611,13 +659,16 @@ func _cartao_melhoria(id: String, largura: int = 280) -> PanelContainer:
 	if preco < 0:
 		b.text = "MÁXIMO ✓"
 		b.disabled = true
+		EstiloVisual.aplicar_variante(b, "dourado")
 	elif Jogo.moedas >= preco:
 		b.text = "COMPRAR — %d" % preco
 		b.disabled = false
+		EstiloVisual.aplicar_variante(b, "primario")
 	else:
 		# Clicável de propósito: clicar sem saldo toca o som de erro.
 		b.text = "Sem moedas"
 		b.disabled = false
+		EstiloVisual.aplicar_variante(b, "perigo")
 	return painel
 
 func _ao_voltar() -> void:

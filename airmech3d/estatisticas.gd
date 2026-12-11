@@ -15,12 +15,16 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 12)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
-	var titulo := Label.new()
-	titulo.text = "ESTATÍSTICAS"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 34)
-	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	v.add_child(titulo)
+	v.add_child(EstiloVisual.titulo_tela("ESTATÍSTICAS", 32))
+	v.add_child(EstiloVisual.linha_decorativa(440.0))
+	# Cartão com os números (v18).
+	var painel := PanelContainer.new()
+	painel.custom_minimum_size = Vector2(560, 0)
+	EstiloVisual.aplicar_cartao(painel)
+	v.add_child(painel)
+	var cartao := VBoxContainer.new()
+	cartao.add_theme_constant_override("separation", 10)
+	painel.add_child(cartao)
 	var e: Dictionary = Jogo.estatisticas
 	var partidas := int(e.get("partidas", 0))
 	var vitorias := int(e.get("vitorias", 0))
@@ -41,14 +45,14 @@ func _ready() -> void:
 		l.text = String(linha)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 19)
-		v.add_child(l)
+		cartao.add_child(l)
 	var recorde := Label.new()
 	recorde.name = "Recorde"
 	recorde.text = "★ RECORDE: melhor onda %d  •  sequência de %d vitórias" % [int(e.get("melhor_onda", 0)), int(e.get("melhor_sequencia", 0))]
 	recorde.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	recorde.add_theme_font_size_override("font_size", 20)
 	recorde.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	v.add_child(recorde)
+	cartao.add_child(recorde)
 	var b_voltar := Button.new()
 	b_voltar.text = "VOLTAR"
 	EstiloVisual.aplicar_icone(b_voltar, "voltar", 22)

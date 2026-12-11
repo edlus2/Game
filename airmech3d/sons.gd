@@ -34,6 +34,8 @@ func _ready() -> void:
 	_tocador_ambiente.volume_db = -22.0
 	add_child(_tocador_ambiente)
 	_streams["clique"] = _gerar_tom([880.0], 0.07, 0.5, false)
+	# Hover de botão (v18): blip bem discreto ao passar o mouse.
+	_streams["hover"] = _gerar_tom([1320.0], 0.04, 0.16, false)
 	_streams["tiro"] = _gerar_tom([220.0], 0.12, 0.6, true)
 	_streams["explosao"] = _gerar_tom([90.0], 0.45, 0.9, true)
 	_streams["captura"] = _gerar_tom([523.0, 659.0, 784.0], 0.35, 0.6, false)

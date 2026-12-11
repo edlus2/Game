@@ -77,15 +77,17 @@ func _construir_ui() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(centro)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 9)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
+	# Título com presença (v18): maior, espaçado e com linha decorativa.
 	var titulo := Label.new()
 	titulo.name = "TituloAirMech"
 	_titulo_menu = titulo
 	titulo.text = "AIRMECH 3D"
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 60)
+	titulo.add_theme_font_override("font", EstiloVisual.fonte_espacada(5))
+	titulo.add_theme_font_size_override("font_size", 62)
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	titulo.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	titulo.add_theme_constant_override("shadow_offset_x", 3)
@@ -94,40 +96,107 @@ func _construir_ui() -> void:
 	var subt := Label.new()
 	subt.text = "Domine as bases. Comande a nave."
 	subt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subt.add_theme_font_size_override("font_size", 20)
-	subt.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
+	subt.add_theme_font_override("font", EstiloVisual.fonte_espacada(1))
+	subt.add_theme_font_size_override("font_size", 19)
+	subt.add_theme_color_override("font_color", Color(0.90, 0.94, 1.0))
 	subt.add_theme_color_override("font_shadow_color", Color(0.02, 0.08, 0.14, 0.95))
 	subt.add_theme_constant_override("shadow_offset_x", 2)
 	subt.add_theme_constant_override("shadow_offset_y", 2)
 	v.add_child(subt)
+	v.add_child(EstiloVisual.linha_decorativa(460.0))
+	# Botões (v18): JOGAR primário e maior, SAIR em vermelho discreto.
 	var botoes: Array = [
-		["JOGAR", _ao_jogar, "jogar"],
-		["HANGAR / TROPAS", _ao_hangar, "hangar"],
-		["LOJA", _ao_loja, "loja"],
-		["COMO JOGAR", _ao_tutorial, "tutorial"],
-		["ESTATÍSTICAS", _ao_estatisticas, "estatisticas"],
-		["CONQUISTAS", _ao_conquistas, "conquistas"],
-		["OPÇÕES", _ao_opcoes, "opcoes"],
-		["SAIR", _ao_sair, "sair"],
+		["JOGAR", _ao_jogar, "jogar", "primario"],
+		["HANGAR / TROPAS", _ao_hangar, "hangar", "secundario"],
+		["LOJA", _ao_loja, "loja", "secundario"],
+		["COMO JOGAR", _ao_tutorial, "tutorial", "secundario"],
+		["ESTATÍSTICAS", _ao_estatisticas, "estatisticas", "secundario"],
+		["CONQUISTAS", _ao_conquistas, "conquistas", "secundario"],
+		["OPÇÕES", _ao_opcoes, "opcoes", "secundario"],
+		["SAIR", _ao_sair, "sair", "perigo"],
 	]
+	var indice_botao := 0
 	for par in botoes:
 		var b := Button.new()
+		var principal := String(par[0]) == "JOGAR"
 		b.text = String(par[0])
-		b.custom_minimum_size = Vector2(340, 42)
-		b.add_theme_font_size_override("font_size", 20)
-		EstiloVisual.aplicar_icone(b, String(par[2]), 26)
-		EstiloVisual.estilizar_botao(b, String(par[0]) == "JOGAR")
+		b.custom_minimum_size = Vector2(392, 56) if principal else Vector2(360, 44)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.add_theme_font_override("font", EstiloVisual.fonte_espacada(1))
+		b.add_theme_font_size_override("font_size", 24 if principal else 19)
+		EstiloVisual.aplicar_icone(b, String(par[2]), 30 if principal else 25)
+		EstiloVisual.aplicar_variante(b, String(par[3]))
 		var acao: Callable = par[1]
 		b.pressed.connect(acao)
 		v.add_child(b)
+		# Entrada em cascata (v18): fade rápido, um botão depois do outro.
+		b.modulate.a = 0.0
+		var tween := create_tween()
+		tween.tween_interval(0.05 * float(indice_botao))
+		tween.tween_property(b, "modulate:a", 1.0, 0.28)
+		indice_botao += 1
+	_construir_perfil(ui)
+	# Rodapé discreto no centro inferior, entre os painéis dos cantos.
+	var rodape := Label.new()
+	rodape.text = "v18  •  Godot 4.6  •  RTS / Tower Offense 3D"
+	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rodape.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	rodape.offset_left = -220
+	rodape.offset_right = 220
+	rodape.offset_top = -30
+	rodape.offset_bottom = -8
+	rodape.add_theme_font_size_override("font_size", 13)
+	rodape.add_theme_color_override("font_color", Color(0.78, 0.84, 0.95, 0.9))
+	rodape.add_theme_color_override("font_shadow_color", Color(0.02, 0.08, 0.14, 0.95))
+	rodape.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(rodape)
+	_construir_missoes(ui)
+	_construir_desafio(ui)
+
+## Cartão de perfil (v18), no canto superior direito: retrato da
+## nave equipada, moedas, patente e barra de XP.
+func _construir_perfil(ui: CanvasLayer) -> void:
+	var painel := PanelContainer.new()
+	painel.name = "CartaoPerfilV18"
+	EstiloVisual.aplicar_moldura(painel)
+	painel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	painel.offset_left = -344
+	painel.offset_right = -12
+	painel.offset_top = 12
+	painel.offset_bottom = 118
+	ui.add_child(painel)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	painel.add_child(h)
+	var retrato := TextureRect.new()
+	retrato.name = "RetratoPerfilV18"
+	retrato.custom_minimum_size = Vector2(92, 58)
+	retrato.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	retrato.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	retrato.texture = EstiloVisual.retrato_nave(Jogo.nave_equipada, Jogo.skin_equipada)
+	h.add_child(retrato)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 3)
+	h.add_child(v)
+	var linha_moedas := HBoxContainer.new()
+	linha_moedas.add_theme_constant_override("separation", 6)
+	v.add_child(linha_moedas)
+	var icone_moeda := TextureRect.new()
+	icone_moeda.custom_minimum_size = Vector2(22, 22)
+	icone_moeda.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icone_moeda.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icone_moeda.texture = EstiloVisual.icone("moeda", 26)
+	linha_moedas.add_child(icone_moeda)
 	var moedas := Label.new()
 	moedas.name = "RotuloMoedas"
 	moedas.text = "MOEDAS: %d" % Jogo.moedas
-	moedas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	moedas.add_theme_font_size_override("font_size", 20)
+	moedas.add_theme_font_override("font", EstiloVisual.fonte_espacada(1))
+	moedas.add_theme_font_size_override("font_size", 18)
+	moedas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	moedas.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	v.add_child(moedas)
-	# Patente e XP (v8): abaixo das moedas, com a barra de progresso.
+	linha_moedas.add_child(moedas)
+	# Patente e XP (v8), agora com barra de progresso no cartão.
 	var prog_pat := Jogo.progresso_patente()
 	var rot_patente := Label.new()
 	rot_patente.name = "RotuloPatente"
@@ -135,21 +204,20 @@ func _construir_ui() -> void:
 		rot_patente.text = "PATENTE: %s  •  %d XP" % [String(prog_pat["nome"]), int(prog_pat["xp_atual"])]
 	else:
 		rot_patente.text = "PATENTE: %s  •  %d/%d XP" % [String(prog_pat["nome"]), int(prog_pat["xp_atual"]), int(prog_pat["xp_proximo"])]
-	rot_patente.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rot_patente.add_theme_font_size_override("font_size", 16)
-	rot_patente.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
+	rot_patente.add_theme_font_size_override("font_size", 13)
+	rot_patente.add_theme_color_override("font_color", Color(0.70, 0.85, 1.0))
 	v.add_child(rot_patente)
-	var rodape := Label.new()
-	rodape.text = "Godot 4.6  •  v17  •  RTS / Tower Offense 3D"
-	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rodape.add_theme_font_size_override("font_size", 14)
-	rodape.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
-	rodape.add_theme_color_override("font_shadow_color", Color(0.02, 0.08, 0.14, 0.95))
-	rodape.add_theme_constant_override("shadow_offset_x", 1)
-	rodape.add_theme_constant_override("shadow_offset_y", 1)
-	v.add_child(rodape)
-	_construir_missoes(ui)
-	_construir_desafio(ui)
+	var barra_xp := EstiloVisual.BarraGradiente.new()
+	barra_xp.name = "BarraXpPerfilV18"
+	barra_xp.custom_minimum_size = Vector2(0, 12)
+	barra_xp.cor_inicio = Color(0.20, 0.55, 1.0)
+	barra_xp.cor_meio = Color(0.35, 0.85, 1.0)
+	barra_xp.cor_fim = Color(1.0, 0.82, 0.30)
+	if int(prog_pat["xp_proximo"]) < 0:
+		barra_xp.definir(1.0, 1.0)
+	else:
+		barra_xp.definir(float(prog_pat["xp_atual"]), float(maxi(1, int(prog_pat["xp_proximo"]))))
+	v.add_child(barra_xp)
 
 ## Painel de missões diárias (v4), no canto inferior esquerdo: as 3
 ## missões do dia com progresso (ex.: 1/2), recompensa e o que já
@@ -161,8 +229,8 @@ func _construir_missoes(ui: CanvasLayer) -> void:
 	EstiloVisual.aplicar_moldura(painel)
 	painel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	painel.offset_left = 12
-	painel.offset_top = -140
-	painel.offset_right = 400
+	painel.offset_top = -188
+	painel.offset_right = 384
 	painel.offset_bottom = -12
 	ui.add_child(painel)
 	var margem := MarginContainer.new()
@@ -174,11 +242,8 @@ func _construir_missoes(ui: CanvasLayer) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	margem.add_child(v)
-	var titulo := Label.new()
+	var titulo := EstiloVisual.cabecalho_secao("MISSÕES DIÁRIAS", 15)
 	titulo.name = "TituloMissoes"
-	titulo.text = "MISSÕES DIÁRIAS"
-	titulo.add_theme_font_size_override("font_size", 16)
-	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(titulo)
 	for id in Dados.ORDEM_MISSOES:
 		var d: Dictionary = Dados.MISSOES[id]
@@ -205,9 +270,9 @@ func _construir_desafio(ui: CanvasLayer) -> void:
 	painel.name = "PainelDesafioSemanal"
 	EstiloVisual.aplicar_moldura(painel)
 	painel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	painel.offset_left = -412
+	painel.offset_left = -396
 	painel.offset_right = -12
-	painel.offset_top = -96
+	painel.offset_top = -108
 	painel.offset_bottom = -12
 	ui.add_child(painel)
 	var margem := MarginContainer.new()
@@ -219,11 +284,8 @@ func _construir_desafio(ui: CanvasLayer) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	margem.add_child(v)
-	var titulo := Label.new()
+	var titulo := EstiloVisual.cabecalho_secao("DESAFIO SEMANAL", 15)
 	titulo.name = "TituloDesafio"
-	titulo.text = "DESAFIO SEMANAL"
-	titulo.add_theme_font_size_override("font_size", 16)
-	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(titulo)
 	var l := Label.new()
 	l.name = "DesafioSemanal"

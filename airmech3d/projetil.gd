@@ -117,7 +117,7 @@ func _soltar_rastro() -> void:
 ## Dano neste alvo: o míssil do poder Q dá metade do dano no
 ## Titã de Aço (resistente_missil, v8). Outros projéteis não mudam.
 func _dano_para(alvo_no: Node) -> float:
-	if e_missil and alvo_no != null and is_instance_valid(alvo_no) and bool(alvo_no.get("resistente_missil")):
+	if e_missil and alvo_no != null and is_instance_valid(alvo_no) and alvo_no.get("resistente_missil") == true:
 		return dano * 0.5
 	return dano
 

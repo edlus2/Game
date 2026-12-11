@@ -1,11 +1,49 @@
-# AirMech 3D — v17 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v18 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v17 (local — ainda não enviado)
+## Novidades da v18 (local — ainda não enviado)
+
+Passada visual completa de interface, a pedido do Edlu ("melhorar o
+layout, os botões, colocar uma cara de alto nível, mais
+profissional"). **Sem mudar regras, preços, números ou modos** —
+progresso preservado.
+
+- **Sistema de design único** (`estilo_visual.gd`): paleta oficial,
+  tipografia com hierarquia (título de tela dourado espaçado,
+  cabeçalhos de seção com linhas, subtítulos cinza-azulados) e
+  tema global cobrindo botões, painéis, textos, sliders de volume,
+  barras de rolagem, menus suspensos e separadores.
+- **Botões profissionais**: textura 9-slice gerada por código com
+  degradê vertical, borda fina, brilho de vidro e sombra suave
+  (dourada no hover); estados normal/hover/pressionado/desabilitado
+  bem distintos e variantes por função — primário verde/dourado
+  (JOGAR, COMPRAR, CONTINUAR), secundário neutro, dourado
+  (EQUIPAR/equipado/selecionado), perigo vermelho discreto
+  (SAIR, APAGAR, LIMPAR, RESTAURAR) e "pronto" ciano no HUD.
+  Todo botão tem leve escala animada no hover/aperto e som discreto
+  ao passar o mouse.
+- **Painéis e cartões**: gradiente escuro, cantos arredondados,
+  sombra, borda dourada fina com linha interna; cartão selecionado
+  na vitrine da loja ganha borda dourada viva. Selos em pílula nos
+  cartões: NOVO, POSSUÍDO/COMPRADA, EQUIPADO, CONQUISTA, NO DECK e
+  nível das melhorias.
+- **Menu principal recomposto**: título maior e espaçado com linha
+  decorativa, JOGAR primário maior, botões entrando em cascata,
+  cartão de perfil no canto (retrato da nave, moedas, patente e
+  barra de XP) e rodapé de versão discreto.
+- **HUD de batalha**: barra de energia arredondada com brilho que
+  atravessa, cartas/poderes com borda ciano quando prontos e
+  overlay de recarga que encolhe com o cooldown, placares em
+  pílula escura legível sobre qualquer mapa, mini-mapa com fundo
+  em degradê e pausa com entrada suave (fade + escala).
+- **Transições**: fade rápido ao trocar de tela e na abertura do
+  jogo; painel de configurações da pausa também entra com fade.
+
+## Novidades da v17
 
 Mapa novo, tropas, bandeira 2P e skins animadas. Progresso
 preservado; preços das tropas/skins novas são chute inicial.

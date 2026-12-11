@@ -40,19 +40,12 @@ func _ready() -> void:
 	conteudo.custom_minimum_size = Vector2(760, 0)
 	conteudo.add_theme_constant_override("separation", 6)
 	centro.add_child(conteudo)
-	var titulo := Label.new()
+	var titulo := EstiloVisual.titulo_tela("OPÇÕES", 32)
 	titulo.name = "TituloOpcoes"
-	titulo.text = "OPÇÕES"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 34)
-	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	conteudo.add_child(titulo)
-	var subt := Label.new()
+	conteudo.add_child(EstiloVisual.linha_decorativa(420.0))
+	var subt := EstiloVisual.subtitulo_tela("Clique numa tecla e aperte a nova. Os controles do P2\n(setas, ENTER, 7/8/9, vírgula, ponto e barra) são fixos.", 14)
 	subt.name = "SubtituloOpcoes"
-	subt.text = "Clique numa tecla e aperte a nova. Os controles do P2\n(setas, ENTER, 7/8/9, vírgula, ponto e barra) são fixos."
-	subt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subt.add_theme_font_size_override("font_size", 14)
-	subt.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
 	conteudo.add_child(subt)
 	# Teclas em 2 colunas (v7): 11 linhas numa coluna só não cabem
 	# em 648 px junto com volumes e qualidade.
@@ -142,7 +135,7 @@ func _ready() -> void:
 	nota.text = "Baixa: sem partículas do clima, sem sombras e menos decorações."
 	nota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nota.add_theme_font_size_override("font_size", 13)
-	nota.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+	nota.add_theme_color_override("font_color", EstiloVisual.COR_TEXTO_SEC)
 	conteudo.add_child(nota)
 	var centro_botao := CenterContainer.new()
 	v.add_child(centro_botao)
@@ -155,6 +148,7 @@ func _ready() -> void:
 	b_reset.text = "RESTAURAR PADRÃO"
 	EstiloVisual.aplicar_icone(b_reset, "opcoes", 20)
 	b_reset.custom_minimum_size = Vector2(230, 46)
+	EstiloVisual.aplicar_variante(b_reset, "perigo")
 	b_reset.add_theme_font_size_override("font_size", 17)
 	b_reset.pressed.connect(_ao_restaurar)
 	botoes.add_child(b_reset)
@@ -169,7 +163,9 @@ func _ready() -> void:
 
 func _ao_clicar_tecla(acao: String) -> void:
 	_capturando = acao
-	(_botoes_teclas[acao] as Button).text = "Aperte uma tecla…"
+	var b := _botoes_teclas[acao] as Button
+	b.text = "Aperte uma tecla…"
+	EstiloVisual.aplicar_variante(b, "dourado")
 
 func _unhandled_key_input(evento: InputEvent) -> void:
 	if _capturando == "":
@@ -197,7 +193,9 @@ func _unhandled_key_input(evento: InputEvent) -> void:
 
 func _atualizar_botoes_teclas() -> void:
 	for acao in _botoes_teclas.keys():
-		(_botoes_teclas[acao] as Button).text = Jogo.tecla_nome_p1(acao)
+		var b := _botoes_teclas[acao] as Button
+		b.text = Jogo.tecla_nome_p1(acao)
+		EstiloVisual.aplicar_variante(b, "secundario")
 
 func _ao_volume_musica(v: float) -> void:
 	Jogo.volume_musica = v / 100.0

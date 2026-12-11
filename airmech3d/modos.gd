@@ -15,18 +15,16 @@ func _ready() -> void:
 	# cabem em 1152x648 com botões legíveis e clicáveis.
 	var margem := MarginContainer.new()
 	margem.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+	for lado in ["margin_left", "margin_right"]:
 		margem.add_theme_constant_override(lado, 16)
+	for lado in ["margin_top", "margin_bottom"]:
+		margem.add_theme_constant_override(lado, 12)
 	add_child(margem)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 5)
 	margem.add_child(v)
-	var titulo := Label.new()
-	titulo.text = "ESCOLHER MODO"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 28)
-	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	v.add_child(titulo)
+	v.add_child(EstiloVisual.titulo_tela("ESCOLHER MODO", 26))
+	v.add_child(EstiloVisual.linha_decorativa(520.0))
 	# Seletor de dificuldade da IA, numa linha só.
 	var linha_dif := HBoxContainer.new()
 	linha_dif.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -44,7 +42,7 @@ func _ready() -> void:
 		b.toggle_mode = true
 		b.button_group = grupo
 		b.button_pressed = Jogo.dificuldade == id
-		b.custom_minimum_size = Vector2(150, 26)
+		b.custom_minimum_size = Vector2(150, 24)
 		b.add_theme_font_size_override("font_size", 13)
 		var did: String = id
 		b.pressed.connect(func() -> void: _ao_dificuldade(did))
@@ -84,8 +82,9 @@ func _ready() -> void:
 	# avisa o que chegou sem esconder nenhum botão.
 	var painel := PanelContainer.new()
 	painel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	EstiloVisual.aplicar_cartao(painel)
 	var rot_novo := Label.new()
-	rot_novo.text = "NOVO NA V17\n• Mapa 9 — Ilha Tropical: mar, palmeiras e farol (vença a Cidade)\n• Tropas: Atirador de Elite e Muralha Móvel na loja\n• Captura a Bandeira 2P cooperativo e versus\n• Skins animadas Fogo, Gelo e Arco-Íris"
+	rot_novo.text = "NOVO NA V18 — VISUAL PROFISSIONAL\n• Botões em degradê com sombra, brilho no hover e som ao passar o mouse\n• Menu com cartão de perfil: moedas, patente e barra de XP\n• Painéis arredondados, selos na loja/hangar e HUD com cooldown visível\n• Transições suaves entre as telas — regras e preços iguais"
 	rot_novo.add_theme_font_size_override("font_size", 13)
 	rot_novo.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
 	rot_novo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -116,17 +115,12 @@ func _ready() -> void:
 	col_modos.add_child(_botao("BANDEIRA VERSUS 2P  —  P1 × P2, PRIMEIRO A 3", true, _ao_bandeira_versus))
 	col_modos.add_child(_botao("EDITOR DE MAPA  —  MONTE SEU MAPA E JOGUE", true, _ao_editor))
 	var voltar := _botao("VOLTAR", true, _ao_voltar)
-	voltar.custom_minimum_size = Vector2(0, 34)
+	voltar.custom_minimum_size = Vector2(0, 32)
 	voltar.add_theme_font_size_override("font_size", 15)
 	v.add_child(voltar)
 
-func _titulo_coluna(texto: String) -> Label:
-	var l := Label.new()
-	l.text = texto
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 15)
-	l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	return l
+func _titulo_coluna(texto: String) -> HBoxContainer:
+	return EstiloVisual.cabecalho_secao(texto, 14)
 
 func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
 	var b := Button.new()
@@ -154,7 +148,7 @@ func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
 		icone_modo = "conquistas"
 	elif texto.begins_with("VOLTAR"):
 		icone_modo = "voltar"
-	EstiloVisual.aplicar_icone(b, icone_modo, 14)
+	EstiloVisual.aplicar_icone(b, icone_modo, 16)
 	b.disabled = not habilitado
 	if habilitado and acao.is_valid():
 		b.pressed.connect(acao)

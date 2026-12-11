@@ -1,47 +1,102 @@
 extends RefCounted
-## Estilo visual compartilhado da v13/v14: tema global de botões/painéis,
-## moldura dourada dupla, fundos em degradê e ícones desenhados por
-## código (ImageTexture), sem nenhum arquivo binário.
+## Sistema de design do AirMech 3D (v18): uma cara só para o jogo
+## inteiro — paleta, tipografia, botões em degradê com sombra e
+## variantes (primário/secundário/dourado/perigo/pronto), painéis
+## arredondados com gradiente e borda dourada, selos, cabeçalhos de
+## seção e ícones desenhados por código (ImageTexture), sem nenhum
+## arquivo binário.
 ##
 ## Os textos, tamanhos e ligações dos botões continuam exatamente os
 ## mesmos — aqui só muda a aparência (hover com brilho, foco, painel).
 
-static var _icones: Dictionary = {}
+# --- Paleta oficial (v18) -------------------------------------------
+const COR_TEXTO := Color(0.95, 0.97, 1.0)
+const COR_TEXTO_SEC := Color(0.64, 0.72, 0.86)
+const COR_OURO := Color(1.0, 0.82, 0.30)
+const COR_OURO_CLARO := Color(1.0, 0.90, 0.52)
+const COR_CIANO := Color(0.35, 0.85, 1.0)
+const COR_VERDE := Color(0.35, 0.95, 0.45)
+const COR_VERMELHO := Color(1.0, 0.42, 0.34)
 
-## Moldura dupla dourada (estilo Alice): fundo escuro translúcido,
-## borda externa dourada grossa e uma linha interna fina.
+static var _icones: Dictionary = {}
+static var _texturas_botao: Dictionary = {}
+static var _fontes_espacadas: Dictionary = {}
+
+## Painel profissional (v18): gradiente vertical escuro, cantos
+## arredondados, sombra suave, borda dourada fina, linha interna e
+## brilho no topo. Substitui a antiga moldura quadrada da v13.
 class MolduraDourada:
 	extends StyleBox
-	var cor_fundo := Color(0.04, 0.06, 0.11, 0.92)
-	var cor_ouro := Color(0.92, 0.72, 0.28)
-	var cor_ouro_claro := Color(1.0, 0.88, 0.45)
+	var cor_topo := Color(0.075, 0.11, 0.20, 0.96)
+	var cor_base := Color(0.035, 0.055, 0.105, 0.96)
+	var cor_borda := Color(0.92, 0.72, 0.28)
+	var raio := 12.0
 
 	func _init() -> void:
-		content_margin_left = 6.0
-		content_margin_right = 6.0
-		content_margin_top = 5.0
-		content_margin_bottom = 5.0
+		content_margin_left = 12.0
+		content_margin_right = 12.0
+		content_margin_top = 8.0
+		content_margin_bottom = 8.0
+
+	func _pontos(rect: Rect2, r: float) -> PackedVector2Array:
+		var pontos := PackedVector2Array()
+		var centros := [
+			rect.position + Vector2(r, r),
+			rect.position + Vector2(rect.size.x - r, r),
+			rect.position + Vector2(rect.size.x - r, rect.size.y - r),
+			rect.position + Vector2(r, rect.size.y - r),
+		]
+		for i in range(4):
+			var inicio := PI + float(i) * PI * 0.5
+			for j in range(7):
+				var ang := inicio + (PI * 0.5) * float(j) / 6.0
+				pontos.append(centros[i] + Vector2(cos(ang), sin(ang)) * r)
+		return pontos
+
+	func _recuo(rect: Rect2, y: float, r: float) -> float:
+		# Quanto a faixa horizontal recua por causa do canto redondo.
+		var dy := minf(y - rect.position.y, rect.position.y + rect.size.y - y)
+		if dy >= r:
+			return 0.0
+		var falta := r - maxf(dy, 0.0)
+		return r - sqrt(maxf(0.0, r * r - falta * falta))
 
 	func _draw(to_canvas_item: RID, rect: Rect2) -> void:
-		RenderingServer.canvas_item_add_rect(to_canvas_item, rect, cor_fundo)
-		# Borda externa.
-		RenderingServer.canvas_item_add_rect(to_canvas_item, Rect2(rect.position, Vector2(rect.size.x, 3.0)), cor_ouro)
-		RenderingServer.canvas_item_add_rect(to_canvas_item, Rect2(rect.position + Vector2(0, rect.size.y - 3.0), Vector2(rect.size.x, 3.0)), cor_ouro)
-		RenderingServer.canvas_item_add_rect(to_canvas_item, Rect2(rect.position, Vector2(3.0, rect.size.y)), cor_ouro)
-		RenderingServer.canvas_item_add_rect(to_canvas_item, Rect2(rect.position + Vector2(rect.size.x - 3.0, 0), Vector2(3.0, rect.size.y)), cor_ouro)
-		# Linha interna fina.
-		var interno := rect.grow(-6.0)
-		if interno.size.x > 4.0 and interno.size.y > 4.0:
-			RenderingServer.canvas_item_add_rect(to_canvas_item, Rect2(interno.position, Vector2(interno.size.x, 1.0)), cor_ouro_claro)
-			RenderingServer.canvas_item_add_rect(to_canvas_item, Rect2(interno.position + Vector2(0, interno.size.y - 1.0), Vector2(interno.size.x, 1.0)), cor_ouro_claro)
-			RenderingServer.canvas_item_add_rect(to_canvas_item, Rect2(interno.position, Vector2(1.0, interno.size.y)), cor_ouro_claro)
-			RenderingServer.canvas_item_add_rect(to_canvas_item, Rect2(interno.position + Vector2(interno.size.x - 1.0, 0), Vector2(1.0, interno.size.y)), cor_ouro_claro)
-		# Cantos reforçados.
-		for canto in [rect.position, rect.position + Vector2(rect.size.x - 9.0, 0.0), rect.position + Vector2(0.0, rect.size.y - 9.0), rect.position + rect.size - Vector2(9.0, 9.0)]:
-			RenderingServer.canvas_item_add_rect(to_canvas_item, Rect2(canto, Vector2(9.0, 9.0)), cor_ouro_claro)
+		if rect.size.x < 8.0 or rect.size.y < 8.0:
+			RenderingServer.canvas_item_add_rect(to_canvas_item, rect, cor_base)
+			return
+		var r := minf(raio, minf(rect.size.x, rect.size.y) * 0.5)
+		# Sombra suave deslocada para baixo.
+		for i in range(3):
+			var exp := 2.0 + float(i) * 2.0
+			var sombra := Rect2(rect.position + Vector2(-exp * 0.5, 5.0 - exp * 0.25), rect.size + Vector2(exp, exp * 0.5))
+			RenderingServer.canvas_item_add_polygon(to_canvas_item, _pontos(sombra, r + exp * 0.5), PackedColorArray([Color(0, 0, 0, 0.16)]))
+		# Fundo em degradê, faixa a faixa respeitando os cantos.
+		var faixas := clampi(int(rect.size.y / 4.0), 8, 64)
+		for i in range(faixas):
+			var t := float(i) / float(maxi(1, faixas - 1))
+			var y := rect.position.y + rect.size.y * float(i) / float(faixas)
+			var h := rect.size.y / float(faixas) + 1.0
+			var recuo := _recuo(rect, y + h * 0.5, r)
+			var cor := cor_topo.lerp(cor_base, t)
+			RenderingServer.canvas_item_add_rect(to_canvas_item, Rect2(rect.position.x + recuo, y, rect.size.x - recuo * 2.0, h), cor)
+		# Brilho de vidro na faixa do topo.
+		var recuo_topo := _recuo(rect, rect.position.y + 3.0, r)
+		RenderingServer.canvas_item_add_rect(to_canvas_item, Rect2(rect.position.x + recuo_topo + 2.0, rect.position.y + 2.0, rect.size.x - recuo_topo * 2.0 - 4.0, 1.5), Color(1, 1, 1, 0.16))
+		# Borda externa + linha interna fina.
+		var contorno := _pontos(rect.grow(-1.0), maxf(2.0, r - 1.0))
+		contorno.append(contorno[0])
+		RenderingServer.canvas_item_add_polyline(to_canvas_item, contorno, PackedColorArray([cor_borda]), 2.0, true)
+		if rect.size.x > 28.0 and rect.size.y > 28.0:
+			var interno := _pontos(rect.grow(-5.0), maxf(2.0, r - 4.0))
+			interno.append(interno[0])
+			RenderingServer.canvas_item_add_polyline(to_canvas_item, interno, PackedColorArray([Color(cor_borda, 0.32)]), 1.0, true)
+		# Pontos dourados nos cantos.
+		for canto in [rect.position + Vector2(r * 0.72, r * 0.72), rect.position + Vector2(rect.size.x - r * 0.72, r * 0.72), rect.position + Vector2(r * 0.72, rect.size.y - r * 0.72), rect.position + rect.size - Vector2(r * 0.72, r * 0.72)]:
+			RenderingServer.canvas_item_add_circle(to_canvas_item, canto, 2.2, Color(1.0, 0.88, 0.45, 0.9))
 
 	func _get_minimum_size() -> Vector2:
-		return Vector2(18.0, 16.0)
+		return Vector2(24.0, 16.0)
 
 ## Fundo de tela em degradê com estrelas/pontos e silhueta de montanhas
 ## no rodapé. Substitui o ColorRect chapado das telas 2D.
@@ -90,66 +145,461 @@ static func criar_fundo() -> Control:
 static func moldura_dourada() -> StyleBox:
 	return MolduraDourada.new()
 
+## Cartão (loja/hangar): um pouco mais claro que o painel comum;
+## selecionado ganha borda dourada viva e topo mais claro.
+static func painel_cartao(selecionado: bool = false) -> StyleBox:
+	var p := MolduraDourada.new()
+	p.cor_topo = Color(0.11, 0.16, 0.27, 0.97) if selecionado else Color(0.09, 0.13, 0.23, 0.97)
+	p.cor_base = Color(0.05, 0.075, 0.14, 0.97)
+	p.cor_borda = Color(1.0, 0.86, 0.38) if selecionado else Color(0.52, 0.46, 0.30)
+	return p
+
 static func aplicar_moldura(painel: PanelContainer) -> void:
 	if painel != null:
+		painel.set_meta("painel_ui", "moldura")
 		painel.add_theme_stylebox_override("panel", moldura_dourada())
 
-static func _estilo_botao(fundo: Color, borda: Color, largura_borda: int, brilho: float) -> StyleBoxFlat:
+static func aplicar_cartao(painel: PanelContainer, selecionado: bool = false) -> void:
+	if painel != null:
+		painel.set_meta("painel_ui", "cartao")
+		painel.add_theme_stylebox_override("panel", painel_cartao(selecionado))
+
+# --- Botões profissionais (v18) -------------------------------------
+# Textura 9-slice gerada por código: degradê vertical, borda fina,
+# brilho de vidro no topo e sombra suave (dourada no hover). As
+# margens de conteúdo são pequenas (14x3) para as telas densas
+# (modos/editor) continuarem cabendo em 1152x648.
+
+## Paleta de cada variante/estado: [topo, base, borda, sombra, alfa_sombra, texto]
+static func _paleta_botao(variante: String, estado: String) -> Array:
+	var preto := Color(0, 0, 0)
+	var dourada := Color(1.0, 0.78, 0.25)
+	if estado == "disabled" and variante != "dourado":
+		return [Color(0.10, 0.11, 0.15), Color(0.06, 0.07, 0.10), Color(0.30, 0.32, 0.38), preto, 0.25, Color(0.50, 0.53, 0.60)]
+	match variante:
+		"primario":
+			match estado:
+				"hover":
+					return [Color(0.30, 0.76, 0.34), Color(0.13, 0.50, 0.20), Color(1.0, 0.90, 0.48), dourada, 0.38, Color.WHITE]
+				"pressed":
+					return [Color(0.13, 0.46, 0.20), Color(0.07, 0.30, 0.12), Color(1.0, 0.86, 0.40), preto, 0.35, Color(1.0, 0.97, 0.82)]
+				_:
+					return [Color(0.21, 0.64, 0.28), Color(0.10, 0.40, 0.16), Color(1.0, 0.84, 0.36), preto, 0.45, Color.WHITE]
+		"dourado":
+			match estado:
+				"hover":
+					return [Color(1.0, 0.86, 0.42), Color(0.86, 0.60, 0.16), Color(1.0, 0.95, 0.62), dourada, 0.42, Color(0.22, 0.14, 0.02)]
+				"pressed":
+					return [Color(0.88, 0.64, 0.20), Color(0.66, 0.44, 0.10), Color(1.0, 0.90, 0.50), preto, 0.35, Color(0.22, 0.14, 0.02)]
+				"disabled":
+					return [Color(0.58, 0.43, 0.16), Color(0.42, 0.30, 0.10), Color(0.85, 0.68, 0.32), preto, 0.30, Color(1.0, 0.93, 0.68)]
+				_:
+					return [Color(1.0, 0.80, 0.32), Color(0.78, 0.53, 0.13), Color(1.0, 0.92, 0.55), preto, 0.45, Color(0.22, 0.14, 0.02)]
+		"perigo":
+			match estado:
+				"hover":
+					return [Color(0.68, 0.23, 0.18), Color(0.44, 0.13, 0.11), Color(1.0, 0.56, 0.43), Color(1.0, 0.35, 0.25), 0.34, Color.WHITE]
+				"pressed":
+					return [Color(0.44, 0.14, 0.12), Color(0.28, 0.08, 0.07), Color(0.95, 0.48, 0.38), preto, 0.35, Color(1.0, 0.90, 0.85)]
+				_:
+					return [Color(0.54, 0.18, 0.15), Color(0.33, 0.10, 0.09), Color(0.90, 0.42, 0.34), preto, 0.45, Color(1.0, 0.94, 0.92)]
+		"pronto":
+			# Poder/carta pronta para usar no HUD: borda ciano viva.
+			match estado:
+				"hover":
+					return [Color(0.18, 0.38, 0.52), Color(0.09, 0.22, 0.36), Color(0.55, 0.95, 1.0), Color(0.35, 0.85, 1.0), 0.36, Color.WHITE]
+				"pressed":
+					return [Color(0.13, 0.42, 0.22), Color(0.07, 0.28, 0.13), Color(1.0, 0.88, 0.42), preto, 0.35, Color(1.0, 0.97, 0.82)]
+				_:
+					return [Color(0.14, 0.30, 0.44), Color(0.07, 0.17, 0.29), Color(0.35, 0.85, 1.0), preto, 0.45, Color.WHITE]
+		_: # secundario
+			match estado:
+				"hover":
+					return [Color(0.23, 0.34, 0.56), Color(0.11, 0.18, 0.33), Color(1.0, 0.84, 0.36), dourada, 0.36, Color(1.0, 0.95, 0.78)]
+				"pressed":
+					# Pressionado/selecionado (abas, dificuldade, editor):
+					# verde com borda dourada, bem distinto do normal.
+					return [Color(0.17, 0.44, 0.21), Color(0.09, 0.28, 0.13), Color(1.0, 0.88, 0.42), preto, 0.35, Color(1.0, 0.97, 0.82)]
+				_:
+					return [Color(0.14, 0.20, 0.35), Color(0.07, 0.10, 0.20), Color(0.58, 0.47, 0.23), preto, 0.45, COR_TEXTO]
+
+static func _distancia_arredondado(p: Vector2, centro: Vector2, metade: Vector2, raio: float) -> float:
+	var q := Vector2(absf(p.x - centro.x), absf(p.y - centro.y)) - (metade - Vector2(raio, raio))
+	return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - raio
+
+static func _estilo_botao(variante: String, estado: String) -> StyleBoxTexture:
+	var chave := variante + "_" + estado
+	if _texturas_botao.has(chave):
+		return _texturas_botao[chave]
+	var paleta := _paleta_botao(variante, estado)
+	var topo: Color = paleta[0]
+	var base: Color = paleta[1]
+	var borda: Color = paleta[2]
+	var cor_sombra: Color = paleta[3]
+	var alfa_sombra := float(paleta[4])
+	var img := Image.create(96, 104, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var centro := Vector2(48, 48)
+	var metade := Vector2(45, 45)
+	var desloc_sombra := 2.0 if estado == "pressed" else 5.0
+	for y in range(104):
+		for x in range(96):
+			var p := Vector2(float(x) + 0.5, float(y) + 0.5)
+			# Sombra suave embaixo (dourada/vermelha no hover).
+			var d_sombra := _distancia_arredondado(p, centro + Vector2(0, desloc_sombra), metade, 12.0)
+			var cor := Color(cor_sombra, alfa_sombra * clampf(1.0 - maxf(d_sombra, 0.0) / 7.0, 0.0, 1.0)) if d_sombra < 7.0 else Color(0, 0, 0, 0)
+			var d := _distancia_arredondado(p, centro, metade, 12.0)
+			if d < 1.0:
+				var t := clampf((p.y - 3.0) / 90.0, 0.0, 1.0)
+				var preenchimento: Color
+				if d > -2.2:
+					# Borda fina, um pouco mais clara no topo.
+					preenchimento = borda.lerp(Color.WHITE, 0.18 * (1.0 - t))
+				else:
+					preenchimento = topo.lerp(base, t)
+					# Brilho de vidro na metade superior.
+					if t < 0.5:
+						preenchimento = preenchimento.lerp(Color.WHITE, 0.10 * (1.0 - t * 2.0))
+					# Pressionado: sombra interna no topo (botão afunda).
+					if estado == "pressed" and t < 0.16:
+						preenchimento = preenchimento.darkened(0.22 * (1.0 - t / 0.16))
+				var alfa := clampf(0.5 - d, 0.0, 1.0)
+				if alfa >= 1.0:
+					cor = Color(preenchimento, 1.0)
+				else:
+					# Compõe a borda suavizada sobre a sombra.
+					var alfa_final := alfa + cor.a * (1.0 - alfa)
+					var rgb := (preenchimento * alfa + Color(cor.r, cor.g, cor.b) * cor.a * (1.0 - alfa)) / maxf(alfa_final, 0.001)
+					cor = Color(rgb.r, rgb.g, rgb.b, alfa_final)
+			img.set_pixel(x, y, cor)
+	var sb := StyleBoxTexture.new()
+	sb.texture = ImageTexture.create_from_image(img)
+	sb.texture_margin_left = 18.0
+	sb.texture_margin_right = 18.0
+	sb.texture_margin_top = 18.0
+	sb.texture_margin_bottom = 26.0
+	sb.expand_margin_left = 3.0
+	sb.expand_margin_right = 3.0
+	sb.expand_margin_top = 3.0
+	sb.expand_margin_bottom = 11.0
+	sb.content_margin_left = 14.0
+	sb.content_margin_right = 14.0
+	sb.content_margin_top = 3.0
+	sb.content_margin_bottom = 3.0
+	_texturas_botao[chave] = sb
+	return sb
+
+static func _estilo_foco() -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = fundo
-	s.border_color = borda
-	s.set_border_width_all(largura_borda)
-	s.set_corner_radius_all(7)
-	s.content_margin_left = 10.0
-	s.content_margin_right = 10.0
-	s.content_margin_top = 0.0
-	s.content_margin_bottom = 0.0
-	if brilho > 0.0:
-		s.shadow_color = Color(1.0, 0.78, 0.25, brilho)
-		s.shadow_size = 9
-		s.shadow_offset = Vector2.ZERO
+	s.bg_color = Color(0, 0, 0, 0)
+	s.border_color = COR_CIANO
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(12)
+	s.expand_margin_left = 2.0
+	s.expand_margin_right = 2.0
+	s.expand_margin_top = 2.0
+	s.expand_margin_bottom = 2.0
+	s.content_margin_left = 14.0
+	s.content_margin_right = 14.0
+	s.content_margin_top = 3.0
+	s.content_margin_bottom = 3.0
 	return s
 
-## Tema global aplicado na janela pelo autoload Jogo. Vale para menu,
-## modos, loja, HUD e demais telas sem mudar layout nem textos.
+## Aplica uma variante completa (4 estados + cores do texto) num botão.
+## Variantes: "primario" (ação principal, verde/dourado), "secundario"
+## (neutro), "dourado" (equipado/selecionado), "perigo" (sair/apagar),
+## "pronto" (carta/poder pronto no HUD).
+static func aplicar_variante(botao: Button, variante: String) -> void:
+	if botao == null:
+		return
+	if String(botao.get_meta("variante_ui", "")) == variante:
+		return
+	botao.set_meta("variante_ui", variante)
+	for estado in ["normal", "hover", "pressed", "disabled"]:
+		botao.add_theme_stylebox_override(estado, _estilo_botao(variante, estado))
+	botao.add_theme_stylebox_override("focus", _estilo_foco())
+	botao.add_theme_color_override("font_color", _paleta_botao(variante, "normal")[5])
+	botao.add_theme_color_override("font_hover_color", _paleta_botao(variante, "hover")[5])
+	botao.add_theme_color_override("font_pressed_color", _paleta_botao(variante, "pressed")[5])
+	botao.add_theme_color_override("font_disabled_color", _paleta_botao(variante, "disabled")[5])
+	botao.add_theme_color_override("font_focus_color", _paleta_botao(variante, "hover")[5])
+	botao.add_theme_color_override("font_hover_pressed_color", _paleta_botao(variante, "pressed")[5])
+	botao.add_theme_constant_override("outline_size", 4)
+	botao.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.45))
+
+## Compatibilidade com as chamadas antigas (destaque = primário).
+static func estilizar_botao(botao: Button, destaque: bool = false) -> void:
+	aplicar_variante(botao, "primario" if destaque else "secundario")
+
+## Tema global aplicado na janela pelo autoload Jogo (v18): botões,
+## painéis, textos, sliders, barras de rolagem, menus suspensos e
+## separadores com a mesma cara em todas as telas.
 static func criar_tema_global() -> Theme:
 	var tema := Theme.new()
-	tema.set_stylebox("normal", "Button", _estilo_botao(Color(0.07, 0.11, 0.20, 0.96), Color(0.55, 0.43, 0.18), 1, 0.0))
-	tema.set_stylebox("hover", "Button", _estilo_botao(Color(0.16, 0.25, 0.42, 0.98), Color(1.0, 0.82, 0.32), 2, 0.55))
-	tema.set_stylebox("pressed", "Button", _estilo_botao(Color(0.28, 0.38, 0.18, 0.98), Color(1.0, 0.88, 0.42), 2, 0.35))
-	tema.set_stylebox("disabled", "Button", _estilo_botao(Color(0.05, 0.06, 0.09, 0.88), Color(0.28, 0.28, 0.32), 1, 0.0))
-	tema.set_stylebox("focus", "Button", _estilo_botao(Color(0, 0, 0, 0), Color(0.35, 0.85, 1.0), 2, 0.35))
-	tema.set_color("font_color", "Button", Color(0.94, 0.96, 1.0))
-	tema.set_color("font_hover_color", "Button", Color(1.0, 0.92, 0.62))
-	tema.set_color("font_pressed_color", "Button", Color(1.0, 0.96, 0.75))
-	tema.set_color("font_disabled_color", "Button", Color(0.52, 0.55, 0.62))
-	tema.set_color("font_focus_color", "Button", Color(1.0, 0.95, 0.75))
+	tema.default_font_size = 16
+	# Botões (variante secundária é o padrão do jogo).
+	for estado in ["normal", "hover", "pressed", "disabled"]:
+		tema.set_stylebox(estado, "Button", _estilo_botao("secundario", estado))
+	tema.set_stylebox("focus", "Button", _estilo_foco())
+	tema.set_color("font_color", "Button", _paleta_botao("secundario", "normal")[5])
+	tema.set_color("font_hover_color", "Button", _paleta_botao("secundario", "hover")[5])
+	tema.set_color("font_pressed_color", "Button", _paleta_botao("secundario", "pressed")[5])
+	tema.set_color("font_disabled_color", "Button", _paleta_botao("secundario", "disabled")[5])
+	tema.set_color("font_focus_color", "Button", _paleta_botao("secundario", "hover")[5])
+	tema.set_color("font_hover_pressed_color", "Button", _paleta_botao("secundario", "pressed")[5])
+	tema.set_constant("outline_size", "Button", 4)
+	tema.set_color("font_outline_color", "Button", Color(0, 0, 0, 0.45))
 	tema.set_constant("h_separation", "Button", 8)
+	# Textos: branco principal com sombra discreta para ler sobre o 3D.
+	tema.set_color("font_color", "Label", COR_TEXTO)
+	tema.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.45))
+	tema.set_constant("shadow_offset_x", "Label", 1)
+	tema.set_constant("shadow_offset_y", "Label", 1)
+	# Painéis.
 	tema.set_stylebox("panel", "PanelContainer", moldura_dourada())
-	# Barras de progresso arredondadas (energia/chefe já têm cores próprias).
+	# Separadores dourados discretos.
+	for tipo_sep in ["HSeparator", "VSeparator"]:
+		var linha := StyleBoxLine.new()
+		linha.color = Color(0.92, 0.72, 0.28, 0.45)
+		linha.thickness = 1
+		linha.vertical = tipo_sep == "VSeparator"
+		tema.set_stylebox("separator", tipo_sep, linha)
+	# Barras de progresso arredondadas.
 	var barra_fundo := StyleBoxFlat.new()
 	barra_fundo.bg_color = Color(0.04, 0.06, 0.10, 0.95)
 	barra_fundo.border_color = Color(0.72, 0.56, 0.22)
 	barra_fundo.set_border_width_all(1)
-	barra_fundo.set_corner_radius_all(6)
+	barra_fundo.set_corner_radius_all(7)
 	tema.set_stylebox("background", "ProgressBar", barra_fundo)
 	var barra_cheia := StyleBoxFlat.new()
 	barra_cheia.bg_color = Color(1.0, 0.78, 0.18)
-	barra_cheia.set_corner_radius_all(6)
+	barra_cheia.set_corner_radius_all(7)
 	tema.set_stylebox("fill", "ProgressBar", barra_cheia)
+	# Sliders de volume: trilho escuro, preenchimento verde, bolinha dourada.
+	var trilho := StyleBoxFlat.new()
+	trilho.bg_color = Color(0.05, 0.07, 0.12, 0.95)
+	trilho.border_color = Color(0.45, 0.38, 0.20)
+	trilho.set_border_width_all(1)
+	trilho.set_corner_radius_all(5)
+	trilho.content_margin_top = 4.0
+	trilho.content_margin_bottom = 4.0
+	tema.set_stylebox("slider", "HSlider", trilho)
+	var preenchido := StyleBoxFlat.new()
+	preenchido.bg_color = Color(0.16, 0.55, 0.24)
+	preenchido.set_corner_radius_all(5)
+	preenchido.content_margin_top = 4.0
+	preenchido.content_margin_bottom = 4.0
+	tema.set_stylebox("grabber_area", "HSlider", preenchido)
+	var preenchido_claro := StyleBoxFlat.new()
+	preenchido_claro.bg_color = Color(0.24, 0.70, 0.30)
+	preenchido_claro.set_corner_radius_all(5)
+	preenchido_claro.content_margin_top = 4.0
+	preenchido_claro.content_margin_bottom = 4.0
+	tema.set_stylebox("grabber_area_highlight", "HSlider", preenchido_claro)
+	tema.set_icon("grabber", "HSlider", _bolinha_slider(Color(1.0, 0.82, 0.30)))
+	tema.set_icon("grabber_highlight", "HSlider", _bolinha_slider(Color(1.0, 0.90, 0.48)))
+	tema.set_icon("grabber_disabled", "HSlider", _bolinha_slider(Color(0.45, 0.47, 0.52)))
+	# Barras de rolagem (loja, hangar, tutorial, opções, fim).
+	for tipo_barra in ["VScrollBar", "HScrollBar"]:
+		var fundo_barra := StyleBoxFlat.new()
+		fundo_barra.bg_color = Color(0.04, 0.06, 0.11, 0.85)
+		fundo_barra.set_corner_radius_all(6)
+		fundo_barra.content_margin_left = 5.0
+		fundo_barra.content_margin_right = 5.0
+		fundo_barra.content_margin_top = 5.0
+		fundo_barra.content_margin_bottom = 5.0
+		tema.set_stylebox("scroll", tipo_barra, fundo_barra)
+		for par in [["grabber", Color(0.55, 0.44, 0.20)], ["grabber_highlight", Color(0.85, 0.66, 0.26)], ["grabber_pressed", Color(1.0, 0.82, 0.30)]]:
+			var pegador := StyleBoxFlat.new()
+			pegador.bg_color = par[1]
+			pegador.set_corner_radius_all(6)
+			pegador.content_margin_left = 5.0
+			pegador.content_margin_right = 5.0
+			pegador.content_margin_top = 14.0
+			pegador.content_margin_bottom = 14.0
+			tema.set_stylebox(String(par[0]), tipo_barra, pegador)
+	# Menu suspenso (qualidade gráfica, treino): mesma cara dos botões.
+	for estado in ["normal", "hover", "pressed", "disabled"]:
+		tema.set_stylebox(estado, "OptionButton", _estilo_botao("secundario", estado))
+	tema.set_stylebox("focus", "OptionButton", _estilo_foco())
+	tema.set_color("font_color", "OptionButton", COR_TEXTO)
+	tema.set_color("font_hover_color", "OptionButton", Color(1.0, 0.95, 0.78))
+	tema.set_color("font_pressed_color", "OptionButton", Color(1.0, 0.97, 0.82))
+	tema.set_color("font_disabled_color", "OptionButton", Color(0.50, 0.53, 0.60))
+	tema.set_icon("arrow", "OptionButton", icone("seta_baixo", 18))
+	tema.set_constant("h_separation", "OptionButton", 8)
+	tema.set_stylebox("panel", "PopupMenu", moldura_dourada())
+	var item_hover := StyleBoxFlat.new()
+	item_hover.bg_color = Color(0.16, 0.42, 0.20, 0.92)
+	item_hover.set_corner_radius_all(6)
+	item_hover.content_margin_left = 10.0
+	item_hover.content_margin_right = 10.0
+	item_hover.content_margin_top = 4.0
+	item_hover.content_margin_bottom = 4.0
+	tema.set_stylebox("hover", "PopupMenu", item_hover)
+	tema.set_color("font_color", "PopupMenu", COR_TEXTO)
+	tema.set_color("font_hover_color", "PopupMenu", Color.WHITE)
+	tema.set_font_size("font_size", "PopupMenu", 16)
+	tema.set_constant("v_separation", "PopupMenu", 4)
+	# Dicas (tooltip) e caixas de seleção, por completude.
+	tema.set_stylebox("panel", "TooltipPanel", moldura_dourada())
+	tema.set_color("font_color", "TooltipLabel", COR_TEXTO)
+	tema.set_font_size("font_size", "TooltipLabel", 14)
+	tema.set_color("font_color", "CheckBox", COR_TEXTO)
+	tema.set_color("font_hover_color", "CheckBox", Color(1.0, 0.95, 0.78))
 	return tema
 
-## Aplica hover/brilho num botão específico (útil quando o tema global
-## ainda não entrou ou para destacar um botão principal).
-static func estilizar_botao(botao: Button, destaque: bool = false) -> void:
-	if botao == null:
+static func _bolinha_slider(cor: Color) -> Texture2D:
+	var chave := "bolinha_%s" % cor.to_html()
+	if _icones.has(chave):
+		return _icones[chave]
+	var img := Image.create(24, 24, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(24):
+		for x in range(24):
+			var d := Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(Vector2(12, 12))
+			if d <= 11.0:
+				var c := cor
+				if d > 9.0:
+					c = Color(0.35, 0.26, 0.08)
+				elif Vector2(float(x), float(y)).distance_to(Vector2(8, 8)) < 4.0:
+					c = cor.lerp(Color.WHITE, 0.55)
+				img.set_pixel(x, y, Color(c, clampf(11.5 - d, 0.0, 1.0)))
+	var tex := ImageTexture.create_from_image(img)
+	_icones[chave] = tex
+	return tex
+
+# --- Tipografia e peças de layout (v18) ------------------------------
+
+## Fonte do sistema com espaçamento entre letras (títulos com presença).
+static func fonte_espacada(espaco: int) -> Font:
+	if _fontes_espacadas.has(espaco):
+		return _fontes_espacadas[espaco]
+	var fv := FontVariation.new()
+	fv.base_font = ThemeDB.fallback_font
+	fv.spacing_glyph = espaco
+	_fontes_espacadas[espaco] = fv
+	return fv
+
+## Título de tela padronizado: dourado, espaçado, com sombra.
+static func titulo_tela(texto: String, tamanho: int = 34) -> Label:
+	var l := Label.new()
+	l.text = texto
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", fonte_espacada(2))
+	l.add_theme_font_size_override("font_size", tamanho)
+	l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.32))
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
+	l.add_theme_constant_override("shadow_offset_x", 2)
+	l.add_theme_constant_override("shadow_offset_y", 2)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+## Subtítulo/legenda padronizado: cinza-azulado, menor que o título.
+static func subtitulo_tela(texto: String, tamanho: int = 15) -> Label:
+	var l := Label.new()
+	l.text = texto
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", tamanho)
+	l.add_theme_color_override("font_color", COR_TEXTO_SEC)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+## Cabeçalho de seção: linha dourada — TEXTO — linha dourada.
+static func cabecalho_secao(texto: String, tamanho: int = 15) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var linha_esq := HSeparator.new()
+	linha_esq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	linha_esq.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	linha_esq.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(linha_esq)
+	var l := Label.new()
+	l.text = texto
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", fonte_espacada(1))
+	l.add_theme_font_size_override("font_size", tamanho)
+	l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.32))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(l)
+	var linha_dir := HSeparator.new()
+	linha_dir.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	linha_dir.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	linha_dir.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(linha_dir)
+	return h
+
+## Linha decorativa com losango dourado no centro (sob os títulos).
+class LinhaDecorativa:
+	extends Control
+	func _init(largura: float = 420.0) -> void:
+		custom_minimum_size = Vector2(largura, 14.0)
+		size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var meio := Vector2(size.x * 0.5, size.y * 0.5)
+		var segmentos := 28
+		for i in range(segmentos):
+			var t0 := float(i) / float(segmentos)
+			var x0 := size.x * t0
+			var x1 := size.x * float(i + 1) / float(segmentos)
+			var alfa := sin(t0 * PI) * 0.75
+			draw_line(Vector2(x0, meio.y), Vector2(x1, meio.y), Color(0.92, 0.72, 0.28, alfa), 2.0, true)
+		draw_colored_polygon(PackedVector2Array([
+			meio + Vector2(0, -6), meio + Vector2(7, 0), meio + Vector2(0, 6), meio + Vector2(-7, 0)]), Color(1.0, 0.85, 0.32))
+		draw_circle(meio - Vector2(size.x * 0.5 - 4.0, 0), 2.0, Color(0.92, 0.72, 0.28, 0.6))
+		draw_circle(meio + Vector2(size.x * 0.5 - 4.0, 0), 2.0, Color(0.92, 0.72, 0.28, 0.6))
+
+static func linha_decorativa(largura: float = 420.0) -> Control:
+	return LinhaDecorativa.new(largura)
+
+## Selo em pílula (NOVO / POSSUÍDO / EQUIPADO / NO DECK) para os
+## cartões da loja e do hangar. Não captura clique.
+static func criar_selo(texto: String, cor_fundo: Color, cor_texto: Color = Color.WHITE) -> PanelContainer:
+	var painel := PanelContainer.new()
+	painel.name = "Selo_" + texto.replace(" ", "_")
+	painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var estilo := StyleBoxFlat.new()
+	estilo.bg_color = cor_fundo
+	estilo.border_color = cor_fundo.lightened(0.45)
+	estilo.set_border_width_all(1)
+	estilo.set_corner_radius_all(9)
+	estilo.content_margin_left = 8.0
+	estilo.content_margin_right = 8.0
+	estilo.content_margin_top = 2.0
+	estilo.content_margin_bottom = 2.0
+	estilo.shadow_color = Color(0, 0, 0, 0.45)
+	estilo.shadow_size = 4
+	estilo.shadow_offset = Vector2(0, 2)
+	painel.add_theme_stylebox_override("panel", estilo)
+	var l := Label.new()
+	l.text = texto
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", fonte_espacada(1))
+	l.add_theme_font_size_override("font_size", 11)
+	l.add_theme_color_override("font_color", cor_texto)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	painel.add_child(l)
+	return painel
+
+## Fundo em pílula escura para rótulos do HUD (placares e avisos),
+## para ler bem sobre qualquer mapa.
+static func rotulo_pilula(rotulo: Label) -> void:
+	if rotulo == null:
 		return
-	botao.add_theme_stylebox_override("normal", _estilo_botao(Color(0.10, 0.20, 0.16, 0.98) if destaque else Color(0.07, 0.11, 0.20, 0.96), Color(1.0, 0.80, 0.30) if destaque else Color(0.55, 0.43, 0.18), 2 if destaque else 1, 0.28 if destaque else 0.0))
-	botao.add_theme_stylebox_override("hover", _estilo_botao(Color(0.18, 0.34, 0.24, 0.98) if destaque else Color(0.16, 0.25, 0.42, 0.98), Color(1.0, 0.86, 0.38), 2, 0.65))
-	botao.add_theme_stylebox_override("pressed", _estilo_botao(Color(0.30, 0.42, 0.20, 0.98), Color(1.0, 0.90, 0.45), 2, 0.4))
-	botao.add_theme_stylebox_override("disabled", _estilo_botao(Color(0.05, 0.06, 0.09, 0.88), Color(0.28, 0.28, 0.32), 1, 0.0))
-	botao.add_theme_stylebox_override("focus", _estilo_botao(Color(0, 0, 0, 0), Color(0.35, 0.85, 1.0), 2, 0.35))
-	botao.add_theme_color_override("font_hover_color", Color(1.0, 0.92, 0.62))
+	var estilo := StyleBoxFlat.new()
+	estilo.bg_color = Color(0.03, 0.05, 0.10, 0.72)
+	estilo.border_color = Color(0.92, 0.72, 0.28, 0.45)
+	estilo.set_border_width_all(1)
+	estilo.set_corner_radius_all(10)
+	estilo.content_margin_left = 14.0
+	estilo.content_margin_right = 14.0
+	estilo.content_margin_top = 4.0
+	estilo.content_margin_bottom = 4.0
+	rotulo.add_theme_stylebox_override("normal", estilo)
+
 
 static func aplicar_icone(botao: Button, tipo: String, tamanho: int = 24) -> void:
 	if botao == null:
@@ -254,6 +704,23 @@ static func icone(tipo: String, tamanho: int = 24) -> Texture2D:
 			_retangulo(img, 0.16, 0.16, 0.68, 0.68, ciano)
 			_retangulo(img, 0.28, 0.28, 0.18, 0.18, ouro)
 			_retangulo(img, 0.54, 0.54, 0.18, 0.18, verde)
+		"moeda":
+			# Moeda dourada com anel e estrela (v18).
+			_circulo(img, 0.5, 0.5, 0.42, Color(0.72, 0.48, 0.10))
+			_circulo(img, 0.5, 0.5, 0.36, ouro)
+			_circulo(img, 0.5, 0.5, 0.27, Color(1.0, 0.88, 0.42))
+			_circulo(img, 0.5, 0.5, 0.13, Color(0.85, 0.58, 0.14))
+			_circulo(img, 0.38, 0.34, 0.07, Color(1, 1, 1, 0.85))
+		"seta_baixo":
+			# Chevron para menus suspensos (v18).
+			for y in range(tamanho):
+				for x in range(tamanho):
+					var px := (float(x) + 0.5) / tamanho
+					var py := (float(y) + 0.5) / tamanho
+					if px >= 0.18 and px <= 0.82:
+						var centro_y := 0.34 + 0.34 * (1.0 - absf(px - 0.5) / 0.32)
+						if absf(py - centro_y) <= 0.09:
+							img.set_pixel(x, y, ouro)
 		_:
 			_circulo(img, 0.5, 0.5, 0.34, ouro)
 			_circulo(img, 0.5, 0.5, 0.16, escuro)
@@ -326,6 +793,7 @@ class BarraGradiente:
 	var cor_fim := Color(0.45, 1.0, 0.35)
 	var pulsar_cheia := false
 	var _tempo := 0.0
+	var _acumulo := 0.0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -341,7 +809,10 @@ class BarraGradiente:
 
 	func _process(delta: float) -> void:
 		_tempo += delta
-		if pulsar_cheia and fracao() >= 0.999:
+		# Brilho que atravessa a barra (v18): redesenha ~20x/s.
+		_acumulo += delta
+		if _acumulo >= 0.05:
+			_acumulo = 0.0
 			queue_redraw()
 
 	func _cor_em(t: float) -> Color:
@@ -349,35 +820,73 @@ class BarraGradiente:
 			return cor_inicio.lerp(cor_meio, t * 2.0)
 		return cor_meio.lerp(cor_fim, (t - 0.5) * 2.0)
 
+	func _recuo_barra(rect: Rect2, y: float, r: float) -> float:
+		var dy := minf(y - rect.position.y, rect.position.y + rect.size.y - y)
+		if dy >= r:
+			return 0.0
+		var falta := r - maxf(dy, 0.0)
+		return r - sqrt(maxf(0.0, r * r - falta * falta))
+
 	func _draw() -> void:
+		# Barra arredondada com degradê, vidro e brilho que atravessa (v18).
 		var fundo := Rect2(Vector2.ZERO, size)
-		draw_rect(fundo, Color(0.03, 0.05, 0.09, 0.96))
+		var raio := minf(size.y * 0.5, 9.0)
+		var faixas := clampi(int(size.y / 2.0), 6, 24)
+		for i in range(faixas):
+			var y := size.y * float(i) / float(faixas)
+			var h := size.y / float(faixas) + 1.0
+			var recuo := _recuo_barra(fundo, y + h * 0.5, raio)
+			draw_rect(Rect2(recuo, y, size.x - recuo * 2.0, h), Color(0.03, 0.05, 0.09, 0.96))
 		var interno := fundo.grow(-2.0)
 		if interno.size.x <= 0.0 or interno.size.y <= 0.0:
 			return
+		var raio_interno := maxf(2.0, raio - 2.0)
 		var largura := interno.size.x * fracao()
-		var segmentos := 36
-		for i in range(segmentos):
-			var t0 := float(i) / float(segmentos)
-			var x0 := interno.position.x + interno.size.x * t0
-			var x1 := interno.position.x + interno.size.x * float(i + 1) / float(segmentos)
-			if x0 >= interno.position.x + largura:
-				break
-			x1 = minf(x1, interno.position.x + largura)
-			var cor := _cor_em(t0)
-			if pulsar_cheia and fracao() >= 0.999:
-				cor = cor.lerp(Color.WHITE, 0.18 + 0.20 * (0.5 + 0.5 * sin(_tempo * 5.0)))
-			draw_rect(Rect2(x0, interno.position.y, maxf(1.0, x1 - x0 + 0.5), interno.size.y), cor)
-			# Brilho na metade superior, como vidro.
-			draw_rect(Rect2(x0, interno.position.y, maxf(1.0, x1 - x0 + 0.5), interno.size.y * 0.38), Color(1, 1, 1, 0.20))
-		# Marcas de 25% e moldura dourada.
+		var brilho_x := (fposmod(_tempo * 0.30, 1.35) - 0.18) * interno.size.x
+		for i in range(faixas):
+			var y := interno.position.y + interno.size.y * float(i) / float(faixas)
+			var h := interno.size.y / float(faixas) + 1.0
+			var recuo := _recuo_barra(interno, y + h * 0.5, raio_interno)
+			var x_ini := interno.position.x + recuo
+			var x_fim := minf(interno.position.x + largura, interno.position.x + interno.size.x - recuo)
+			if x_fim <= x_ini:
+				continue
+			var segmentos := 40
+			for s in range(segmentos):
+				var t0 := float(s) / float(segmentos)
+				var sx0 := interno.position.x + interno.size.x * t0
+				var sx1 := interno.position.x + interno.size.x * float(s + 1) / float(segmentos)
+				sx0 = maxf(sx0, x_ini)
+				sx1 = minf(sx1, x_fim)
+				if sx1 <= sx0:
+					continue
+				var cor := _cor_em(t0)
+				if pulsar_cheia and fracao() >= 0.999:
+					cor = cor.lerp(Color.WHITE, 0.18 + 0.20 * (0.5 + 0.5 * sin(_tempo * 5.0)))
+				# Brilho que atravessa a parte cheia.
+				var dist_brilho := absf((sx0 + sx1) * 0.5 - interno.position.x - brilho_x)
+				if dist_brilho < 26.0:
+					cor = cor.lerp(Color.WHITE, 0.28 * (1.0 - dist_brilho / 26.0))
+				draw_rect(Rect2(sx0, y, sx1 - sx0 + 0.5, h), cor)
+			# Vidro na metade superior.
+			if y < interno.position.y + interno.size.y * 0.42:
+				draw_rect(Rect2(x_ini, y, x_fim - x_ini, h), Color(1, 1, 1, 0.16))
+		# Marcas de 25% e moldura dourada arredondada.
 		for i in range(1, 4):
 			var x := interno.position.x + interno.size.x * float(i) / 4.0
 			draw_line(Vector2(x, interno.position.y + 2.0), Vector2(x, interno.position.y + interno.size.y - 2.0), Color(0, 0, 0, 0.28), 1.0)
-		draw_rect(fundo, Color(0.92, 0.72, 0.28), false, 2.0)
+		var contorno := PackedVector2Array()
+		var centros := [Vector2(raio, raio), Vector2(size.x - raio, raio), Vector2(size.x - raio, size.y - raio), Vector2(raio, size.y - raio)]
+		for i in range(4):
+			var inicio_ang := PI + float(i) * PI * 0.5
+			for j in range(7):
+				var ang := inicio_ang + (PI * 0.5) * float(j) / 6.0
+				contorno.append(centros[i] + Vector2(cos(ang), sin(ang)) * (raio - 1.0))
+		contorno.append(contorno[0])
+		draw_polyline(contorno, Color(0.92, 0.72, 0.28), 2.0, true)
 		if pulsar_cheia and fracao() >= 0.999:
 			var alpha := 0.35 + 0.35 * (0.5 + 0.5 * sin(_tempo * 5.0))
-			draw_rect(fundo.grow(1.5), Color(1.0, 0.88, 0.35, alpha), false, 2.0)
+			draw_polyline(contorno, Color(1.0, 0.88, 0.35, alpha), 3.5, true)
 
 ## Confete de vitória (v14): retângulos coloridos caindo e girando.
 class Confete:
