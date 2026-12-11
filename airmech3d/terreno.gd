@@ -55,6 +55,13 @@ const TEMAS := {
 		"terra": Color(0.4, 0.3, 0.18), "chao": Color(0.12, 0.3, 0.16),
 		"claro_altura": Color(0.3, 0.5, 0.25), "amp": 1.2,
 	},
+	# Pântano (v10): verde escuro, quase preto nas baixadas, com
+	# névoa baixa (a névoa é do ambiente, em efeitos.gd).
+	"pantano": {
+		"grama": Color(0.07, 0.22, 0.11), "grama_clara": Color(0.12, 0.32, 0.16),
+		"terra": Color(0.28, 0.24, 0.15), "chao": Color(0.09, 0.2, 0.12),
+		"claro_altura": Color(0.22, 0.38, 0.2), "amp": 1.1,
+	},
 }
 
 static var tema_atual: String = "planicie"
@@ -215,6 +222,15 @@ static func decoracoes(quantidade: int = 26) -> Node3D:
 			continue
 		var y := altura(x, z)
 		match tema_atual:
+			# Pântano (v10): poças com brilho, árvores retorcidas e
+			# ruínas afundadas (meio enterradas no lodo).
+			"pantano":
+				if colocadas % 3 == 0:
+					raiz.add_child(_poca_brilho(Vector3(x, y, z), rng.randf_range(1.2, 2.2)))
+				elif colocadas % 3 == 1:
+					raiz.add_child(_arvore_retorcida(Vector3(x, y, z), rng.randf_range(1.0, 1.7)))
+				else:
+					raiz.add_child(_ruina_pantano(Vector3(x, y, z), rng.randf_range(0.9, 1.4)))
 			"selva":
 				if colocadas % 3 == 2:
 					raiz.add_child(_ruina(Vector3(x, y, z), rng.randf_range(0.9, 1.5)))
@@ -336,6 +352,69 @@ static func _cristal(pos: Vector3, escala: float) -> Node3D:
 	mi.rotation.z = 0.25
 	mi.material_override = gelo
 	n.add_child(mi)
+	return n
+
+## Pântano (v10): poça d'água com brilho esverdeado (emissivo).
+static func _poca_brilho(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	var agua := _mat(Color(0.25, 0.65, 0.5), 0.25)
+	(agua as StandardMaterial3D).emission_enabled = true
+	(agua as StandardMaterial3D).emission = Color(0.2, 0.6, 0.45)
+	(agua as StandardMaterial3D).emission_energy_multiplier = 0.9
+	var mi := MeshInstance3D.new()
+	var cil := CylinderMesh.new()
+	cil.top_radius = 1.8
+	cil.bottom_radius = 1.8
+	cil.height = 0.12
+	mi.mesh = cil
+	mi.position.y = 0.08
+	mi.material_override = agua
+	n.add_child(mi)
+	return n
+
+## Pântano (v10): árvore retorcida — tronco torto e galhos curvados.
+static func _arvore_retorcida(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	var tronco := _mat(Color(0.2, 0.16, 0.1))
+	var folha := _mat(Color(0.08, 0.25, 0.12))
+	_cilindro_no(n, 0.22, 0.35, 2.6, Vector3(0, 1.3, 0), tronco)
+	var galho := MeshInstance3D.new()
+	var gc := CylinderMesh.new()
+	gc.top_radius = 0.12
+	gc.bottom_radius = 0.18
+	gc.height = 1.8
+	galho.mesh = gc
+	galho.position = Vector3(0.7, 2.6, 0)
+	galho.rotation.z = -0.9
+	galho.material_override = tronco
+	n.add_child(galho)
+	var galho2 := MeshInstance3D.new()
+	galho2.mesh = gc
+	galho2.position = Vector3(-0.6, 2.3, 0.3)
+	galho2.rotation.z = 1.0
+	galho2.rotation.x = 0.4
+	galho2.material_override = tronco
+	n.add_child(galho2)
+	_cone_no(n, 1.1, 1.6, Vector3(0.9, 3.6, 0), folha)
+	_cone_no(n, 0.9, 1.4, Vector3(-0.7, 3.2, 0.2), folha)
+	return n
+
+## Pântano (v10): ruína afundada — blocos escuros meio enterrados,
+## com musgo por cima (posição mais baixa que a ruína da Selva).
+static func _ruina_pantano(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos + Vector3(0, -0.35, 0)
+	n.scale = Vector3.ONE * escala
+	var pedra := _mat(Color(0.28, 0.3, 0.27))
+	var musgo := _mat(Color(0.12, 0.3, 0.14))
+	_caixa_no(n, Vector3(2.4, 1.0, 0.9), Vector3(0, 0.5, 0), pedra)
+	_caixa_no(n, Vector3(0.7, 1.6, 0.7), Vector3(-1.0, 0.8, 0.2), pedra)
+	_caixa_no(n, Vector3(0.9, 0.4, 0.6), Vector3(0.7, 1.1, -0.1), pedra)
+	_caixa_no(n, Vector3(2.5, 0.2, 1.0), Vector3(0, 1.05, 0), musgo)
 	return n
 
 ## Selva (v5): ruína de pedra antiga (blocos cinza-esverdeados).

@@ -35,9 +35,13 @@ const NAVES := {
 	"colosso": {"nome": "Colosso", "preco": 700, "vel_mult": 0.5, "hp_mult": 2.2, "dano_mult": 1.8, "int_mult": 1.3, "descricao": "Uma fortaleza voadora. Lenta, ataca devagar, destrói tudo."},
 	"fenix": {"nome": "Fênix", "preco": 900, "vel_mult": 1.1, "hp_mult": 1.1, "dano_mult": 1.1, "int_mult": 1.0, "regen": 2.0, "descricao": "Regenera HP devagar. Equilibrada, com tons de fogo."},
 	"sentinela": {"nome": "Sentinela", "preco": 1100, "vel_mult": 0.8, "hp_mult": 1.8, "dano_mult": 1.2, "int_mult": 1.0, "escudo_passivo": 0.1, "descricao": "Blindada e com escudo passivo (-10% do dano). Lenta."},
+	# Naves novas da v10: Relâmpago (muito rápida e frágil) e
+	# Fortaleza (muito lenta e resistente). Preços iniciais (chute).
+	"relampago": {"nome": "Relâmpago", "preco": 1200, "vel_mult": 1.9, "hp_mult": 0.7, "dano_mult": 1.1, "int_mult": 0.6, "descricao": "Veloz demais, ataque rápido, mas frágil. A nave mais rápida do jogo."},
+	"fortaleza": {"nome": "Fortaleza", "preco": 1500, "vel_mult": 0.4, "hp_mult": 2.5, "dano_mult": 1.3, "int_mult": 1.3, "descricao": "Muito lenta e resistente: a maior blindagem do jogo, dano forte."},
 }
 
-const ORDEM_NAVES := ["falcao", "trovao", "tita", "vespa", "colosso", "fenix", "sentinela"]
+const ORDEM_NAVES := ["falcao", "trovao", "tita", "vespa", "colosso", "fenix", "sentinela", "relampago", "fortaleza"]
 
 ## Skins: só mudam as cores (por código) da nave e das tropas do jogador.
 const SKINS := {
@@ -143,16 +147,29 @@ const MAPAS := {
 	"mapa2": {"nome": "Deserto", "tema": "deserto", "intervalo_ia": 8.0, "hp_mult_inimigo": 1.1, "proximo": "mapa3", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
 	"mapa3": {"nome": "Neve", "tema": "neve", "intervalo_ia": 7.0, "hp_mult_inimigo": 1.2, "proximo": "mapa4", "neutras": [Vector2(-20, -6), Vector2(20, 6)]},
 	"mapa4": {"nome": "Vulcão", "tema": "vulcao", "intervalo_ia": 6.0, "hp_mult_inimigo": 1.3, "proximo": "mapa5", "neutras": [Vector2(-22, -6), Vector2(22, 6)]},
-	"mapa5": {"nome": "Selva", "tema": "selva", "intervalo_ia": 5.0, "hp_mult_inimigo": 1.4, "proximo": "", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
+	"mapa5": {"nome": "Selva", "tema": "selva", "intervalo_ia": 5.0, "hp_mult_inimigo": 1.4, "proximo": "mapa6", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
+	# Mapa 6 - Pântano (v10): o mais forte da campanha — IA com
+	# spawn a cada 4,5 s e +50% de HP. Último mapa da campanha.
+	"mapa6": {"nome": "Pântano", "tema": "pantano", "intervalo_ia": 4.5, "hp_mult_inimigo": 1.5, "proximo": "", "neutras": [Vector2(-22, -6), Vector2(22, 6)]},
 }
 
-const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3", "mapa4", "mapa5"]
+const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3", "mapa4", "mapa5", "mapa6"]
 
 ## Sobrevivência (v3): 10 ondas para vencer (depois, infinito).
 const SOBREVIVENCIA_ONDAS_VITORIA := 10
 const SOBREVIVENCIA_PREPARO := 10.0
 const MOEDAS_POR_ONDA := 20
 const MOEDAS_VITORIA_SOBREVIVENCIA := 100
+
+## Boss Rush (v10): só chefes, um atrás do outro — Destruidor,
+## Rainha da Colmeia e Titã de Aço. Entre as lutas, 10 s de preparo
+## e a nave recupera +50% do HP máx. Cada chefe dá +100 moedas;
+## vencer os 3 paga +300 extras e a conquista "Caçador de Chefes
+## Lendário". A derrota em qualquer chefe encerra mostrando até
+## onde chegou. Arena da Planície, sem bases neutras.
+const BOSS_RUSH_PREPARO := 10.0
+const BOSS_RUSH_MOEDAS_POR_CHEFE := 100
+const BOSS_RUSH_PREMIO := 300
 
 ## Missões diárias (v4): as mesmas 3 para todo mundo naquele dia,
 ## resetadas à meia-noite (a data é a chave). tipo "soma" acumula
@@ -180,13 +197,16 @@ const CONQUISTAS := {
 	"colecionador": {"nome": "Colecionador", "descricao": "Tenha 3 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 3},
 	"magnata": {"nome": "Magnata", "descricao": "Junte 2000 moedas de uma vez.", "recompensa": 100, "tipo": "progresso", "chave": "moedas", "meta": 2000},
 	"conquistador": {"nome": "Conquistador", "descricao": "Capture 10 bases neutras no total.", "recompensa": 50, "tipo": "estat", "chave": "bases_capturadas", "meta": 10},
-	"explorador": {"nome": "Explorador", "descricao": "Desbloqueie os 5 mapas.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 5},
+	"explorador": {"nome": "Explorador", "descricao": "Desbloqueie os 6 mapas.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 6},
 	"cacador_rainha": {"nome": "Caçador da Rainha", "descricao": "Derrote a Rainha da Colmeia no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "rainha_derrotados", "meta": 1},
 	"destruidor_titas": {"nome": "Destruidor de Titãs", "descricao": "Derrote o Titã de Aço no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "tita_derrotados", "meta": 1},
 	"campeao_torneio": {"nome": "Campeão do Torneio", "descricao": "Vença as 5 rodadas do Torneio.", "recompensa": 50, "tipo": "progresso", "chave": "torneios_vencidos", "meta": 1},
+	# Conquista nova da v10: vencer o Boss Rush (os 3 chefes em
+	# sequência) dá a conquista "Caçador de Chefes Lendário".
+	"cacador_lendario": {"nome": "Caçador de Chefes Lendário", "descricao": "Vença o Boss Rush: derrote os 3 chefes em sequência.", "recompensa": 50, "tipo": "progresso", "chave": "boss_rush_vencidos", "meta": 1},
 }
 
-const ORDEM_CONQUISTAS := ["primeira_vitoria", "veterano", "imparavel", "cacador_chefes", "sobrevivente", "dificil_e_facil", "colecionador", "magnata", "conquistador", "explorador", "cacador_rainha", "destruidor_titas", "campeao_torneio"]
+const ORDEM_CONQUISTAS := ["primeira_vitoria", "veterano", "imparavel", "cacador_chefes", "sobrevivente", "dificil_e_facil", "colecionador", "magnata", "conquistador", "explorador", "cacador_rainha", "destruidor_titas", "campeao_torneio", "cacador_lendario"]
 
 ## Torneio / liga (v9): 5 rodadas contra a IA com dificuldade
 ## crescente (rodada 1 Fácil no Mapa 1 ... rodada 5 Difícil no Mapa 5).
@@ -242,6 +262,9 @@ const MUSICAS := {
 	"neve": {"nome": "Sino da Neve", "notas": [[880.0, 0.5], [1046.0, 0.5], [1318.0, 0.5], [1046.0, 0.5], [880.0, 0.5], [784.0, 0.5], [880.0, 0.5], [1046.0, 0.5], [1174.0, 0.5], [1046.0, 0.5], [880.0, 0.5], [784.0, 0.5], [659.0, 0.5], [784.0, 0.5], [880.0, 0.5], [0.0, 1.0]], "tambor": false},
 	"vulcao": {"nome": "Brasas", "notas": [[220.0, 0.22], [233.0, 0.22], [220.0, 0.22], [208.0, 0.22], [220.0, 0.22], [262.0, 0.22], [233.0, 0.22], [220.0, 0.22], [196.0, 0.22], [220.0, 0.22], [233.0, 0.22], [262.0, 0.22], [233.0, 0.22], [220.0, 0.22], [196.0, 0.22], [185.0, 0.44]], "tambor": false},
 	"selva": {"nome": "Tambores da Selva", "notas": [[440.0, 0.3], [523.0, 0.3], [440.0, 0.3], [392.0, 0.3], [440.0, 0.3], [523.0, 0.3], [659.0, 0.3], [523.0, 0.3], [440.0, 0.3], [392.0, 0.3], [330.0, 0.3], [392.0, 0.3], [440.0, 0.3], [523.0, 0.3], [440.0, 0.3], [0.0, 0.6]], "tambor": true},
+	# Tema do Pântano (v10): lento e misterioso — notas graves e
+	# longas, sem tambor.
+	"pantano": {"nome": "Névoa do Pântano", "notas": [[220.0, 0.9], [196.0, 0.9], [165.0, 0.9], [196.0, 0.9], [220.0, 0.9], [262.0, 0.9], [233.0, 0.9], [196.0, 0.9], [165.0, 1.8], [0.0, 0.9]], "tambor": false},
 }
 
 const CORES_DONO := {
@@ -270,7 +293,7 @@ const ORDEM_DESAFIOS := ["vencer_dificil", "derrotar_destruidor", "capturar_neut
 ## Cada fala é ["azul"|"vermelha", texto].
 const HISTORIA := {
 	"mapa1": [
-		["azul", "A General Vermelha tomou as cinco terras. Começamos aqui, na Planície — a primeira batalha da reconquista."],
+		["azul", "A General Vermelha tomou as seis terras. Começamos aqui, na Planície — a primeira batalha da reconquista."],
 		["vermelha", "Você acha mesmo que vai me parar, Comandante? Minhas bases cobrem todo o mapa."],
 		["azul", "Cada base neutra que eu capturar me deixa mais forte. Vamos lá."],
 	],
@@ -287,14 +310,22 @@ const HISTORIA := {
 		["azul", "Então é aqui que a guerra vira. Vou destruir o Destruidor."],
 	],
 	"mapa5": [
-		["azul", "A última terra. A Selva esconde a base final da General."],
-		["vermelha", "Tudo ou nada, Comandante. Vença e as cinco terras são suas. Perca e acabou."],
+		["azul", "A Selva esconde a base da General. Estamos quase lá."],
+		["vermelha", "Tudo ou nada, Comandante. Mas mesmo vencendo aqui, você nunca vai me achar no Pântano."],
+	],
+	# Mapa 6 - Pântano (v10): a General se esconde no pântano; o
+	# final da campanha é vencer este mapa, não o Mapa 5.
+	"mapa6": [
+		["azul", "O Pântano... a névoa esconde tudo. É aqui que a General se esconde."],
+		["vermelha", "Você me achou. Mas o Pântano é meu — e o mais forte dos meus exércitos está aqui."],
+		["azul", "Então é aqui que a guerra termina. Pelas seis terras!"],
 	],
 }
 
-## Final da campanha (v7): ao vencer o Mapa 5 - Selva.
+## Final da campanha (v7, atualizado na v10): ao vencer o Mapa 6 -
+## Pântano. Antes era ao vencer o Mapa 5 - Selva.
 const HISTORIA_FINAL := [
-	["azul", "A guerra acabou. As cinco terras estão livres!"],
+	["azul", "A guerra acabou. As seis terras estão livres!"],
 	["vermelha", "Você venceu, Comandante... desta vez. Mas eu voltarei."],
 	["azul", "Que venha. O AirMech 3D estará pronto."],
 ]

@@ -64,6 +64,13 @@ static func criar_ambiente(tema: String = "planicie") -> WorldEnvironment:
 			ceu.sky_horizon_color = Color(0.7, 0.85, 0.6)
 			ceu.ground_bottom_color = Color(0.08, 0.2, 0.1)
 			ceu.ground_horizon_color = Color(0.4, 0.6, 0.35)
+		# Pântano (v10): céu baixo e esverdeado, com névoa (a névoa
+		# é do ambiente: fog baixo e esverdeado, ver abaixo).
+		"pantano":
+			ceu.sky_top_color = Color(0.12, 0.22, 0.16)
+			ceu.sky_horizon_color = Color(0.45, 0.55, 0.4)
+			ceu.ground_bottom_color = Color(0.05, 0.12, 0.07)
+			ceu.ground_horizon_color = Color(0.3, 0.4, 0.28)
 		_:
 			ceu.sky_top_color = Color(0.25, 0.5, 0.9)
 			ceu.sky_horizon_color = Color(0.6, 0.75, 0.9)
@@ -76,6 +83,13 @@ static func criar_ambiente(tema: String = "planicie") -> WorldEnvironment:
 	amb.sky = sky
 	amb.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	amb.ambient_light_energy = 0.45
+	# Névoa baixa do Pântano (v10): fog suave e esverdeado, que
+	# esconde o fundo do mapa sem esconder as bases.
+	if tema == "pantano":
+		amb.fog_enabled = true
+		amb.fog_light_color = Color(0.55, 0.65, 0.5)
+		amb.fog_light_energy = 0.6
+		amb.fog_density = 0.012
 	var w := WorldEnvironment.new()
 	w.environment = amb
 	return w
@@ -101,6 +115,11 @@ static func criar_clima(tema: String) -> Node3D:
 			# Chuva rápida + folhas verdes caindo devagar.
 			raiz.add_child(_particulas_clima(220, 1.1, Vector3(0, -26.0, 0), Vector3(70, 8, 15), Color(0.7, 0.85, 1.0), 0.05, 0.09, Vector3.ZERO))
 			raiz.add_child(_particulas_clima(40, 7.0, Vector3(-1.5, -2.0, 0), Vector3(70, 6, 15), Color(0.25, 0.55, 0.2), 0.2, 0.35, Vector3.ZERO))
+		"pantano":
+			# Chuva fina (v10): muitas gotas pequenas caindo devagar,
+			# + névoa flutuando rente ao chão.
+			raiz.add_child(_particulas_clima(300, 1.6, Vector3(0, -14.0, 0), Vector3(70, 8, 15), Color(0.7, 0.85, 1.0), 0.03, 0.05, Vector3.ZERO))
+			raiz.add_child(_particulas_clima(24, 9.0, Vector3(-1.5, 0.0, 0), Vector3(70, 4, 15), Color(0.6, 0.7, 0.55), 0.8, 1.5, Vector3.ZERO))
 		_:
 			pass # Planície: céu limpo, sem clima.
 	return raiz

@@ -9,6 +9,7 @@ signal morreu(tropa: Tropa)
 const INTERVALO_ATAQUE := 0.9
 
 var dono: int = 0
+var jogador_num: int = 1 # 1P ou 2P (dano separado no 2P, v10).
 var tipo: String = "soldado"
 var def: Dictionary = {}
 var hp: float = 40.0

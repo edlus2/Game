@@ -5,7 +5,7 @@ extends Control
 ## desbloqueia; Equipar escolhe o que vai para a batalha. Sem saldo,
 ## o botão mostra "Sem moedas" e é clicável de propósito: clicar
 ## toca o som de erro (v4). Textos curtos ("COMPRAR — 900") para as
-## 7 naves e 11 skins caberem numa só linha em 1152x648 sem cortar
+## 9 naves e 11 skins caberem numa só linha em 1152x648 sem cortar
 ## a última carta. As 3 skins por conquista (Caçador, Lenda Viva e
 ## Campeão) aparecem trancadas com o requisito até a conquista ser
 ## cumprida; depois, equipam sem custo.
@@ -70,7 +70,7 @@ func _ready() -> void:
 		_botoes_aba[tipo] = b
 	var centro_linha := CenterContainer.new()
 	conteudo.add_child(centro_linha)
-	# Grade de até 4 colunas (v7): com 10 tropas e 11 skins, 3
+	# Grade de até 4 colunas (v7): com 13 tropas e 11 skins, 3-4
 	# fileiras de 4 — os nomes cabem (antes, 8 cartas de 118 px
 	# cortavam o nome e o VOLTAR caía fora da tela em 1152x648).
 	_linha = GridContainer.new()

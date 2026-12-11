@@ -1,11 +1,41 @@
-# AirMech 3D — v9 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v10 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v9 (local — ainda não enviado)
+## Novidades da v10 (local — ainda não enviado)
+
+- **Mapa 6 - Pântano**: novo tema de campanha — verde escuro, névoa
+  baixa, poças d'água com brilho, árvores retorcidas e ruínas
+  afundadas; clima de chuva fina e tema musical próprio, lento e
+  misterioso ("Névoa do Pântano"). Desbloqueia ao vencer o Mapa 5 -
+  Selva; IA com spawn a cada 4,5 s e +50% de HP (o mais forte da
+  campanha). A história ganha uma fala antes do Pântano (a General se
+  esconde no pântano) e o final da campanha passa a ser ao vencer o
+  Mapa 6 ("as seis terras estão livres"). Totais: 6 mapas.
+- **Modo Boss Rush**: só chefes, um atrás do outro — Destruidor,
+  Rainha da Colmeia e Titã de Aço — na arena da Planície, sem bases
+  neutras. Entre as lutas, 10 s de preparo e a nave recupera +50% do
+  HP máx. Cada chefe dá +100 moedas; vencer os 3 paga +300 extras e
+  a conquista nova "Caçador de Chefes Lendário" (+50 moedas; total de
+  conquistas: 14). A derrota em qualquer chefe encerra mostrando até
+  onde chegou.
+- **Novas naves**: Relâmpago (1200 moedas: vel +90%, HP −30%, dano
+  +10%, ataque rápido) e Fortaleza (1500 moedas: HP +150%, dano +30%,
+  vel −60%, muito lenta e resistente). As duas aparecem no Hangar após
+  a compra. Totais: 9 naves, 13 tropas, 11 skins, 6 mapas. Preços são
+  chute inicial — a testar jogando.
+- **Sobrevivência 2P cooperativo**: o Sobrevivência ganha a opção de
+  2 jogadores no mesmo PC — P1 (WASD+ESPAÇO+1/2/3+Q/E/F) e P2
+  (setas+ENTER+7/8/9+vírgula/ponto/barra) defendem juntos a base da
+  esquerda contra as ondas; energia e moedas compartilhadas; cada um
+  com sua nave e HP próprio; a câmera afasta para caber os dois.
+  Vitória na onda 10 como no 1P, com a tela de fim mostrando os dois
+  e quem deu mais dano. O Sobrevivência 1P não muda.
+
+## Novidades da v9
 
 - **Modo torneio / liga**: uma sequência de 5 batalhas contra a IA com
   dificuldade crescente (rodada 1 Fácil no Mapa 1 - Planície, rodada 2
@@ -219,7 +249,7 @@ completo sem copiar nada.
 | `teste_airmech3d_v6.gd` | teste automatizado v6 (conquistas, melhorias, torretas, co-op, clima/música) |
 | `teste_airmech3d_v7.gd` | teste automatizado v7 (versus, história, desafios semanais, opções, Bombardeiro/Caça) + regressão v6/v5 |
 | `teste_airmech3d_v8.gd` | teste automatizado v8 (Rei da Colina, patente, treino, Rainha/Titã, mini-mapa clicável) + regressão v7/v6 |
-| `teste_airmech3d_v9.gd` | teste automatizado v9 (torneio, Tanque Pesado/Lança-chamas, skins por conquista, editor de mapa) + regressão v8/v7 |
+| `teste_airmech3d_v10.gd` | teste automatizado v10 (Mapa 6 - Pântano, Boss Rush, Relâmpago/Fortaleza, Sobrevivência 2P) + regressão v9/v8/v7 |
 | `torneio.gd` / `torneio.tscn` | tela de intervalo do torneio (placar, próximo adversário, CONTINUAR/DESISTIR) |
 | `editor.gd` / `editor.tscn` | editor de mapa personalizado (tema, neutras, dificuldade, colina, salvar/carregar) |
 
@@ -227,20 +257,20 @@ completo sem copiar nada.
 
 ```sh
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . --resolution 1152x648 \
-  --script res://teste_airmech3d_v9.gd -- --res=1152x648
+  --script res://teste_airmech3d_v10.gd -- --res=1152x648
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . --resolution 1600x900 \
-  --script res://teste_airmech3d_v9.gd -- --res=1600x900
+  --script res://teste_airmech3d_v10.gd -- --res=1600x900
 xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . --resolution 1152x648 \
   --script res://teste_airmech3d_v8.gd -- --res=1152x648
 ```
 
-Prints em `~/workspace/airmech3d-prints/` (os da v9 têm sufixo `-v9`).
+Prints em `~/workspace/airmech3d-prints/` (os da v10 têm sufixo `-v10`).
 Nota: o nome da foto usa o tamanho real da imagem renderizada — em
-1600x900 o arquivo sai como `...-1600x900-v9.png` (o visible rect do
+1600x900 o arquivo sai como `...-1600x900-v10.png` (o visible rect do
 root fica no tamanho-base do projeto, 1152x648).
 
-## Ideias para a v10
+## Ideias para a v11
 
 - Ranking (placar local de vitórias/ondas).
-- Mais mapas (ex.: pântano) e chefes.
+- Mais mapas e chefes.
 - Música de fundo e gravação de gameplay real.

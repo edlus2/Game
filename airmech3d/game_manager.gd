@@ -109,7 +109,7 @@ var tropas_p2: int = 0
 var dano_p1: float = 0.0
 var dano_p2: float = 0.0
 # História da campanha (v7): "intro" (antes do mapa) ou "final"
-# (ao vencer o Mapa 5); historia_mapa é o mapa da introdução.
+# (ao vencer o Mapa 6); historia_mapa é o mapa da introdução.
 var historia_modo: String = "intro"
 var historia_mapa: String = "mapa1"
 # Desafio semanal (v7): 1 por semana, rotação pela semana do ano.
@@ -125,6 +125,15 @@ var semana_forcada: String = ""
 var torneio_ativo: bool = false
 var torneio_rodada: int = 1
 var torneios_vencidos: int = 0
+# Boss Rush (v10): só chefes, um atrás do outro, na arena da
+# Planície. boss_rush_derrotados é da sessão (0-3); boss_rush_vencidos
+# conta os Boss Rush completos (persistido, para a conquista).
+var boss_rush_ativo: bool = false
+var boss_rush_derrotados: int = 0
+var boss_rush_vencidos: int = 0
+# Sobrevivência 2P cooperativo (v10): os dois jogadores defendem a
+# base da esquerda juntos (dois_jogadores = true, modo "sobrevivencia").
+var sobrevivencia_2p: bool = false
 # Dificuldade da partida atual (v9): quando não está vazia, vale
 # para a batalha em curso (rodada do torneio ou mapa personalizado)
 # sem mudar a dificuldade salva do jogador.
@@ -321,6 +330,8 @@ func _carregar_config() -> void:
 		desafio_resgatado = bool(cfg.get_value("desafio", "resgatado", false))
 		# Torneio (v9): torneios completos (persistido, conquista).
 		torneios_vencidos = int(cfg.get_value("conquistas", "torneios_vencidos", 0))
+		# Boss Rush (v10): Boss Rush completos (persistido, conquista).
+		boss_rush_vencidos = int(cfg.get_value("conquistas", "boss_rush_vencidos", 0))
 		# Mapa personalizado do editor (v9): 1 slot salvo.
 		mapa_personalizado = Dictionary(cfg.get_value("personalizado", "mapa", {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false}))
 		for chave in ["tema", "neutras", "dificuldade", "colina"]:
@@ -397,6 +408,7 @@ func salvar_config() -> void:
 	cfg.set_value("conquistas", "tita_derrotados", tita_derrotados)
 	cfg.set_value("conquistas", "vitorias_dificil", vitorias_dificil)
 	cfg.set_value("conquistas", "torneios_vencidos", torneios_vencidos)
+	cfg.set_value("conquistas", "boss_rush_vencidos", boss_rush_vencidos)
 	cfg.set_value("personalizado", "mapa", mapa_personalizado)
 	cfg.set_value("progresso", "xp", xp)
 	cfg.set_value("melhorias", "niveis", melhorias)
@@ -479,6 +491,8 @@ func _valor_conquista(tipo: String, chave: String) -> int:
 			return vitorias_dificil
 		"torneios_vencidos":
 			return torneios_vencidos
+		"boss_rush_vencidos":
+			return boss_rush_vencidos
 		"naves":
 			return naves_possuidas.size()
 		"moedas":
@@ -619,16 +633,23 @@ func _progredir_desafio(id: String, valor: int) -> void:
 ## --- Dano causado (v7, tela de fim do versus) ---
 
 ## Soma o dano que uma unidade causou: no versus, dono 0 é o P1 e
-## dono 1 é o P2; fora do versus, só o dano do jogador conta.
+## dono 1 é o P2; no cooperativo e no Sobrevivência 2P (v10), os dois
+## têm dono 0 e o dano é separado por jogador_num (nave e tropa);
+## fora do 2P, só o dano do jogador conta.
 func registrar_dano(fonte: Node3D, qtd: float) -> void:
 	if estado != Estado.JOGANDO or fonte == null or not is_instance_valid(fonte):
 		return
 	var dono_f := int(fonte.get("dono"))
+	# jogador_num só existe em Nave e Tropa (torreta/guarda/base
+	# não têm): sem ele, o dano é do P1.
+	var jnum := int(fonte.get("jogador_num")) if "jogador_num" in fonte else 1
 	if versus:
 		if dono_f == 0:
 			dano_p1 += qtd
 		elif dono_f == 1:
 			dano_p2 += qtd
+	elif dois_jogadores and jnum == 2:
+		dano_p2 += qtd
 	elif dono_f == 0:
 		dano_p1 += qtd
 
@@ -751,6 +772,10 @@ func tema_batalha() -> String:
 ## Posições das bases neutras da batalha (vazio no personalizado
 ## com 0 neutras; as do mapa da campanha, nos outros modos).
 func neutras_batalha() -> Array:
+	if modo == "boss_rush":
+		# Boss Rush (v10): arena da Planície sem bases neutras —
+		# só as duas bases principais.
+		return []
 	if modo == "personalizado":
 		match int(mapa_personalizado.get("neutras", 2)):
 			0:
@@ -818,6 +843,29 @@ func rodada_torneio_info() -> Dictionary:
 		return {}
 	var idx := clampi(torneio_rodada - 1, 0, Dados.TORNEIO_RODADAS.size() - 1)
 	return Dados.TORNEIO_RODADAS[idx]
+
+## --- Boss Rush (v10) ---
+
+## Começa o Boss Rush do zero: chefe 1 (Destruidor), na Planície.
+func iniciar_boss_rush() -> void:
+	iniciar_partida("boss_rush", "mapa1")
+	boss_rush_ativo = true
+	boss_rush_derrotados = 0
+
+## Chefe derrotado no Boss Rush: conta o chefe (conquistas e XP,
+## como no Sobrevivência) e o progresso da sessão (0-3).
+func chefe_boss_rush_derrotado(tipo: String) -> void:
+	boss_rush_derrotados += 1
+	registrar_chefe_derrotado(tipo)
+
+## --- Sobrevivência 2P cooperativo (v10) ---
+
+## Sobrevivência com 2 jogadores no mesmo PC: os dois defendem a
+## base da esquerda juntos, com energia e moedas compartilhadas.
+func iniciar_sobrevivencia_2p() -> void:
+	iniciar_partida("sobrevivencia", "mapa1")
+	dois_jogadores = true
+	sobrevivencia_2p = true
 
 ## --- Mapa personalizado (v9) ---
 
@@ -939,6 +987,10 @@ func redefinir_progresso() -> void:
 	torneio_ativo = false
 	torneio_rodada = 1
 	torneios_vencidos = 0
+	boss_rush_ativo = false
+	boss_rush_derrotados = 0
+	boss_rush_vencidos = 0
+	sobrevivencia_2p = false
 	dificuldade_override = ""
 	mapa_personalizado = {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false}
 	fim_por_colina = false
@@ -1020,6 +1072,11 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = f
 	if novo_modo == "colina_versus":
 		modo = "colina"
 	dois_jogadores = novo_modo == "cooperativo"
+	# Boss Rush e Sobrevivência 2P (v10) são ligados pelos
+	# iniciadores próprios DEPOIS desta chamada (que limpa as flags).
+	boss_rush_ativo = false
+	boss_rush_derrotados = 0
+	sobrevivencia_2p = false
 	mapa_id = novo_mapa_id
 	if novo_modo == "personalizado":
 		# Mapa personalizado (v9): o nome é "Personalizado"; o tema
@@ -1084,18 +1141,25 @@ func pode_invocar(id: String) -> bool:
 		return false
 	return energia >= float(Dados.TROPAS[id]["custo"])
 
-func invocar(id: String) -> bool:
+func invocar(id: String, jogador: int = 1) -> bool:
 	if not pode_invocar(id):
 		return false
 	if modo == "treino":
 		# Treino (v8): sem custo de energia nem cooldown.
 		tropas_invocadas += 1
-		tropas_p1 += 1
+		if jogador == 2:
+			tropas_p2 += 1
+		else:
+			tropas_p1 += 1
 		return true
 	energia = clampf(energia - float(Dados.TROPAS[id]["custo"]), 0.0, ENERGIA_MAX)
 	cooldowns[id] = float(Dados.TROPAS[id]["cooldown"])
 	tropas_invocadas += 1
-	tropas_p1 += 1
+	# No 2P (v10), as tropas do P2 contam para ele (tela de fim).
+	if jogador == 2:
+		tropas_p2 += 1
+	else:
+		tropas_p1 += 1
 	energia_mudou.emit(energia)
 	return true
 
@@ -1136,6 +1200,13 @@ func terminar(resultado: String) -> void:
 		moedas_ganhas = Dados.MOEDAS_POR_ONDA * ondas_sobrevividas
 		if vitoria and ondas_sobrevividas >= Dados.SOBREVIVENCIA_ONDAS_VITORIA:
 			moedas_ganhas += Dados.MOEDAS_VITORIA_SOBREVIVENCIA
+	elif modo == "boss_rush":
+		# Boss Rush (v10): +100 por chefe derrotado; vencer os 3
+		# paga +300 extras e conta o Boss Rush completo (conquista).
+		moedas_ganhas = Dados.BOSS_RUSH_MOEDAS_POR_CHEFE * boss_rush_derrotados
+		if vitoria and boss_rush_derrotados >= Dados.ORDEM_CHEFES.size():
+			moedas_ganhas += Dados.BOSS_RUSH_PREMIO
+			boss_rush_vencidos += 1
 	else:
 		# Recompensa em moedas: vitória 100 / derrota 25 + 15 por base
 		# neutra capturada na partida.

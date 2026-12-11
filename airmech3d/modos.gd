@@ -13,11 +13,11 @@ func _ready() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(centro)
 	var v := VBoxContainer.new()
-	# Compacto (v9): 19 botões + título + dificuldade têm que caber
-	# em 648 px — botões de 24 px, fonte 13 e separação 1 (v8: 17
-	# botões de 28 px terminavam em 647 px; os 2 botões novos da
-	# v9 — Torneio e Editor — estouravam a janela sem compactar).
-	v.add_theme_constant_override("separation", 1)
+	# Compacto (v10): 23 botões + título + dificuldade têm que caber
+	# em 648 px — botões de 21 px, fonte 12 e separação 0 (v9: 19
+	# botões de 24 px; a v10 soma o Mapa 6, o Boss Rush e o
+	# Sobrevivência 2P — 4 botões a mais no total).
+	v.add_theme_constant_override("separation", 0)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
 	var titulo := Label.new()
@@ -66,6 +66,10 @@ func _ready() -> void:
 			var numero := int(id.trim_prefix("mapa"))
 			v.add_child(_botao("BATALHA RÁPIDA  —  MAPA %d: %s" % [numero, nome], true, func() -> void: _ao_rapida(id)))
 	v.add_child(_botao("SOBREVIVÊNCIA  —  10 ONDAS", true, _ao_sobrevivencia))
+	# Sobrevivência 2P (v10): os dois jogadores no mesmo PC defendem
+	# a base da esquerda juntos contra as ondas. P1: WASD + ESPAÇO +
+	# 1/2/3 + Q/E/F; P2: setas + ENTER + 7/8/9 + , . /
+	v.add_child(_botao("SOBREVIVÊNCIA  —  2 JOGADORES (P1: WASD  •  P2: SETAS)", true, _ao_sobrevivencia_2p))
 	# Cooperativo (v6): 2 jogadores no mesmo PC, contra a IA,
 	# no Mapa 1 - Planície. P1: WASD + ESPAÇO + 1/2/3 + Q/E/F;
 	# P2: setas + ENTER + 7/8/9 + , . /
@@ -83,6 +87,10 @@ func _ready() -> void:
 	# crescente (Fácil no Mapa 1 até Difícil no Mapa 5). Vencer as
 	# 5 paga +500 moedas e a conquista "Campeão do Torneio".
 	v.add_child(_botao("TORNEIO  —  5 BATALHAS, DIFICULDADE CRESCENTE", true, _ao_torneio))
+	# Boss Rush (v10): só chefes, um atrás do outro — Destruidor,
+	# Rainha da Colmeia e Titã de Aço. Vencer os 3 paga +300 moedas
+	# e a conquista "Caçador de Chefes Lendário".
+	v.add_child(_botao("BOSS RUSH  —  3 CHEFES EM SEQUÊNCIA", true, _ao_boss_rush))
 	# Editor de mapa (v9): monte um mapa personalizado (tema,
 	# bases neutras, dificuldade e colina) e jogue contra a IA.
 	v.add_child(_botao("EDITOR DE MAPA  —  MONTE SEU MAPA E JOGUE", true, _ao_editor))
@@ -91,8 +99,8 @@ func _ready() -> void:
 func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
 	var b := Button.new()
 	b.text = texto
-	b.custom_minimum_size = Vector2(520, 24)
-	b.add_theme_font_size_override("font_size", 13)
+	b.custom_minimum_size = Vector2(520, 21)
+	b.add_theme_font_size_override("font_size", 12)
 	b.disabled = not habilitado
 	if habilitado and acao.is_valid():
 		b.pressed.connect(acao)
@@ -119,6 +127,11 @@ func _ao_rapida(id: String) -> void:
 func _ao_sobrevivencia() -> void:
 	Sons.tocar("clique")
 	Jogo.iniciar_partida("sobrevivencia", "mapa1")
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_sobrevivencia_2p() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_sobrevivencia_2p()
 	get_tree().change_scene_to_file("res://batalha.tscn")
 
 func _ao_cooperativo() -> void:
@@ -149,6 +162,11 @@ func _ao_treino() -> void:
 func _ao_torneio() -> void:
 	Sons.tocar("clique")
 	Jogo.iniciar_torneio()
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_boss_rush() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_boss_rush()
 	get_tree().change_scene_to_file("res://batalha.tscn")
 
 func _ao_editor() -> void:

@@ -34,6 +34,7 @@ var _fim_agendado := false
 var chefe: Nave = null
 var _chefe_contado := false # Já contou este chefe para a conquista.
 var _chefe_tipo_atual := "destruidor"
+var _boss_rush_lutando := false # Boss Rush (v10): um chefe vivo na arena.
 # Rei da Colina (v8): base central a segurar por 60 s acumulados.
 var colina: Base = null
 var tempo_colina: Dictionary = {0: 0.0, 1: 0.0}
@@ -123,6 +124,10 @@ func _ready() -> void:
 		onda_atual = Jogo.onda_inicial_sobrevivencia - 1
 		em_preparo = true
 		tempo_preparo = Dados.SOBREVIVENCIA_PREPARO
+	if Jogo.modo == "boss_rush":
+		# Boss Rush (v10): 10 s de preparo antes do primeiro chefe.
+		em_preparo = true
+		tempo_preparo = Dados.BOSS_RUSH_PREPARO
 	# Dicas só na primeira batalha do jogador (partidas == 0), com
 	# os nomes das teclas atuais do P1 (remapeáveis, v7).
 	_dicas_textos = [
@@ -242,6 +247,8 @@ func _criar_naves() -> void:
 		return # Sobrevivência: sem nave inimiga; só as ondas.
 	if Jogo.modo == "treino":
 		return # Treino (v8): sem nave inimiga; só o jogador e os testes.
+	if Jogo.modo == "boss_rush":
+		return # Boss Rush (v10): sem nave da IA; só os chefes.
 	var mult_hp: float = Jogo.hp_mult_mapa() * Jogo.dif_hp_mult()
 	nave_inimiga = Nave.new()
 	nave_inimiga.dono = 1
@@ -315,11 +322,11 @@ func _process(delta: float) -> void:
 				if nave_jogador2 != null and is_instance_valid(nave_jogador2):
 					nave_jogador2.alternar_modo()
 			if Input.is_action_just_pressed("p2_invocar_1"):
-				invocar_tropa(0)
+				invocar_tropa(0, 2)
 			if Input.is_action_just_pressed("p2_invocar_2"):
-				invocar_tropa(1)
+				invocar_tropa(1, 2)
 			if Input.is_action_just_pressed("p2_invocar_3"):
-				invocar_tropa(2)
+				invocar_tropa(2, 2)
 			if Input.is_action_just_pressed("p2_poder_missil"):
 				_usar_poder_jogador2("missil")
 			if Input.is_action_just_pressed("p2_poder_escudo"):
@@ -335,6 +342,9 @@ func _process(delta: float) -> void:
 	_atualizar_dicas(delta)
 	if Jogo.modo == "sobrevivencia":
 		_atualizar_sobrevivencia(delta)
+	elif Jogo.modo == "boss_rush":
+		# Boss Rush (v10): só chefes, sem IA de spawn nem capturas.
+		_atualizar_boss_rush(delta)
 	else:
 		_tempo_ia += delta
 		# Treino (v8): sem spawn da IA; no versus não há IA (só o P2).
@@ -617,11 +627,12 @@ func _ao_base_destruida(base: Base) -> void:
 
 func _ir_para_fim() -> void:
 	get_tree().paused = false
-	# Final da campanha (v7): ao vencer o Mapa 5, a tela de história
-	# do final aparece antes da tela de fim de partida.
-	if Jogo.modo == "campanha" and Jogo.mapa_id == "mapa5" and Jogo.ultimo_resultado == "vitoria":
+	# Final da campanha (v7, atualizado na v10): ao vencer o Mapa 6
+	# - Pântano, a tela de história do final aparece antes da tela
+	# de fim de partida. Antes era ao vencer o Mapa 5 - Selva.
+	if Jogo.modo == "campanha" and Jogo.mapa_id == "mapa6" and Jogo.ultimo_resultado == "vitoria":
 		Jogo.historia_modo = "final"
-		Jogo.historia_mapa = "mapa5"
+		Jogo.historia_mapa = "mapa6"
 		get_tree().change_scene_to_file("res://historia.tscn")
 		return
 	# Intervalo do torneio (v9): entre as rodadas, a tela de
@@ -794,6 +805,53 @@ func _atualizar_sobrevivencia(delta: float) -> void:
 		em_preparo = true
 		tempo_preparo = Dados.SOBREVIVENCIA_PREPARO
 
+## --- Boss Rush (v10): só chefes, um atrás do outro ---
+
+## Começa o chefe da vez (ordem fixa: Destruidor, Rainha, Titã).
+func _iniciar_chefe_boss_rush() -> void:
+	var idx := clampi(Jogo.boss_rush_derrotados, 0, Dados.ORDEM_CHEFES.size() - 1)
+	_chefe_tipo_atual = String(Dados.ORDEM_CHEFES[idx])
+	_chefe_contado = false
+	_criar_chefe(_chefe_tipo_atual)
+	_boss_rush_lutando = true
+	em_preparo = false
+	print("[BATALHA] boss rush: chefe %d de 3 (%s)" % [idx + 1, _chefe_tipo_atual])
+
+## Preparo antes de cada chefe; ao matar o chefe, conta o progresso
+## da sessão, cura a nave em +50% do HP máx e prepara o próximo.
+## Vencer os 3 encerra com vitória (o prêmio entra no terminar()).
+func _atualizar_boss_rush(delta: float) -> void:
+	if _fim_agendado:
+		return
+	if em_preparo:
+		tempo_preparo -= delta
+		if tempo_preparo <= 0.0:
+			_iniciar_chefe_boss_rush()
+		return
+	if not _boss_rush_lutando:
+		return
+	# Chefe ainda vivo: a luta continua.
+	if chefe != null and is_instance_valid(chefe) and not chefe.esta_morto():
+		return
+	# Chefe morto: conta uma vez só.
+	if _chefe_contado:
+		return
+	_chefe_contado = true
+	_boss_rush_lutando = false
+	Jogo.chefe_boss_rush_derrotado(_chefe_tipo_atual)
+	if Jogo.boss_rush_derrotados >= Dados.ORDEM_CHEFES.size():
+		_fim_agendado = true
+		Jogo.terminar("vitoria")
+		Sons.tocar("vitoria")
+		var t := get_tree().create_timer(1.0)
+		t.timeout.connect(_ir_para_fim)
+		return
+	# Cura parcial da nave (+50% do HP máx) antes do próximo chefe.
+	if nave_jogador != null and is_instance_valid(nave_jogador):
+		nave_jogador.hp = minf(nave_jogador.hp_max, nave_jogador.hp + nave_jogador.hp_max * 0.5)
+	em_preparo = true
+	tempo_preparo = Dados.BOSS_RUSH_PREPARO
+
 func _spawn_ia() -> void:
 	var qtd := 0
 	for t in tropas:
@@ -826,19 +884,22 @@ func _spawn_ia() -> void:
 		if base_ini != null and _torretas_da_base(base_ini).size() < Dados.TORRETA_MAX_POR_BASE:
 			_construir_torreta_em(base_ini, 1)
 
-func invocar_tropa(idx: int) -> void:
+## Invocar tropa do deck (jogador 1 ou 2 no cooperativo/Sobrevivência
+## 2P): a tropa leva o jogador_num para o dano separado (v10).
+func invocar_tropa(idx: int, jogador: int = 1) -> void:
 	if not pronto or _pausado or Jogo.estado != Jogo.Estado.JOGANDO:
 		return
 	if idx < 0 or idx >= Jogo.deck.size():
 		return
 	var id: String = Jogo.deck[idx]
-	if not Jogo.invocar(id):
+	if not Jogo.invocar(id, jogador):
 		return
 	var origem := _base_spawn(0)
 	if origem == null:
 		return
 	var t := Tropa.new()
 	t.dono = 0
+	t.jogador_num = jogador
 	t.tipo = id
 	add_child(t)
 	var pos := origem.global_position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
@@ -862,6 +923,7 @@ func invocar_tropa_p2(idx: int) -> void:
 		return
 	var t := Tropa.new()
 	t.dono = 1
+	t.jogador_num = 2
 	t.tipo = id
 	add_child(t)
 	var pos := origem.global_position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))

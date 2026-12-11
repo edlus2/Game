@@ -1,6 +1,6 @@
 extends Control
 ## Tela de história da campanha (v7): diálogos curtos antes de cada
-## mapa e tela de final ao vencer o Mapa 5. Retratos desenhados por
+## mapa e tela de final ao vencer o Mapa 6. Retratos desenhados por
 ## código (sem imagens), falas em balões, botão PULAR sempre visível.
 ## A Batalha Rápida e o Sobrevivência não passam por aqui.
 
