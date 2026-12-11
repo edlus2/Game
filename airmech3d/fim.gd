@@ -1,6 +1,15 @@
 extends Control
 const EstiloVisual := preload("res://estilo_visual.gd")
 ## Tela de fim de partida: vitória ou derrota + estatísticas.
+## V14: confete/troféu/barras na vitória e derrota dramática —
+## textos, números e botões continuam exatamente os mesmos.
+
+var _tempo_fim := 0.0
+var _overlay_derrota: ColorRect = null
+var _titulo_fim: Label = null
+var _celebrando := false
+var _itens_entrada: Array = [] # {controle, atraso}
+var _barras_stats: Array = [] # {barra, valor, maximo, atraso}
 
 func _ready() -> void:
 	# Som de desbloqueio (mapa novo) ou de recompensa (missão cumprida).
@@ -10,6 +19,17 @@ func _ready() -> void:
 		Sons.tocar("moeda")
 	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
+	var vitoria_inicial := Jogo.ultimo_resultado == "vitoria"
+	_celebrando = vitoria_inicial or (Jogo.versus and Jogo.versus_vencedor > 0) or (Jogo.modo == "torneio_versus" and Jogo.torneio_versus_campeao > 0)
+	if Jogo.modo == "defesa":
+		_celebrando = false # A base caiu: tratamento dramático.
+	if not _celebrando and Jogo.ultimo_resultado != "empate":
+		_overlay_derrota = ColorRect.new()
+		_overlay_derrota.name = "EscurecimentoDerrotaV14"
+		_overlay_derrota.color = Color(0.02, 0.0, 0.03, 0.0)
+		_overlay_derrota.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_overlay_derrota.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(_overlay_derrota)
 	# Estrutura com rolagem (v10): a tela de fim do Boss Rush tem
 	# linhas demais (prêmio + conquistas + XP + patentes) e estourava
 	# 648 px — o botão MENU PRINCIPAL caía fora da janela e o clique
@@ -25,6 +45,8 @@ func _ready() -> void:
 	rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(rolagem)
 	var centro := CenterContainer.new()
+	centro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	centro.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rolagem.add_child(centro)
 	var conteudo := VBoxContainer.new()
 	# Compacto (separação 6, linhas 16).
@@ -38,7 +60,18 @@ func _ready() -> void:
 	centro_botao.add_child(botoes)
 	v.add_child(centro_botao)
 	var vitoria := Jogo.ultimo_resultado == "vitoria"
+	if _celebrando:
+		var trofeu := EstiloVisual.TrofeuAnimado.new()
+		trofeu.name = "TrofeuVitoriaV14"
+		trofeu.set_meta("brilho_girando", true)
+		conteudo.add_child(trofeu)
+	elif Jogo.ultimo_resultado == "empate":
+		var empate := EstiloVisual.EmpateVersus.new()
+		empate.name = "EmpateVersusV14"
+		conteudo.add_child(empate)
 	var titulo := Label.new()
+	titulo.name = "TituloFimV14"
+	_titulo_fim = titulo
 	if Jogo.modo == "torneio_versus" and Jogo.torneio_versus_campeao > 0:
 		# Torneio versus 2P (v11): o título é o campeão da melhor de 3.
 		titulo.text = "🏆 JOGADOR %d É O CAMPEÃO!" % Jogo.torneio_versus_campeao
@@ -61,6 +94,10 @@ func _ready() -> void:
 		titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if vitoria else Color(1.0, 0.35, 0.25))
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	titulo.add_theme_font_size_override("font_size", 44)
+	if not _celebrando and Jogo.ultimo_resultado != "empate":
+		titulo.add_theme_color_override("font_shadow_color", Color(0.45, 0.0, 0.0, 0.95))
+		titulo.add_theme_constant_override("shadow_offset_x", 4)
+		titulo.add_theme_constant_override("shadow_offset_y", 4)
 	conteudo.add_child(titulo)
 	var subt := Label.new()
 	if Jogo.modo == "torneio_versus" and Jogo.torneio_versus_campeao > 0:
@@ -189,6 +226,7 @@ func _ready() -> void:
 			linhas.append("XP ganho: +%d  •  Patente: %s (%d/%d XP)" % [Jogo.xp_ganho_partida, String(prog["nome"]), int(prog["xp_atual"]), int(prog["xp_proximo"])])
 	for nome_patente in Jogo.patentes_subidas_partida:
 		linhas.append("⭐ Nova patente: %s! +100 moedas" % nome_patente)
+	var indice_linha := 0
 	for linha in linhas:
 		var l := Label.new()
 		l.text = String(linha)
@@ -196,7 +234,28 @@ func _ready() -> void:
 		l.add_theme_font_size_override("font_size", 16)
 		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas") or String(linha).begins_with("Capítulo") or String(linha).begins_with("Recompensa") or String(linha).begins_with("Novo capítulo") or String(linha).begins_with("Você completou") or String(linha).begins_with("Missão") or String(linha).begins_with("🏆") or String(linha).begins_with("Destaque") or String(linha).begins_with("XP ganho") or String(linha).begins_with("⭐"):
 			l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+		l.modulate.a = 0.0
 		conteudo.add_child(l)
+		_itens_entrada.append({"controle": l, "atraso": 0.25 + float(indice_linha) * 0.16})
+		# Barra animada nas estatísticas numéricas (só enfeite: o
+		# número do texto continua sendo o valor oficial).
+		var dados_barra := _dados_barra_stat(String(linha))
+		if not dados_barra.is_empty():
+			var centro_barra := CenterContainer.new()
+			centro_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var barra := EstiloVisual.BarraGradiente.new()
+			barra.name = "BarraEstatisticaV14"
+			barra.custom_minimum_size = Vector2(360, 8)
+			barra.cor_inicio = Color(0.20, 0.55, 1.0)
+			barra.cor_meio = Color(0.35, 0.85, 1.0)
+			barra.cor_fim = Color(1.0, 0.82, 0.30)
+			barra.definir(0.0, float(dados_barra[1]))
+			barra.modulate.a = 0.0
+			centro_barra.add_child(barra)
+			conteudo.add_child(centro_barra)
+			_itens_entrada.append({"controle": barra, "atraso": 0.32 + float(indice_linha) * 0.16})
+			_barras_stats.append({"barra": barra, "valor": float(dados_barra[0]), "maximo": float(dados_barra[1]), "atraso": 0.32 + float(indice_linha) * 0.16})
+		indice_linha += 1
 	# Sobrevivência vencida (10 ondas): continuar no infinito.
 	if Jogo.modo == "sobrevivencia" and vitoria and Jogo.ondas_sobrevividas >= Dados.SOBREVIVENCIA_ONDAS_VITORIA and not Jogo.sobrevivencia_infinita:
 		var b_inf := Button.new()
@@ -236,6 +295,59 @@ func _ready() -> void:
 	b_menu.add_theme_font_size_override("font_size", 18)
 	b_menu.pressed.connect(_ao_menu)
 	botoes.add_child(b_menu)
+	if _celebrando:
+		var confete := EstiloVisual.Confete.new()
+		confete.name = "ConfeteVitoriaV14"
+		confete.z_index = 20
+		add_child(confete)
+
+## Valor/máximo decorativos da barra de cada estatística.
+func _dados_barra_stat(linha: String) -> Array:
+	if linha.begins_with("Tempo de partida"):
+		return [Jogo.tempo_partida, maxf(300.0, Jogo.tempo_partida)]
+	if linha.begins_with("Tropas invocadas"):
+		return [float(Jogo.tropas_invocadas), maxf(30.0, float(Jogo.tropas_invocadas))]
+	if linha.begins_with("Bases no fim"):
+		return [float(Jogo.bases_jogador), maxf(1.0, float(Jogo.bases_jogador + Jogo.bases_inimigo))]
+	if linha.begins_with("Moedas ganhas"):
+		return [float(Jogo.moedas_ganhas), maxf(200.0, float(Jogo.moedas_ganhas))]
+	if linha.begins_with("Ondas sobrevividas"):
+		return [float(Jogo.ondas_sobrevividas), maxf(10.0, float(Jogo.ondas_sobrevividas))]
+	if linha.begins_with("Partidas:"):
+		var partidas := int(Jogo.estatisticas.get("partidas", 0))
+		var vitorias := int(Jogo.estatisticas.get("vitorias", 0))
+		return [float(vitorias), maxf(1.0, float(partidas))]
+	if linha.begins_with("XP ganho"):
+		return [float(Jogo.xp_ganho_partida), maxf(150.0, float(Jogo.xp_ganho_partida))]
+	if linha.begins_with("Jogador 1 —") and Jogo.versus:
+		return [Jogo.dano_p1, maxf(1.0, maxf(Jogo.dano_p1, Jogo.dano_p2))]
+	if linha.begins_with("Jogador 2 —") and Jogo.versus:
+		return [Jogo.dano_p2, maxf(1.0, maxf(Jogo.dano_p1, Jogo.dano_p2))]
+	return []
+
+func _process(delta: float) -> void:
+	_tempo_fim += delta
+	if _overlay_derrota != null:
+		_overlay_derrota.color.a = clampf(_tempo_fim / 2.6, 0.0, 1.0) * 0.52
+	if _titulo_fim != null and is_instance_valid(_titulo_fim):
+		_titulo_fim.pivot_offset = _titulo_fim.size * 0.5
+		if _celebrando:
+			var pulso := 1.0 + 0.035 * sin(_tempo_fim * 3.2)
+			_titulo_fim.scale = Vector2(pulso, pulso)
+		else:
+			var entrada := clampf(_tempo_fim / 0.9, 0.0, 1.0)
+			var escala := lerpf(1.28, 1.0, entrada * entrada)
+			_titulo_fim.scale = Vector2(escala, escala)
+	for item in _itens_entrada:
+		var controle: Control = item["controle"]
+		if controle != null and is_instance_valid(controle):
+			controle.modulate.a = clampf((_tempo_fim - float(item["atraso"])) / 0.35, 0.0, 1.0)
+	for item in _barras_stats:
+		var barra: Control = item["barra"]
+		if barra != null and is_instance_valid(barra):
+			var t := clampf((_tempo_fim - float(item["atraso"])) / 0.85, 0.0, 1.0)
+			t = 1.0 - pow(1.0 - t, 3.0)
+			barra.definir(float(item["valor"]) * t, float(item["maximo"]))
 
 func _ao_jogar_novamente() -> void:
 	Sons.tocar("clique")

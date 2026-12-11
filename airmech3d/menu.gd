@@ -25,7 +25,7 @@ func _ready() -> void:
 	Sons.tocar_musica(tema_menu)
 	var luz := Efeitos.criar_luz(tema_menu, Jogo.qualidade)
 	add_child(luz)
-	# Fundo animado v13: nuvens, estrelas e silhueta do mapa.
+	# Fundo animado v13/v14: nuvens, estrelas e silhueta do mapa.
 	var fundo_animado = FundoMenu.new()
 	fundo_animado.tema = tema_menu
 	add_child(fundo_animado)
@@ -33,6 +33,8 @@ func _ready() -> void:
 	add_child(t["malha"])
 	add_child(t["corpo"])
 	add_child(t["chao"])
+	add_child(t["agua"])
+	add_child(t["marcacoes"])
 	add_child(Terreno.decoracoes(14 if Jogo.qualidade == 0 else (26 if Jogo.qualidade == 1 else 34)))
 	for dados_base in [[0, Terreno.POS_BASE_JOGADOR], [1, Terreno.POS_BASE_INIMIGO], [2, Terreno.POS_NEUTRA_ESQ]]:
 		var b := Base.new()
@@ -138,7 +140,7 @@ func _construir_ui() -> void:
 	rot_patente.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
 	v.add_child(rot_patente)
 	var rodape := Label.new()
-	rodape.text = "Godot 4.6  •  v13  •  RTS / Tower Offense 3D"
+	rodape.text = "Godot 4.6  •  v14  •  RTS / Tower Offense 3D"
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rodape.add_theme_font_size_override("font_size", 14)
 	rodape.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))

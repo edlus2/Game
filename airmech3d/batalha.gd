@@ -19,8 +19,12 @@ var nave_jogador2: Nave = null # Jogador 2 no cooperativo (v6).
 var nave_inimiga: Nave = null
 var camera: Camera3D
 var luz: DirectionalLight3D
+var ambiente: WorldEnvironment = null
+var ciclo_dia_noite: Node3D = null # Ciclo visual dia/noite (v14).
 var hud: Hud
 var _clima: Node3D = null # Clima do mapa (v6), segue a câmera.
+var _decoracoes: Node3D = null
+var _tempo_luzes_noite := 0.0
 
 var _regiao: NavigationRegion3D
 var _tempo_ia := 0.0
@@ -103,7 +107,8 @@ func _ready() -> void:
 		var bases_n: Array = [Terreno.POS_BASE_JOGADOR, Terreno.POS_BASE_INIMIGO]
 		bases_n.append_array(neutras_bat)
 		Terreno.definir_bases(bases_n)
-	add_child(Efeitos.criar_ambiente(tema_bat, Jogo.qualidade))
+	ambiente = Efeitos.criar_ambiente(tema_bat, Jogo.qualidade)
+	add_child(ambiente)
 	# Estação Orbital (v12): planeta com anel e estrelas ao fundo.
 	if tema_bat == "orbital":
 		add_child(Efeitos.criar_ceu_orbital())
@@ -117,7 +122,15 @@ func _ready() -> void:
 	luz = Efeitos.criar_luz(tema_bat, Jogo.qualidade)
 	luz.shadow_enabled = Jogo.qualidade > 0
 	add_child(luz)
-	Jogo.qualidade_mudou.connect(func(nivel: int) -> void: luz.shadow_enabled = nivel > 0)
+	# Ciclo dia/noite (v14): começa de manhã e gira em ~4 min.
+	ciclo_dia_noite = Efeitos.CicloDiaNoite.new()
+	add_child(ciclo_dia_noite)
+	ciclo_dia_noite.configurar(ambiente, luz, tema_bat, Jogo.qualidade)
+	Jogo.qualidade_mudou.connect(func(nivel: int) -> void:
+		luz.shadow_enabled = nivel > 0
+		if ciclo_dia_noite != null:
+			ciclo_dia_noite.definir_qualidade(nivel)
+		_aplicar_luzes_noite())
 	camera = Camera3D.new()
 	camera.fov = 55.0
 	camera.current = true
@@ -183,8 +196,14 @@ func _construir_terreno() -> void:
 	_regiao.add_child(t["malha"])
 	add_child(t["corpo"])
 	add_child(t["chao"])
+	# Água e marcações (v14) ficam FORA da região de navegação:
+	# são só visuais, sem colisão e sem mudar o caminho das tropas.
+	add_child(t["agua"])
+	add_child(t["marcacoes"])
 	# Decorações (v13: o dobro na qualidade alta): na Baixa, menos objetos.
-	add_child(Terreno.decoracoes(18 if Jogo.qualidade == 0 else (38 if Jogo.qualidade == 1 else 52)))
+	_decoracoes = Terreno.decoracoes(18 if Jogo.qualidade == 0 else (38 if Jogo.qualidade == 1 else 52))
+	add_child(_decoracoes)
+	_aplicar_luzes_noite()
 
 func _criar_bases() -> void:
 	if Jogo.modo == "sobrevivencia":
@@ -402,12 +421,51 @@ func _process(delta: float) -> void:
 			_atualizar_missao()
 		if Jogo.colina_batalha():
 			_atualizar_colina(delta)
+	# Ciclo dia/noite (v14): avança só com a batalha rodando.
+	if ciclo_dia_noite != null:
+		ciclo_dia_noite.avancar(delta)
+		_tempo_luzes_noite -= delta
+		if _tempo_luzes_noite <= 0.0:
+			_tempo_luzes_noite = 0.12
+			_aplicar_luzes_noite()
 	_atualizar_camera(delta)
 	# O clima segue a câmera (a caixa de emissão cobre a tela toda).
 	if _clima != null and camera != null:
 		_clima.global_position = Vector3(camera.global_position.x, 14.0, 0)
 	hud.atualizar()
 	_limpar_listas()
+
+## Força um horário do ciclo visual (0 manhã, 0,48 entardecer,
+## 0,62 noite) e reaplica as luzes na hora. Só visual (v14).
+func definir_hora_visual(nova_fase: float) -> void:
+	if ciclo_dia_noite != null:
+		ciclo_dia_noite.definir_fase(nova_fase)
+	_aplicar_luzes_noite()
+
+func fator_noite_visual() -> float:
+	return float(ciclo_dia_noite.fator_noite) if ciclo_dia_noite != null else 0.0
+
+## Espalha o fator de noite para bases, postes e faróis das
+## unidades. Chamado ~8x/s (unidades novas pegam a luz atual).
+func _aplicar_luzes_noite() -> void:
+	if ciclo_dia_noite == null:
+		return
+	var fator := float(ciclo_dia_noite.fator_noite)
+	var emergencia := float(ciclo_dia_noite.emergencia)
+	for b in bases:
+		if b != null and is_instance_valid(b):
+			b.definir_noite(fator, emergencia)
+	for u in todas_unidades():
+		if u != null and is_instance_valid(u) and u.has_method("definir_noite"):
+			u.definir_noite(fator, emergencia)
+	if _decoracoes != null and is_instance_valid(_decoracoes) and _decoracoes.has_meta("material_luz_postes"):
+		var mat_postes := _decoracoes.get_meta("material_luz_postes") as StandardMaterial3D
+		if mat_postes != null:
+			var cor_base: Color = _decoracoes.get_meta("cor_luz_postes", Color(1.0, 0.82, 0.38))
+			var cor := cor_base.lerp(Color(1.0, 0.30, 0.22), emergencia)
+			mat_postes.albedo_color = cor
+			mat_postes.emission = cor
+			mat_postes.emission_energy_multiplier = lerpf(1.7, 3.6, fator)
 
 ## Poder do jogador 2 (Q/E/F dele são , . /): mesma energia
 ## compartilhada; sem energia ou em cooldown, som de erro.

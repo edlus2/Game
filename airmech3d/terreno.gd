@@ -119,22 +119,95 @@ static func _dist_ponto_segmento(p: Vector2, a: Vector2, b: Vector2) -> float:
 	var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
 	return p.distance_to(a + ab * t)
 
+static func _ruido_terreno(x: float, z: float, escala: float) -> float:
+	# Ruído determinístico por código (sem textura em arquivo): duas
+	# ondas cruzadas + um hash suave dos vértices para manchas.
+	var a := 0.5 + 0.5 * sin(x * escala + sin(z * escala * 0.73) * 1.7)
+	var b := 0.5 + 0.5 * cos(z * escala * 1.13 + sin(x * escala * 0.61) * 1.3)
+	var hash_v := fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
+	return clampf(a * 0.42 + b * 0.38 + hash_v * 0.20, 0.0, 1.0)
+
 static func _cor_vertice(x: float, z: float, h: float) -> Color:
 	var p := Vector2(x, z)
 	var tema: Dictionary = TEMAS[tema_atual]
 	var grama: Color = tema["grama"]
 	var grama_clara: Color = tema["grama_clara"]
 	var terra: Color = tema["terra"]
-	# Variação suave da grama.
-	var variacao := 0.5 + 0.5 * sin(x * 0.35 + z * 0.21) * sin(z * 0.31 - x * 0.13)
-	var cor := grama.lerp(grama_clara, variacao * 0.6)
+	# Textura desenhada no chão (v14): manchas grandes + grão fino
+	# por vértice; o shader do terreno acrescenta detalhe por pixel.
+	var manchas := _ruido_terreno(x, z, 0.16)
+	var grao := _ruido_terreno(x + 37.0, z - 19.0, 0.85)
+	var cor := grama.lerp(grama_clara, clampf(manchas * 0.72 + grao * 0.22, 0.0, 1.0))
+	if grao > 0.82:
+		cor = cor.lerp(terra, 0.20)
+	elif grao < 0.16:
+		cor = cor.darkened(0.16)
 	# Clareia com a altitude.
 	cor = cor.lerp(tema["claro_altura"], clampf(h / 8.0, 0.0, 0.5))
-	# Estrada de terra perto dos caminhos entre bases.
+	# Estrada de terra perto dos caminhos entre bases, com borda
+	# suave para não parecer um corte reto no chão.
+	var dist_estrada := 999.0
 	for e in ESTRADAS:
-		if _dist_ponto_segmento(p, e[0], e[1]) < 2.4:
-			return terra
+		dist_estrada = minf(dist_estrada, _dist_ponto_segmento(p, e[0], e[1]))
+	if dist_estrada < 2.4:
+		var terra_textura := terra.lerp(terra.lightened(0.16), grao * 0.55)
+		return terra_textura
+	if dist_estrada < 3.15:
+		cor = cor.lerp(terra, 1.0 - smoothstep(2.4, 3.15, dist_estrada))
 	return cor
+
+## Zonas de água do tema (v14): só visual, sem colisão e sem mudar
+## caminho/altura das unidades. `centro`/`raio` são elipses em XZ.
+static func zonas_agua() -> Array:
+	match tema_atual:
+		"planicie":
+			return [
+				{"centro": Vector2(-38, 15), "raio": Vector2(13, 6), "tipo": "lago"},
+				{"centro": Vector2(40, -16), "raio": Vector2(11, 5), "tipo": "lago"},
+			]
+		"selva":
+			return [
+				{"centro": Vector2(-42, -15), "raio": Vector2(12, 6), "tipo": "lago"},
+				{"centro": Vector2(38, 15), "raio": Vector2(10, 5), "tipo": "lago"},
+			]
+		"pantano":
+			return [
+				{"centro": Vector2(-38, 14), "raio": Vector2(15, 7), "tipo": "poca"},
+				{"centro": Vector2(2, -16), "raio": Vector2(14, 6), "tipo": "poca"},
+				{"centro": Vector2(43, 14), "raio": Vector2(13, 6), "tipo": "poca"},
+			]
+		"neve":
+			return [
+				{"centro": Vector2(-38, 14), "raio": Vector2(13, 6), "tipo": "congelado"},
+				{"centro": Vector2(40, -15), "raio": Vector2(11, 5), "tipo": "congelado"},
+			]
+		_:
+			return []
+
+static func _rio_visual() -> Dictionary:
+	match tema_atual:
+		"planicie":
+			return {"z": -18.0, "largura": 4.6, "amplitude": 2.2, "tipo": "rio"}
+		"selva":
+			return {"z": 17.0, "largura": 5.2, "amplitude": 2.8, "tipo": "rio"}
+		"pantano":
+			return {"z": -19.0, "largura": 4.2, "amplitude": 2.0, "tipo": "rio"}
+		_:
+			return {}
+
+static func _ponto_em_agua(p: Vector2) -> bool:
+	for zona in zonas_agua():
+		var centro: Vector2 = zona["centro"]
+		var raio: Vector2 = zona["raio"]
+		var q := Vector2((p.x - centro.x) / raio.x, (p.y - centro.y) / raio.y)
+		if q.length() < 1.18:
+			return true
+	var rio := _rio_visual()
+	if not rio.is_empty():
+		var z_rio := float(rio["z"]) + sin(p.x * 0.055) * float(rio["amplitude"])
+		if absf(p.y - z_rio) < float(rio["largura"]) * 0.72:
+			return true
+	return false
 
 ## Constrói a malha do terreno (com cores de vértice), o corpo de
 ## colisão e devolve {"malha": MeshInstance3D, "corpo": StaticBody3D}.
@@ -168,22 +241,56 @@ static func construir() -> Dictionary:
 					faces.append(verts[idx])
 	st.generate_normals()
 	var malha := st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.95
-	# Acabamento por tema (v13): metal da estação reflete um pouco,
-	# neve e pântano são mais lisos/úmidos que a terra seca.
+	# Textura procedural do chão (v14): shader por código sobre a
+	# cor de vértice — manchas e grão por pixel, sem imagem externa.
+	var shader_chao := Shader.new()
+	shader_chao.code = """
+shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx, cull_disabled;
+uniform float rugosidade : hint_range(0.0, 1.0) = 0.95;
+uniform float metalico : hint_range(0.0, 1.0) = 0.0;
+uniform float intensidade_detalhe : hint_range(0.0, 0.5) = 0.18;
+varying vec3 pos_mundo;
+float hash_chao(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ruido_chao(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash_chao(i), hash_chao(i + vec2(1.0, 0.0)), f.x),
+		mix(hash_chao(i + vec2(0.0, 1.0)), hash_chao(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void vertex() { pos_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float manchas = ruido_chao(pos_mundo.xz * 0.16);
+	float grao = ruido_chao(pos_mundo.xz * 0.92);
+	float detalhe = 1.0 - intensidade_detalhe + manchas * intensidade_detalhe * 1.18 + (grao - 0.5) * intensidade_detalhe * 0.58;
+	ALBEDO = COLOR.rgb * detalhe;
+	ROUGHNESS = rugosidade;
+	METALLIC = metalico;
+	SPECULAR = 0.36;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader_chao
+	var rugosidade := 0.95
+	var metalico := 0.0
+	var detalhe := 0.12
 	match tema_atual:
 		"orbital":
-			mat.roughness = 0.42
-			mat.metallic = 0.38
+			rugosidade = 0.42
+			metalico = 0.38
+			detalhe = 0.10
 		"neve":
-			mat.roughness = 0.62
+			rugosidade = 0.62
 		"pantano":
-			mat.roughness = 0.55
+			rugosidade = 0.55
+			detalhe = 0.22
 		"deserto":
-			mat.roughness = 1.0
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			rugosidade = 1.0
+			detalhe = 0.24
+	mat.set_shader_parameter("rugosidade", rugosidade)
+	mat.set_shader_parameter("metalico", metalico)
+	mat.set_shader_parameter("intensidade_detalhe", detalhe)
 	malha.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.name = "TerrenoMalha"
@@ -209,7 +316,213 @@ static func construir() -> Dictionary:
 	plano.material = mat_chao
 	chao.mesh = plano
 	chao.position.y = -3.5
-	return {"malha": mi, "corpo": corpo, "chao": chao}
+	return {"malha": mi, "corpo": corpo, "chao": chao,
+		"agua": _construir_agua(), "marcacoes": _construir_marcacoes_estrada()}
+
+static func _material_agua(congelado: bool) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_prepass_alpha, diffuse_lambert, specular_schlick_ggx, cull_disabled;
+uniform vec4 cor_profunda : source_color = vec4(0.03, 0.28, 0.48, 0.78);
+uniform vec4 cor_clara : source_color = vec4(0.35, 0.78, 0.95, 0.88);
+uniform float congelado : hint_range(0.0, 1.0) = 0.0;
+uniform float velocidade = 1.0;
+varying vec3 pos_mundo;
+float hash_agua(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ruido_agua(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash_agua(i), hash_agua(i + vec2(1.0, 0.0)), f.x),
+		mix(hash_agua(i + vec2(0.0, 1.0)), hash_agua(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void vertex() {
+	pos_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float onda = sin(TIME * 1.7 * velocidade + pos_mundo.x * 0.55 + pos_mundo.z * 0.8);
+	VERTEX.y += onda * 0.035 * (1.0 - congelado);
+}
+void fragment() {
+	vec2 p = pos_mundo.xz;
+	float ondulacao = ruido_agua(p * 0.42 + vec2(TIME * 0.16 * velocidade, -TIME * 0.11 * velocidade));
+	float brilho = pow(ondulacao, 3.0) * (1.0 - congelado);
+	vec3 cor = mix(cor_profunda.rgb, cor_clara.rgb, clamp(ondulacao * 0.72 + brilho * 0.55, 0.0, 1.0));
+	float fissura = smoothstep(0.035, 0.0, abs(ruido_agua(p * 0.30) - 0.5));
+	cor = mix(cor, vec3(0.96, 0.99, 1.0), fissura * congelado * 0.72);
+	ALBEDO = cor;
+	ALPHA = mix(cor_profunda.a, cor_clara.a, ondulacao);
+	ROUGHNESS = mix(0.07, 0.20, congelado);
+	METALLIC = 0.04;
+	SPECULAR = 0.92;
+	NORMAL_MAP = vec3(0.5 + sin(p.x * 1.7 + TIME * velocidade) * 0.10 * (1.0 - congelado),
+		0.5 + cos(p.y * 1.9 - TIME * 0.8 * velocidade) * 0.10 * (1.0 - congelado), 1.0);
+	NORMAL_MAP_DEPTH = 0.42;
+	EMISSION = cor_clara.rgb * brilho * 0.16;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	var profunda := Color(0.03, 0.28, 0.48, 0.78)
+	var clara := Color(0.35, 0.78, 0.95, 0.88)
+	match tema_atual:
+		"selva":
+			profunda = Color(0.02, 0.30, 0.28, 0.80)
+			clara = Color(0.28, 0.82, 0.62, 0.88)
+		"pantano":
+			profunda = Color(0.02, 0.20, 0.13, 0.86)
+			clara = Color(0.20, 0.58, 0.34, 0.90)
+		"neve":
+			profunda = Color(0.28, 0.56, 0.88, 0.95)
+			clara = Color(0.72, 0.88, 1.0, 0.97)
+	mat.set_shader_parameter("cor_profunda", profunda)
+	mat.set_shader_parameter("cor_clara", clara)
+	mat.set_shader_parameter("congelado", 1.0 if congelado else 0.0)
+	mat.set_shader_parameter("velocidade", 0.75 if tema_atual == "pantano" else 1.0)
+	return mat
+
+static func _malha_de_triangulos(vertices: Array[Vector3], indices: Array[int], mat: Material, nome: String) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for idx in indices:
+		st.add_vertex(vertices[idx])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = nome
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+static func _elipse_terreno(centro: Vector2, raio: Vector2, desloc_y: float, mat: Material, nome: String) -> MeshInstance3D:
+	var vertices: Array[Vector3] = [Vector3(centro.x, altura(centro.x, centro.y) + desloc_y, centro.y)]
+	var indices: Array[int] = []
+	var aneis := 5
+	var setores := 40
+	for anel in range(1, aneis + 1):
+		var fracao := float(anel) / float(aneis)
+		for setor in range(setores):
+			var ang := TAU * float(setor) / float(setores)
+			var x := centro.x + cos(ang) * raio.x * fracao
+			var z := centro.y + sin(ang) * raio.y * fracao
+			vertices.append(Vector3(x, altura(x, z) + desloc_y, z))
+	for setor in range(setores):
+		var prox := (setor + 1) % setores
+		indices.append_array([0, 1 + setor, 1 + prox])
+	for anel in range(1, aneis):
+		var inicio := 1 + (anel - 1) * setores
+		var inicio_fora := 1 + anel * setores
+		for setor in range(setores):
+			var prox := (setor + 1) % setores
+			indices.append_array([inicio + setor, inicio_fora + setor, inicio + prox])
+			indices.append_array([inicio + prox, inicio_fora + setor, inicio_fora + prox])
+	return _malha_de_triangulos(vertices, indices, mat, nome)
+
+static func _fita_terreno(pontos: Array[Vector2], largura: float, desloc_y: float, mat: Material, nome: String) -> MeshInstance3D:
+	var vertices: Array[Vector3] = []
+	var indices: Array[int] = []
+	for i in range(pontos.size()):
+		var anterior: Vector2 = pontos[maxi(0, i - 1)]
+		var proximo: Vector2 = pontos[mini(pontos.size() - 1, i + 1)]
+		var direcao := (proximo - anterior).normalized()
+		var perp := Vector2(-direcao.y, direcao.x) * largura * 0.5
+		for lado in [-1.0, 1.0]:
+			var p: Vector2 = pontos[i] + perp * lado
+			vertices.append(Vector3(p.x, altura(p.x, p.y) + desloc_y, p.y))
+		if i > 0:
+			var a := (i - 1) * 2
+			indices.append_array([a, a + 2, a + 1, a + 1, a + 2, a + 3])
+	return _malha_de_triangulos(vertices, indices, mat, nome)
+
+static func _construir_agua() -> Node3D:
+	var raiz := Node3D.new()
+	raiz.name = "AguaVisualV14"
+	raiz.set_meta("tema", tema_atual)
+	var zonas := zonas_agua()
+	var rio := _rio_visual()
+	raiz.set_meta("lagos", zonas.size())
+	raiz.set_meta("rios", 0 if rio.is_empty() else 1)
+	raiz.set_meta("congelado", tema_atual == "neve" and not zonas.is_empty())
+	if zonas.is_empty() and rio.is_empty():
+		return raiz
+	var cor_margem := Color(0.72, 0.62, 0.42)
+	match tema_atual:
+		"selva":
+			cor_margem = Color(0.36, 0.30, 0.18)
+		"pantano":
+			cor_margem = Color(0.24, 0.22, 0.14)
+		"neve":
+			cor_margem = Color(0.52, 0.66, 0.84)
+	var mat_margem := _mat(cor_margem, 0.92)
+	var mat_agua := _material_agua(tema_atual == "neve")
+	var indice_zona := 0
+	for zona in zonas:
+		var centro: Vector2 = zona["centro"]
+		var raio: Vector2 = zona["raio"]
+		raiz.add_child(_elipse_terreno(centro, raio * 1.14, 0.045, mat_margem, "MargemAguaV14_%d" % indice_zona))
+		var nome_lago := "LagoCongeladoV14" if String(zona["tipo"]) == "congelado" else "LagoV14"
+		raiz.add_child(_elipse_terreno(centro, raio, 0.105, mat_agua, "%s_%d" % [nome_lago, indice_zona]))
+		indice_zona += 1
+	if not rio.is_empty():
+		var pontos: Array[Vector2] = []
+		for i in range(41):
+			var x := -78.0 + 156.0 * float(i) / 40.0
+			var z := float(rio["z"]) + sin(x * 0.055) * float(rio["amplitude"])
+			pontos.append(Vector2(x, z))
+		raiz.add_child(_fita_terreno(pontos, float(rio["largura"]) * 1.28, 0.04, mat_margem, "MargemRioV14_0"))
+		raiz.add_child(_fita_terreno(pontos, float(rio["largura"]), 0.10, mat_agua, "RioV14_0"))
+	return raiz
+
+static func _construir_marcacoes_estrada() -> Node3D:
+	var raiz := Node3D.new()
+	raiz.name = "MarcacoesEstradaV14"
+	raiz.set_meta("tema", tema_atual)
+	var cor_lateral := Color(0.94, 0.92, 0.82)
+	var cor_central := Color(1.0, 0.78, 0.22)
+	if tema_atual == "orbital":
+		cor_lateral = Color(0.25, 0.90, 1.0)
+		cor_central = Color(1.0, 0.72, 0.20)
+	elif tema_atual == "vulcao":
+		cor_lateral = Color(1.0, 0.55, 0.25)
+	var mat_lateral := _mat(cor_lateral, 0.55)
+	var mat_central := _mat(cor_central, 0.55)
+	if tema_atual == "orbital" or tema_atual == "vulcao":
+		for mat in [mat_lateral, mat_central]:
+			mat.emission_enabled = true
+			mat.emission = mat.albedo_color
+			mat.emission_energy_multiplier = 1.15
+	var total_faixas := 0
+	var total_tracejadas := 0
+	for estrada in ESTRADAS:
+		var a: Vector2 = estrada[0]
+		var b: Vector2 = estrada[1]
+		var direcao := (b - a).normalized()
+		var perp := Vector2(-direcao.y, direcao.x)
+		var comprimento := a.distance_to(b)
+		var inicio := 5.0
+		var fim := comprimento - 5.0
+		if fim <= inicio:
+			continue
+		for lado in [-1.85, 1.85]:
+			var pontos: Array[Vector2] = []
+			var passos := maxi(2, int((fim - inicio) / 3.0))
+			for i in range(passos + 1):
+				var d := lerpf(inicio, fim, float(i) / float(passos))
+				pontos.append(a + direcao * d + perp * lado)
+			raiz.add_child(_fita_terreno(pontos, 0.20, 0.065, mat_lateral, "FaixaLateralEstradaV14_%d" % total_faixas))
+			total_faixas += 1
+		var d_tracejada := inicio + 1.0
+		while d_tracejada + 1.7 <= fim:
+			var pontos_traco: Array[Vector2] = [
+				a + direcao * d_tracejada,
+				a + direcao * (d_tracejada + 0.85),
+				a + direcao * (d_tracejada + 1.7),
+			]
+			raiz.add_child(_fita_terreno(pontos_traco, 0.24, 0.075, mat_central, "LinhaCentralTracejadaV14_%d" % total_tracejadas))
+			total_tracejadas += 1
+			d_tracejada += 3.4
+	raiz.set_meta("faixas_laterais", total_faixas)
+	raiz.set_meta("linhas_tracejadas", total_tracejadas)
+	return raiz
 
 ## Decorações do tema (v13: o dobro na qualidade alta, com rotação
 ## e escala variadas). Posições determinísticas (mesma semente por
@@ -234,7 +547,7 @@ static func decoracoes(quantidade: int = 52) -> Node3D:
 			if p.distance_to(b) < 11.0:
 				perto = true
 				break
-		if perto:
+		if perto or _ponto_em_agua(p):
 			continue
 		for e in ESTRADAS:
 			if _dist_ponto_segmento(p, e[0], e[1]) < 3.6:
@@ -336,6 +649,8 @@ static func _adicionar_postes_estrada(raiz: Node3D) -> void:
 	(mat_luz as StandardMaterial3D).emission_enabled = true
 	(mat_luz as StandardMaterial3D).emission = cor
 	(mat_luz as StandardMaterial3D).emission_energy_multiplier = 1.7
+	raiz.set_meta("material_luz_postes", mat_luz)
+	raiz.set_meta("cor_luz_postes", cor)
 	var total := 0
 	for e in ESTRADAS:
 		var a: Vector2 = e[0]
@@ -351,6 +666,7 @@ static func _adicionar_postes_estrada(raiz: Node3D) -> void:
 			poste.position = Vector3(p.x, altura(p.x, p.y), p.y)
 			_cilindro_no(poste, 0.07, 0.10, 1.5, Vector3(0, 0.75, 0), mat_poste)
 			var lampada := MeshInstance3D.new()
+			lampada.name = "LampadaPosteEstradaV14"
 			var esf := SphereMesh.new()
 			esf.radius = 0.20
 			esf.height = 0.40

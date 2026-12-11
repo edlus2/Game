@@ -24,6 +24,11 @@ var _visual: Node3D
 var _barra: Dictionary = {}
 var _fumaca_hp: GPUParticles3D = null
 var _recuo_visual := 0.0
+var _pernas: Array[Node3D] = []
+var _fase_passo := 0.0
+var _tempo_visual := 0.0
+var _mat_cone_farol: StandardMaterial3D = null
+var _fator_noite := 0.0
 
 func _ready() -> void:
 	collision_layer = 1 << dono
@@ -101,8 +106,13 @@ func _construir_visual() -> void:
 	_adicionar_caixa(Vector3(0.14, 0.72, 0.06), Vector3(-0.58, 1.08, -0.44), mat_branco, "CruzEscudoGuarda")
 	for lado in [-1.0, 1.0]:
 		_adicionar_caixa(Vector3(0.42, 0.28, 0.52), Vector3(lado * 0.52, 1.45, 0), mat, "OmbreiraGuarda")
-		_adicionar_caixa(Vector3(0.28, 0.62, 0.34), Vector3(lado * 0.22, 0.36, 0), mat_escuro, "PernaGuarda")
-		_adicionar_caixa(Vector3(0.34, 0.16, 0.58), Vector3(lado * 0.22, 0.08, -0.10), mat_escuro, "BotaGuarda")
+		var perna := Node3D.new()
+		perna.name = "PivoPernaGuardaV14_%d" % _pernas.size()
+		perna.position = Vector3(lado * 0.22, 0.67, 0)
+		_visual.add_child(perna)
+		_pernas.append(perna)
+		_adicionar_caixa(Vector3(0.28, 0.62, 0.34), Vector3(0, -0.31, 0), mat_escuro, "PernaGuarda", perna)
+		_adicionar_caixa(Vector3(0.34, 0.16, 0.58), Vector3(0, -0.59, -0.10), mat_escuro, "BotaGuarda", perna)
 	_adicionar_caixa(Vector3(0.58, 0.72, 0.28), Vector3(0, 1.08, 0.42), mat, "MochilaGuarda")
 	var ponta := MeshInstance3D.new()
 	ponta.name = "PontaLancaGuarda"
@@ -114,26 +124,51 @@ func _construir_visual() -> void:
 	ponta.position = Vector3(0.5, 2.55, -0.3)
 	ponta.material_override = mat_branco
 	_visual.add_child(ponta)
+	_mat_cone_farol = StandardMaterial3D.new()
+	_mat_cone_farol.albedo_color = Color(1.0, 0.88, 0.55, 0.0)
+	_mat_cone_farol.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_cone_farol.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_cone_farol.emission_enabled = true
+	_mat_cone_farol.emission = Color(1.0, 0.88, 0.55)
+	var cone_farol := MeshInstance3D.new()
+	cone_farol.name = "ConeFarolGuardaV14"
+	var cone_malha := CylinderMesh.new()
+	cone_malha.top_radius = 0.52
+	cone_malha.bottom_radius = 0.09
+	cone_malha.height = 2.4
+	cone_malha.radial_segments = 14
+	cone_farol.mesh = cone_malha
+	cone_farol.material_override = _mat_cone_farol
+	cone_farol.position = Vector3(0, 1.05, -1.65)
+	cone_farol.rotation.x = -PI * 0.5
+	cone_farol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_visual.add_child(cone_farol)
 	_fumaca_hp = Efeitos.criar_fumaca_hp_baixo(self, Vector3(0, 1.9, 0), 0.8)
 
-func _adicionar_caixa(tamanho: Vector3, pos: Vector3, mat: Material, nome: String = "PecaGuarda") -> MeshInstance3D:
+func _adicionar_caixa(tamanho: Vector3, pos: Vector3, mat: Material, nome: String = "PecaGuarda", pai: Node3D = null) -> MeshInstance3D:
+	var destino: Node3D = pai if pai != null else _visual
 	var mi := MeshInstance3D.new()
-	mi.name = nome
+	mi.name = nome if destino.get_node_or_null(nome) == null else nome + str(destino.get_child_count())
 	var caixa := BoxMesh.new()
 	caixa.size = tamanho
 	mi.mesh = caixa
 	mi.position = pos
 	mi.material_override = mat
-	_visual.add_child(mi)
+	destino.add_child(mi)
 	return mi
+
+func definir_noite(fator: float, _emergencia: float = 0.0) -> void:
+	_fator_noite = clampf(fator, 0.0, 1.0)
+	if _mat_cone_farol != null:
+		_mat_cone_farol.albedo_color.a = _fator_noite * 0.15
+		_mat_cone_farol.emission_energy_multiplier = 0.4 + _fator_noite * 1.8
 
 func _physics_process(delta: float) -> void:
 	if _morto or base == null:
 		return
 	_cooldown_ataque = maxf(0.0, _cooldown_ataque - delta)
+	_tempo_visual += delta
 	_recuo_visual = move_toward(_recuo_visual, 0.0, delta * 1.7)
-	if _visual != null:
-		_visual.position.z = _recuo_visual
 	if _fumaca_hp != null and is_instance_valid(_fumaca_hp):
 		_fumaca_hp.emitting = hp_max > 0.0 and hp / hp_max <= 0.32
 	_tempo_busca -= delta
@@ -174,6 +209,18 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector3.ZERO
 	move_and_slide()
 	global_position.y = Terreno.altura(global_position.x, global_position.z)
+	# Passo da patrulha/perseguição (v14, só visual).
+	if _visual != null:
+		var velocidade_xz := Vector2(velocity.x, velocity.z).length()
+		var amplitude := clampf(velocidade_xz / 5.0, 0.0, 1.0)
+		if velocidade_xz > 0.25:
+			_fase_passo += delta * (4.6 + velocidade_xz * 0.75)
+		for i in range(_pernas.size()):
+			_pernas[i].rotation.x = sin(_fase_passo) * 0.58 * amplitude * (1.0 if i == 0 else -1.0)
+		_visual.position.y = absf(sin(_fase_passo)) * 0.05 * amplitude
+		_visual.rotation.x = -0.05 * amplitude
+		_visual.rotation.z = sin(_fase_passo) * 0.032 * amplitude
+		_visual.position.z = _recuo_visual
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 
 func _olhar_para(ponto: Vector3, delta: float) -> void:

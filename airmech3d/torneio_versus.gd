@@ -22,6 +22,13 @@ func _ready() -> void:
 	titulo.add_theme_font_size_override("font_size", 44)
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(titulo)
+	if Jogo.torneio_versus_empate:
+		# Empate com visual próprio (v14): azul × vermelho e a
+		# balança equilibrada. Textos e botões continuam os mesmos.
+		var empate := EstiloVisual.EmpateVersus.new()
+		empate.name = "EmpateVersusV14"
+		empate.set_meta("empate", true)
+		v.add_child(empate)
 	var p1 := Jogo.torneio_versus_placar_p1
 	var p2 := Jogo.torneio_versus_placar_p2
 	var linhas: Array = []

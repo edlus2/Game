@@ -1,11 +1,55 @@
-# AirMech 3D — v13 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v14 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v13 (local — ainda não enviado)
+## Novidades da v14 (local — ainda não enviado)
+
+Segunda passada **puramente visual**, sem mudar nenhuma regra,
+preço, HP, dano, cooldown, recompensa ou desbloqueio. Progresso
+preservado.
+
+- **Animações das unidades**: nave inclina ao virar/acelerar/frear
+  e balança em voo parado; mech anda mexendo pernas e braços, com
+  quique do corpo; infantaria marcha com passo, veículos balançam
+  o corpo e a torre, voadores balançam em voo (rotor/hélice/
+  turbina já giravam); chefes pulsam/respiram e o Leviatã mexe os
+  tentáculos em dois eixos; transformação nave ↔ mech mostra os
+  dois visuais com painéis se abrindo/fechando (mesmo tempo de
+  sempre, sem travar o controle além do que já existia).
+- **Água e terreno**: lagos e rios brilhantes com ondulação
+  animada por shader na Planície, Selva e Pântano (poças maiores),
+  lago congelado brilhante com fissuras na Neve e margens de
+  areia/pedra/neve ao redor; textura procedural desenhada no chão
+  de cada mapa (manchas e grão por código, sem imagem externa);
+  estradas com faixas laterais e linha central tracejada. Tudo só
+  visual: sem colisão nova e sem mudar onde as unidades andam nem
+  o caminho das tropas (a água fica fora da malha de navegação).
+- **HUD mais bonito**: barra de energia em degradê com brilho que
+  pulsa quando cheia, retrato desenhado da nave equipada com a
+  skin atual (Neon/Camuflagem/Galáxia animadas também no retrato),
+  botões do deck com miniatura desenhada de cada tropa, barra de
+  HP do chefe em degradê com ícone de caveira e avisos de
+  conquista/patente em painel dourado que desliza para entrar e
+  sair acima dos poderes, sem cobrir os botões do deck.
+- **Telas de fim caprichadas**: vitória com confete caindo,
+  troféu desenhado com brilho girando e estatísticas entrando uma
+  a uma com barras animadas; derrota com fundo escurecendo devagar
+  e título dramático; empate do torneio versus com visual próprio
+  (azul × vermelho e balança equilibrada). Textos, números e
+  botões iguais e clicáveis.
+- **Ciclo dia e noite**: na batalha a luz muda devagar — manhã,
+  tarde, entardecer com sol laranja, noite com céu escuro,
+  estrelas, luzes das bases/postes acesas e faróis das unidades,
+  depois amanhece; ciclo completo de ~4 minutos, só visual (não
+  muda visão, alcance nem IA). Na Estação Orbital o ciclo é de luz
+  da estação (claro → penumbra → luzes de emergência avermelhadas).
+  Qualidade Baixa usa ciclo simplificado (só uma oscilação discreta
+  da energia do sol, sem céu noturno/estrelas/faróis fortes).
+
+## Novidades da v13
 
 Passada **puramente visual** (layout/gráficos), sem mudar nenhuma
 regra, preço, HP, dano ou número de gameplay. Progresso preservado.

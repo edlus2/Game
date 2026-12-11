@@ -53,7 +53,10 @@ class Minimapa extends Control:
 					batalha.focar_camera_mundo(x_mundo)
 
 var batalha: Batalha = null
-var _barra_energia: ProgressBar
+var _barra_energia: Control # BarraGradiente v14.
+var _retrato_nave: TextureRect = null
+var _tempo_retrato := 0.0
+var _ids_cartoes: Array[String] = []
 var _rotulo_energia: Label
 var _rotulo_energia_p2: Label = null # Energia do P2 no versus (v7).
 var _rotulo_bases: Label
@@ -67,7 +70,7 @@ var _botao_torreta: Button
 var _rotulo_p2: Label = null # Dica dos controles do P2 (v6).
 var _botoes_poderes: Dictionary = {}
 var _painel_chefe: PanelContainer
-var _barra_chefe: ProgressBar
+var _barra_chefe: Control # BarraGradiente v14.
 var _rotulo_chefe: Label
 var _rotulo_dica: Label
 var _rotulo_colina: Label = null # Rei da Colina (v8): tempo de cada lado.
@@ -113,24 +116,32 @@ func _construir_topo() -> void:
 	margem.add_theme_constant_override("margin_bottom", 8)
 	painel.add_child(margem)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 16)
+	h.add_theme_constant_override("separation", 12)
 	margem.add_child(h)
+	# Retrato da nave equipada com a skin atual (v14).
+	_retrato_nave = TextureRect.new()
+	_retrato_nave.name = "RetratoNaveEquipadaV14"
+	_retrato_nave.custom_minimum_size = Vector2(76, 36)
+	_retrato_nave.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_retrato_nave.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_retrato_nave.texture = EstiloVisual.retrato_nave(Jogo.nave_equipada, Jogo.skin_equipada)
+	_retrato_nave.set_meta("nave", Jogo.nave_equipada)
+	_retrato_nave.set_meta("skin", Jogo.skin_equipada)
+	h.add_child(_retrato_nave)
 	var rot := Label.new()
 	rot.text = "ENERGIA"
 	rot.add_theme_font_size_override("font_size", 18)
 	h.add_child(rot)
-	_barra_energia = ProgressBar.new()
-	_barra_energia.min_value = 0
-	_barra_energia.max_value = Jogo.energia_max()
-	_barra_energia.value = Jogo.energia
-	_barra_energia.custom_minimum_size = Vector2(280, 26)
-	_barra_energia.show_percentage = false
-	var fundo_barra := StyleBoxFlat.new()
-	fundo_barra.bg_color = Color(0.08, 0.1, 0.14)
-	_barra_energia.add_theme_stylebox_override("background", fundo_barra)
-	var enche_barra := StyleBoxFlat.new()
-	enche_barra.bg_color = Color(1.0, 0.8, 0.15)
-	_barra_energia.add_theme_stylebox_override("fill", enche_barra)
+	_barra_energia = EstiloVisual.BarraGradiente.new()
+	_barra_energia.name = "BarraEnergiaGradienteV14"
+	_barra_energia.custom_minimum_size = Vector2(240, 26)
+	_barra_energia.cor_inicio = Color(1.0, 0.45, 0.08)
+	_barra_energia.cor_meio = Color(1.0, 0.80, 0.15)
+	_barra_energia.cor_fim = Color(0.45, 1.0, 0.35)
+	_barra_energia.pulsar_cheia = true
+	_barra_energia.set_meta("degrade", true)
+	_barra_energia.set_meta("pulsa_cheia", true)
+	_barra_energia.definir(Jogo.energia, Jogo.energia_max())
 	h.add_child(_barra_energia)
 	_rotulo_energia = Label.new()
 	_rotulo_energia.text = str(int(Jogo.energia))
@@ -244,32 +255,39 @@ func _construir_barra_chefe() -> void:
 	_painel_chefe.offset_left = -240
 	_painel_chefe.offset_right = 240
 	_painel_chefe.offset_top = 56
-	_painel_chefe.offset_bottom = 100
+	_painel_chefe.offset_bottom = 104
 	_painel_chefe.visible = false
 	add_child(_painel_chefe)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	_painel_chefe.add_child(v)
+	var linha_chefe := HBoxContainer.new()
+	linha_chefe.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha_chefe.add_theme_constant_override("separation", 8)
+	v.add_child(linha_chefe)
+	var caveira := TextureRect.new()
+	caveira.name = "IconeCaveiraChefeV14"
+	caveira.custom_minimum_size = Vector2(26, 26)
+	caveira.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	caveira.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	caveira.texture = EstiloVisual.icone("caveira", 32)
+	linha_chefe.add_child(caveira)
 	var rot := Label.new()
 	rot.name = "RotuloChefe"
 	rot.text = "☠  DESTRUIDOR"
 	rot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rot.add_theme_font_size_override("font_size", 16)
 	rot.add_theme_color_override("font_color", Color(1.0, 0.45, 0.3))
-	v.add_child(rot)
+	linha_chefe.add_child(rot)
 	_rotulo_chefe = rot
-	_barra_chefe = ProgressBar.new()
-	_barra_chefe.min_value = 0
-	_barra_chefe.max_value = 100
-	_barra_chefe.value = 100
+	_barra_chefe = EstiloVisual.BarraGradiente.new()
+	_barra_chefe.name = "BarraChefeGradienteV14"
 	_barra_chefe.custom_minimum_size = Vector2(440, 16)
-	_barra_chefe.show_percentage = false
-	var fundo_barra := StyleBoxFlat.new()
-	fundo_barra.bg_color = Color(0.08, 0.1, 0.14)
-	_barra_chefe.add_theme_stylebox_override("background", fundo_barra)
-	var enche_barra := StyleBoxFlat.new()
-	enche_barra.bg_color = Color(0.85, 0.2, 0.3)
-	_barra_chefe.add_theme_stylebox_override("fill", enche_barra)
+	_barra_chefe.cor_inicio = Color(0.55, 0.05, 0.18)
+	_barra_chefe.cor_meio = Color(0.92, 0.16, 0.24)
+	_barra_chefe.cor_fim = Color(1.0, 0.52, 0.18)
+	_barra_chefe.set_meta("degrade", true)
+	_barra_chefe.definir(100.0, 100.0)
 	v.add_child(_barra_chefe)
 
 ## Dicas da primeira batalha (v5): texto pequeno no topo, que some sozinho.
@@ -471,8 +489,15 @@ func _construir_pausa() -> void:
 func atualizar() -> void:
 	if batalha == null:
 		return
-	_barra_energia.value = Jogo.energia
+	_barra_energia.definir(Jogo.energia, Jogo.energia_max())
 	_rotulo_energia.text = str(int(Jogo.energia))
+	# Retrato acompanha nave/skin; skins animadas atualizam ~3x/s.
+	_tempo_retrato += get_process_delta_time()
+	if _retrato_nave != null and (_tempo_retrato >= 0.34 or String(_retrato_nave.get_meta("nave", "")) != Jogo.nave_equipada or String(_retrato_nave.get_meta("skin", "")) != Jogo.skin_equipada):
+		_tempo_retrato = 0.0
+		_retrato_nave.texture = EstiloVisual.retrato_nave(Jogo.nave_equipada, Jogo.skin_equipada, Time.get_ticks_msec() / 1000.0)
+		_retrato_nave.set_meta("nave", Jogo.nave_equipada)
+		_retrato_nave.set_meta("skin", Jogo.skin_equipada)
 	if _rotulo_energia_p2 != null:
 		_rotulo_energia_p2.text = "P2: %d" % int(Jogo.energia_p2)
 	_rotulo_bases.text = "BASES  %d x %d" % [Jogo.bases_jogador, Jogo.bases_inimigo]
@@ -492,7 +517,18 @@ func atualizar() -> void:
 		# Tecla do deck segue o remapeamento do P1 (v7).
 		var tecla_carta := Jogo.tecla_nome_p1("tropa%d" % (i + 1))
 		b.text = "%s\n$%d  -  tecla %s\n%s" % [String(d["nome"]).to_upper(), custo, tecla_carta, estado]
-		EstiloVisual.aplicar_icone(b, "tanque" if id in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia"] else ("hangar" if id in ["drone", "bombardeiro", "caca"] else "tropa"), 24)
+		# Miniatura desenhada da unidade (v14), trocada só quando o
+		# deck muda para não gerar textura a cada frame.
+		while _ids_cartoes.size() <= i:
+			_ids_cartoes.append("")
+		if _ids_cartoes[i] != id:
+			_ids_cartoes[i] = id
+			b.icon = EstiloVisual.miniatura_tropa(id)
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.expand_icon = false
+			b.add_theme_constant_override("icon_max_width", 50)
+			b.add_theme_constant_override("h_separation", 6)
+			b.set_meta("miniatura_tropa", id)
 		b.disabled = cd > 0.0 or Jogo.energia < custo
 	var mostrando := false
 	for base in batalha.bases:
@@ -547,7 +583,7 @@ func atualizar() -> void:
 			_painel_chefe.visible = true
 			if _rotulo_chefe != null:
 				_rotulo_chefe.text = "☠  " + String(c.chefe_nome).to_upper()
-			_barra_chefe.value = 100.0 * c.hp / c.hp_max
+			_barra_chefe.definir(c.hp, c.hp_max)
 		else:
 			_painel_chefe.visible = false
 	# Rei da Colina (v8): tempo acumulado de cada lado.

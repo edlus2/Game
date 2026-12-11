@@ -300,6 +300,199 @@ static func criar_luz(tema: String = "planicie", qualidade: int = 2) -> Directio
 	luz.set_meta("qualidade", qualidade)
 	return luz
 
+## Ciclo dia/noite visual da batalha (v14): manhã → tarde →
+## entardecer → noite → amanhecer em ~4 minutos. Só mexe em luz,
+## céu, névoa e brilho das luzes; visão/alcance/IA não mudam.
+## Na Estação Orbital vira claro → penumbra → luz de emergência.
+## Qualidade Baixa: ciclo simplificado (só a energia do sol oscila
+## um pouco; céu/névoa/estrelas ficam como na v13).
+class CicloDiaNoite:
+	extends Node3D
+	var tema := "planicie"
+	var qualidade := 2
+	var fase := 0.08 # 0 = manhã, 0,48 = entardecer, 0,62 = noite.
+	var duracao := 240.0
+	var fator_noite := 0.0
+	var emergencia := 0.0
+	var _ambiente: WorldEnvironment = null
+	var _luz: DirectionalLight3D = null
+	var _ceu: ProceduralSkyMaterial = null
+	var _base: Dictionary = {}
+	var _mat_estrelas: StandardMaterial3D = null
+	var _estrelas: Node3D = null
+
+	func configurar(ambiente: WorldEnvironment, luz: DirectionalLight3D, novo_tema: String, nova_qualidade: int) -> void:
+		name = "CicloDiaNoiteV14"
+		_ambiente = ambiente
+		_luz = luz
+		tema = novo_tema
+		qualidade = clampi(nova_qualidade, 0, 2)
+		set_meta("tema", tema)
+		set_meta("qualidade", qualidade)
+		set_meta("duracao", duracao)
+		set_meta("ciclo_completo", qualidade > 0)
+		if _ambiente != null and _ambiente.environment != null:
+			var env := _ambiente.environment
+			_ceu = env.sky.sky_material as ProceduralSkyMaterial if env.sky != null else null
+			_base = {
+				"ceu_topo": _ceu.sky_top_color if _ceu != null else Color(0.18, 0.45, 0.92),
+				"ceu_horizonte": _ceu.sky_horizon_color if _ceu != null else Color(0.68, 0.82, 0.96),
+				"chao_fundo": _ceu.ground_bottom_color if _ceu != null else Color(0.12, 0.22, 0.13),
+				"chao_horizonte": _ceu.ground_horizon_color if _ceu != null else Color(0.55, 0.68, 0.55),
+				"nevoa": env.fog_light_color,
+				"nevoa_energia": env.fog_light_energy,
+				"ambiente_energia": env.ambient_light_energy,
+				"fundo_energia": env.background_energy_multiplier,
+				"exposicao": env.tonemap_exposure,
+			}
+		if _luz != null:
+			_base["sol_cor"] = _luz.light_color
+			_base["sol_energia"] = _luz.light_energy
+			_base["sol_rotacao"] = _luz.rotation_degrees
+		_criar_estrelas()
+		aplicar()
+
+	func definir_qualidade(nova_qualidade: int) -> void:
+		qualidade = clampi(nova_qualidade, 0, 2)
+		set_meta("qualidade", qualidade)
+		set_meta("ciclo_completo", qualidade > 0)
+		if _estrelas != null:
+			_estrelas.visible = qualidade > 0 and fator_noite > 0.03
+		aplicar()
+
+	func definir_fase(nova_fase: float) -> void:
+		fase = fposmod(nova_fase, 1.0)
+		aplicar()
+
+	func avancar(delta: float) -> void:
+		if qualidade <= 0:
+			return
+		fase = fposmod(fase + delta / duracao, 1.0)
+		aplicar()
+
+	func _criar_estrelas() -> void:
+		if tema == "orbital":
+			return # A estação já tem o céu estrelado próprio (v12).
+		_estrelas = Node3D.new()
+		_estrelas.name = "EstrelasNoiteV14"
+		add_child(_estrelas)
+		_mat_estrelas = StandardMaterial3D.new()
+		_mat_estrelas.albedo_color = Color(1.0, 0.97, 0.88, 0.0)
+		_mat_estrelas.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat_estrelas.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat_estrelas.emission_enabled = true
+		_mat_estrelas.emission = Color(1.0, 0.96, 0.86)
+		_mat_estrelas.emission_energy_multiplier = 1.5
+		var malha := SphereMesh.new()
+		malha.radius = 1.35
+		malha.height = 2.7
+		malha.radial_segments = 6
+		malha.rings = 3
+		malha.material = _mat_estrelas
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 14014 + tema.hash()
+		for i in range(130):
+			var estrela := MeshInstance3D.new()
+			estrela.name = "EstrelaNoiteV14_%d" % i
+			estrela.mesh = malha
+			estrela.position = Vector3(rng.randf_range(-240.0, 240.0), rng.randf_range(12.0, 78.0), rng.randf_range(-190.0, -125.0))
+			var escala := rng.randf_range(0.55, 1.65)
+			estrela.scale = Vector3.ONE * escala
+			estrela.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_estrelas.add_child(estrela)
+		_estrelas.visible = false
+		set_meta("estrelas", 130)
+
+	func _quadros() -> Array:
+		if tema == "orbital":
+			return [
+				{"fase": 0.0, "noite": 0.0, "emergencia": 0.0, "sol_energia": 1.0, "sol_cor": Color.WHITE, "ceu_topo": Color.WHITE, "ceu_horizonte": Color.WHITE, "nevoa": Color.WHITE, "ambiente": 1.0, "exposicao": 1.0, "rot_x": 0.0, "rot_y": 0.0},
+				{"fase": 0.42, "noite": 0.45, "emergencia": 0.15, "sol_energia": 0.62, "sol_cor": Color(0.72, 0.86, 1.0), "ceu_topo": Color(0.55, 0.65, 0.9), "ceu_horizonte": Color(0.62, 0.72, 1.0), "nevoa": Color(0.62, 0.72, 1.0), "ambiente": 0.72, "exposicao": 0.92, "rot_x": 4.0, "rot_y": 28.0},
+				{"fase": 0.62, "noite": 1.0, "emergencia": 1.0, "sol_energia": 0.34, "sol_cor": Color(1.0, 0.38, 0.30), "ceu_topo": Color(0.42, 0.38, 0.62), "ceu_horizonte": Color(1.0, 0.42, 0.34), "nevoa": Color(1.0, 0.42, 0.34), "ambiente": 0.55, "exposicao": 0.84, "rot_x": 8.0, "rot_y": 52.0},
+				{"fase": 0.84, "noite": 0.48, "emergencia": 0.18, "sol_energia": 0.66, "sol_cor": Color(0.78, 0.90, 1.0), "ceu_topo": Color(0.62, 0.72, 0.96), "ceu_horizonte": Color(0.72, 0.82, 1.0), "nevoa": Color(0.72, 0.82, 1.0), "ambiente": 0.78, "exposicao": 0.94, "rot_x": 3.0, "rot_y": -24.0},
+				{"fase": 1.0, "noite": 0.0, "emergencia": 0.0, "sol_energia": 1.0, "sol_cor": Color.WHITE, "ceu_topo": Color.WHITE, "ceu_horizonte": Color.WHITE, "nevoa": Color.WHITE, "ambiente": 1.0, "exposicao": 1.0, "rot_x": 0.0, "rot_y": 0.0},
+			]
+		return [
+			{"fase": 0.0, "noite": 0.0, "emergencia": 0.0, "sol_energia": 1.0, "sol_cor": Color.WHITE, "ceu_topo": Color.WHITE, "ceu_horizonte": Color.WHITE, "nevoa": Color.WHITE, "ambiente": 1.0, "exposicao": 1.0, "rot_x": 0.0, "rot_y": 0.0},
+			{"fase": 0.30, "noite": 0.0, "emergencia": 0.0, "sol_energia": 1.06, "sol_cor": Color(1.0, 0.98, 0.92), "ceu_topo": Color(0.92, 0.98, 1.05), "ceu_horizonte": Color(1.02, 1.0, 0.96), "nevoa": Color.WHITE, "ambiente": 1.04, "exposicao": 1.01, "rot_x": -10.0, "rot_y": 34.0},
+			{"fase": 0.48, "noite": 0.38, "emergencia": 0.0, "sol_energia": 0.72, "sol_cor": Color(1.0, 0.52, 0.26), "ceu_topo": Color(0.34, 0.34, 0.72), "ceu_horizonte": Color(1.15, 0.48, 0.24), "nevoa": Color(1.05, 0.54, 0.32), "ambiente": 0.76, "exposicao": 0.94, "rot_x": 24.0, "rot_y": 76.0},
+			{"fase": 0.62, "noite": 1.0, "emergencia": 0.0, "sol_energia": 0.20, "sol_cor": Color(0.52, 0.66, 1.0), "ceu_topo": Color(0.08, 0.12, 0.34), "ceu_horizonte": Color(0.18, 0.24, 0.48), "nevoa": Color(0.20, 0.28, 0.52), "ambiente": 0.48, "exposicao": 0.84, "rot_x": 14.0, "rot_y": 108.0},
+			{"fase": 0.82, "noite": 0.86, "emergencia": 0.0, "sol_energia": 0.30, "sol_cor": Color(0.58, 0.70, 1.0), "ceu_topo": Color(0.14, 0.20, 0.46), "ceu_horizonte": Color(0.30, 0.36, 0.62), "nevoa": Color(0.34, 0.42, 0.66), "ambiente": 0.58, "exposicao": 0.88, "rot_x": 8.0, "rot_y": -72.0},
+			{"fase": 0.94, "noite": 0.30, "emergencia": 0.0, "sol_energia": 0.70, "sol_cor": Color(1.0, 0.62, 0.42), "ceu_topo": Color(0.48, 0.52, 0.88), "ceu_horizonte": Color(1.08, 0.62, 0.42), "nevoa": Color(1.0, 0.68, 0.50), "ambiente": 0.82, "exposicao": 0.96, "rot_x": 22.0, "rot_y": -42.0},
+			{"fase": 1.0, "noite": 0.0, "emergencia": 0.0, "sol_energia": 1.0, "sol_cor": Color.WHITE, "ceu_topo": Color.WHITE, "ceu_horizonte": Color.WHITE, "nevoa": Color.WHITE, "ambiente": 1.0, "exposicao": 1.0, "rot_x": 0.0, "rot_y": 0.0},
+		]
+
+	func _interpolar() -> Dictionary:
+		var quadros := _quadros()
+		var a: Dictionary = quadros[0]
+		var b: Dictionary = quadros[quadros.size() - 1]
+		for i in range(quadros.size() - 1):
+			if fase >= float(quadros[i]["fase"]) and fase <= float(quadros[i + 1]["fase"]):
+				a = quadros[i]
+				b = quadros[i + 1]
+				break
+		var span := maxf(0.0001, float(b["fase"]) - float(a["fase"]))
+		var t := clampf((fase - float(a["fase"])) / span, 0.0, 1.0)
+		t = t * t * (3.0 - 2.0 * t)
+		var resultado := {}
+		for chave in a.keys():
+			if chave == "fase":
+				continue
+			var va = a[chave]
+			var vb = b[chave]
+			if va is Color:
+				resultado[chave] = (va as Color).lerp(vb as Color, t)
+			else:
+				resultado[chave] = lerpf(float(va), float(vb), t)
+		return resultado
+
+	func _multiplicar_cor(base: Color, mult: Color) -> Color:
+		return Color(clampf(base.r * mult.r, 0.0, 1.4), clampf(base.g * mult.g, 0.0, 1.4),
+			clampf(base.b * mult.b, 0.0, 1.4), base.a)
+
+	func aplicar() -> void:
+		var q := _interpolar()
+		if qualidade <= 0:
+			# Baixa: sem ciclo completo — só uma oscilação discreta
+			# da energia do sol; céu/névoa/ambiente ficam na v13.
+			fator_noite = minf(float(q["noite"]), 0.15)
+			emergencia = 0.0
+			if _luz != null and _base.has("sol_energia"):
+				_luz.light_energy = float(_base["sol_energia"]) * lerpf(1.0, 0.92, fator_noite / 0.15)
+			if _estrelas != null:
+				_estrelas.visible = false
+			set_meta("fator_noite", fator_noite)
+			return
+		fator_noite = float(q["noite"])
+		emergencia = float(q["emergencia"])
+		if _luz != null and _base.has("sol_energia"):
+			_luz.light_energy = float(_base["sol_energia"]) * float(q["sol_energia"])
+			_luz.light_color = _multiplicar_cor(_base["sol_cor"], q["sol_cor"])
+			var rot_base: Vector3 = _base["sol_rotacao"]
+			_luz.rotation_degrees = rot_base + Vector3(float(q["rot_x"]), float(q["rot_y"]), 0.0)
+			_luz.shadow_opacity = lerpf(0.78, 0.42, fator_noite)
+		if _ambiente != null and _ambiente.environment != null and not _base.is_empty():
+			var env := _ambiente.environment
+			if _ceu != null:
+				_ceu.sky_top_color = _multiplicar_cor(_base["ceu_topo"], q["ceu_topo"])
+				_ceu.sky_horizon_color = _multiplicar_cor(_base["ceu_horizonte"], q["ceu_horizonte"])
+				_ceu.ground_bottom_color = _multiplicar_cor(_base["chao_fundo"], q["ceu_topo"])
+				_ceu.ground_horizon_color = _multiplicar_cor(_base["chao_horizonte"], q["ceu_horizonte"])
+				_ceu.sky_energy_multiplier = lerpf(1.08, 0.55, fator_noite)
+			env.fog_light_color = _multiplicar_cor(_base["nevoa"], q["nevoa"])
+			env.fog_light_energy = float(_base["nevoa_energia"]) * lerpf(1.0, 0.55, fator_noite)
+			env.ambient_light_energy = float(_base["ambiente_energia"]) * float(q["ambiente"])
+			env.background_energy_multiplier = float(_base["fundo_energia"]) * lerpf(1.0, 0.62, fator_noite)
+			env.tonemap_exposure = float(_base["exposicao"]) * float(q["exposicao"])
+			env.glow_intensity = lerpf(0.38, 0.62, fator_noite) if qualidade >= 2 else 0.38
+		if _estrelas != null:
+			_estrelas.visible = fator_noite > 0.03
+			if _mat_estrelas != null:
+				_mat_estrelas.albedo_color.a = clampf(fator_noite, 0.0, 1.0) * 0.95
+				_mat_estrelas.emission_energy_multiplier = 0.7 + fator_noite * 1.5
+		set_meta("fator_noite", fator_noite)
+		set_meta("emergencia", emergencia)
+
 static func _material_particula(cor: Color, emissao: float, alpha: float = 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(cor.r, cor.g, cor.b, alpha)

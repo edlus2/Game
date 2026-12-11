@@ -191,7 +191,9 @@ var controles_p1: Dictionary = CONTROLES_PADRAO.duplicate()
 # Fila de avisos dourados (conquistas): um por vez, 4 s cada.
 var _fila_avisos: Array[String] = []
 var _aviso_no: CanvasLayer = null
+var _aviso_painel: PanelContainer = null
 var _aviso_tempo := 0.0
+var _aviso_idade := 0.0
 const AVISO_DURACAO := 4.0
 
 func _ready() -> void:
@@ -486,35 +488,78 @@ func salvar_config() -> void:
 func _process(delta: float) -> void:
 	if _aviso_no != null:
 		_aviso_tempo -= delta
+		_aviso_idade += delta
+		if _aviso_painel != null and is_instance_valid(_aviso_painel):
+			# Entrada deslizando da esquerda e saída deslizando/
+			# apagando (v14). Posição final acima da fileira de
+			# poderes: não cobre deck nem botões da batalha.
+			var entrada := clampf(_aviso_idade / 0.45, 0.0, 1.0)
+			entrada = 1.0 - pow(1.0 - entrada, 3.0)
+			var saida := clampf(_aviso_tempo / 0.55, 0.0, 1.0)
+			var visivel := minf(entrada, saida)
+			var x := lerpf(-390.0, 12.0, visivel)
+			_aviso_painel.offset_left = x
+			_aviso_painel.offset_right = x + 360.0
+			_aviso_painel.modulate.a = clampf(visivel * 1.35, 0.0, 1.0)
 		if _aviso_tempo <= 0.0:
 			_aviso_no.queue_free()
 			_aviso_no = null
+			_aviso_painel = null
 		return
 	if _fila_avisos.is_empty():
 		return
 	var texto: String = _fila_avisos.pop_front()
 	var camada := CanvasLayer.new()
 	camada.layer = 100
+	var painel := PanelContainer.new()
+	painel.name = "AvisoConquistaV14"
+	painel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	painel.offset_left = -390
+	painel.offset_top = -268
+	painel.offset_right = -30
+	painel.offset_bottom = -204
+	painel.custom_minimum_size = Vector2(360, 60)
+	painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	painel.set_meta("animado", true)
+	painel.set_meta("sem_cobrir_deck", true)
+	EstiloVisual.aplicar_moldura(painel)
+	camada.add_child(painel)
+	var margem := MarginContainer.new()
+	margem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margem.add_theme_constant_override("margin_left", 10)
+	margem.add_theme_constant_override("margin_right", 10)
+	margem.add_theme_constant_override("margin_top", 6)
+	margem.add_theme_constant_override("margin_bottom", 6)
+	painel.add_child(margem)
+	var linha := HBoxContainer.new()
+	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha.add_theme_constant_override("separation", 8)
+	margem.add_child(linha)
+	var icone := TextureRect.new()
+	icone.name = "IconeAvisoV14"
+	icone.custom_minimum_size = Vector2(30, 30)
+	icone.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icone.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icone.texture = EstiloVisual.icone("trofeu", 36)
+	icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha.add_child(icone)
 	var rot := Label.new()
 	rot.text = texto
-	# Canto inferior esquerdo: não cobre o título das telas nem o
-	# deck da batalha (que é centralizado). Nunca bloqueia cliques.
-	rot.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	rot.offset_left = 12
-	rot.offset_top = -58
-	rot.offset_right = 412
-	rot.offset_bottom = -16
 	rot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rot.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	rot.add_theme_font_size_override("font_size", 18)
+	rot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rot.add_theme_font_size_override("font_size", 16)
 	rot.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	rot.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	rot.add_theme_constant_override("shadow_offset_x", 2)
 	rot.add_theme_constant_override("shadow_offset_y", 2)
-	camada.add_child(rot)
+	linha.add_child(rot)
 	get_tree().root.add_child(camada)
 	_aviso_no = camada
+	_aviso_painel = painel
 	_aviso_tempo = AVISO_DURACAO
+	_aviso_idade = 0.0
 
 ## --- Conquistas e troféus (v6) ---
 

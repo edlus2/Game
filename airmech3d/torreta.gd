@@ -23,6 +23,9 @@ var _mat_luz: StandardMaterial3D = null
 var _fumaca_hp: GPUParticles3D = null
 var _tempo_visual := 0.0
 var _recuo_visual := 0.0
+var _mat_cone_farol: StandardMaterial3D = null
+var _luz_farol: SpotLight3D = null
+var _fator_noite := 0.0
 
 func _ready() -> void:
 	hp_max = Dados.TORRETA_HP
@@ -189,7 +192,44 @@ func _construir_visual() -> void:
 	luz_topo.position = Vector3(0.64, 4.10, 0.45)
 	luz_topo.material_override = _mat_luz
 	_visual.add_child(luz_topo)
+	_mat_cone_farol = StandardMaterial3D.new()
+	_mat_cone_farol.albedo_color = Color(1.0, 0.88, 0.55, 0.0)
+	_mat_cone_farol.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_cone_farol.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_cone_farol.emission_enabled = true
+	_mat_cone_farol.emission = Color(1.0, 0.88, 0.55)
+	var cone := MeshInstance3D.new()
+	cone.name = "ConeFarolTorretaV14"
+	var cone_malha := CylinderMesh.new()
+	cone_malha.top_radius = 0.85
+	cone_malha.bottom_radius = 0.12
+	cone_malha.height = 3.8
+	cone_malha.radial_segments = 16
+	cone.mesh = cone_malha
+	cone.material_override = _mat_cone_farol
+	cone.position = Vector3(0, 2.72, -3.55)
+	cone.rotation.x = -PI * 0.5
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_visual.add_child(cone)
+	_luz_farol = SpotLight3D.new()
+	_luz_farol.name = "FarolTorretaV14"
+	_luz_farol.position = Vector3(0, 2.85, -1.55)
+	_luz_farol.rotation_degrees = Vector3(-9, 0, 0)
+	_luz_farol.light_color = Color(1.0, 0.88, 0.58)
+	_luz_farol.light_energy = 0.0
+	_luz_farol.spot_range = 20.0
+	_luz_farol.spot_angle = 27.0
+	_luz_farol.shadow_enabled = false
+	_visual.add_child(_luz_farol)
 	_fumaca_hp = Efeitos.criar_fumaca_hp_baixo(self, Vector3(0, 3.2, 0), 0.9)
+
+func definir_noite(fator: float, _emergencia: float = 0.0) -> void:
+	_fator_noite = clampf(fator, 0.0, 1.0)
+	if _mat_cone_farol != null:
+		_mat_cone_farol.albedo_color.a = _fator_noite * 0.15
+		_mat_cone_farol.emission_energy_multiplier = 0.4 + _fator_noite * 1.8
+	if _luz_farol != null:
+		_luz_farol.light_energy = _fator_noite * 1.9
 
 func _process(delta: float) -> void:
 	if _morta:
@@ -197,7 +237,7 @@ func _process(delta: float) -> void:
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_tempo_visual += delta
 	if _mat_luz != null:
-		_mat_luz.emission_energy_multiplier = 1.25 + 1.15 * (0.5 + 0.5 * sin(_tempo_visual * 5.0))
+		_mat_luz.emission_energy_multiplier = (1.25 + 1.15 * (0.5 + 0.5 * sin(_tempo_visual * 5.0))) * lerpf(1.0, 1.9, _fator_noite)
 	if _fumaca_hp != null and is_instance_valid(_fumaca_hp):
 		_fumaca_hp.emitting = hp_max > 0.0 and hp / hp_max <= 0.32
 	_recuo_visual = move_toward(_recuo_visual, 0.0, delta * 1.5)

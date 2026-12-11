@@ -37,6 +37,15 @@ var _pos_cano := Vector3.ZERO
 var _fumaca_hp: GPUParticles3D = null
 var _tempo_visual := 0.0
 var _recuo_visual := 0.0
+# Animações v14: passo da infantaria, torre do veículo, balanço de
+# voo e farol noturno (só visual, sem mudar movimento/combate).
+var _pernas: Array[Node3D] = []
+var _bracos: Array[Node3D] = []
+var _torre_veiculo: Node3D = null
+var _fase_passo := 0.0
+var _mat_cone_farol: StandardMaterial3D = null
+var _luz_farol: SpotLight3D = null
+var _fator_noite := 0.0
 
 func _ready() -> void:
 	def = Dados.TROPAS[tipo]
@@ -132,16 +141,19 @@ func _construir_visual() -> void:
 		_cano_visual = _adicionar_caixa(Vector3(0.14, 0.14, 1.0), Vector3(0.2, 1.1, -0.6), mat_escuro, "ArmaSoldado")
 	elif tipo == "tanque":
 		_adicionar_caixa(Vector3(1.7, 0.7, 2.3), Vector3(0, 0.6, 0), mat)
+		_torre_veiculo = Node3D.new()
+		_torre_veiculo.name = "PivoTorreVeiculoV14"
+		_torre_veiculo.position = Vector3(0, 1.15, 0)
+		_visual.add_child(_torre_veiculo)
 		var torre := MeshInstance3D.new()
 		var cil := CylinderMesh.new()
 		cil.top_radius = 0.55
 		cil.bottom_radius = 0.55
 		cil.height = 0.45
 		torre.mesh = cil
-		torre.position.y = 1.15
 		torre.material_override = mat_escuro
-		_visual.add_child(torre)
-		_cano_visual = _adicionar_caixa(Vector3(0.2, 0.2, 1.6), Vector3(0, 1.15, -1.3), mat_escuro, "CanoTanque")
+		_torre_veiculo.add_child(torre)
+		_cano_visual = _adicionar_caixa(Vector3(0.2, 0.2, 1.6), Vector3(0, 0, -1.3), mat_escuro, "CanoTanque", Vector3.ZERO, _torre_veiculo)
 	elif tipo == "atirador":
 		_adicionar_caixa(Vector3(0.7, 1.0, 0.45), Vector3(0, 1.0, 0), mat)
 		_adicionar_caixa(Vector3(0.45, 0.45, 0.45), Vector3(0, 1.75, 0), mat_escuro)
@@ -207,16 +219,19 @@ func _construir_visual() -> void:
 		# Tanque Pesado (v9): chassi maior e mais largo, torre
 		# reforçada e cano grosso — o mais resistente do jogo.
 		_adicionar_caixa(Vector3(2.2, 0.9, 2.9), Vector3(0, 0.7, 0), mat)
+		_torre_veiculo = Node3D.new()
+		_torre_veiculo.name = "PivoTorreVeiculoV14"
+		_torre_veiculo.position = Vector3(0, 1.45, 0)
+		_visual.add_child(_torre_veiculo)
 		var torre_p := MeshInstance3D.new()
 		var cil_p := CylinderMesh.new()
 		cil_p.top_radius = 0.75
 		cil_p.bottom_radius = 0.75
 		cil_p.height = 0.6
 		torre_p.mesh = cil_p
-		torre_p.position.y = 1.45
 		torre_p.material_override = mat_escuro
-		_visual.add_child(torre_p)
-		_cano_visual = _adicionar_caixa(Vector3(0.3, 0.3, 2.0), Vector3(0, 1.45, -1.5), mat_escuro, "CanoTanquePesado")
+		_torre_veiculo.add_child(torre_p)
+		_cano_visual = _adicionar_caixa(Vector3(0.3, 0.3, 2.0), Vector3(0, 0, -1.5), mat_escuro, "CanoTanquePesado", Vector3.ZERO, _torre_veiculo)
 		for lado in [-1.15, 1.15]:
 			var lagarta := MeshInstance3D.new()
 			var cil_l := CylinderMesh.new()
@@ -253,15 +268,18 @@ func _construir_visual() -> void:
 		# Antiaérea (v11): veículo com 4 canos apontados para cima
 		# sobre uma base giratória — só acerta unidades voadoras.
 		_adicionar_caixa(Vector3(1.8, 0.6, 2.4), Vector3(0, 0.55, 0), mat)
+		_torre_veiculo = Node3D.new()
+		_torre_veiculo.name = "PivoTorreVeiculoV14"
+		_torre_veiculo.position = Vector3(0, 1.1, 0)
+		_visual.add_child(_torre_veiculo)
 		var base_aa := MeshInstance3D.new()
 		var cil_aa := CylinderMesh.new()
 		cil_aa.top_radius = 0.7
 		cil_aa.bottom_radius = 0.8
 		cil_aa.height = 0.5
 		base_aa.mesh = cil_aa
-		base_aa.position.y = 1.1
 		base_aa.material_override = mat_escuro
-		_visual.add_child(base_aa)
+		_torre_veiculo.add_child(base_aa)
 		for px in [-0.45, 0.45]:
 			for pz in [-0.3, 0.3]:
 				var cano_aa := MeshInstance3D.new()
@@ -271,15 +289,15 @@ func _construir_visual() -> void:
 				cil_cano.height = 2.0
 				cano_aa.mesh = cil_cano
 				cano_aa.rotation.x = -0.7
-				cano_aa.position = Vector3(px, 1.9, pz - 0.4)
+				cano_aa.position = Vector3(px, 0.8, pz - 0.4)
 				cano_aa.material_override = mat_escuro
-				_visual.add_child(cano_aa)
+				_torre_veiculo.add_child(cano_aa)
 		var mat_mira := StandardMaterial3D.new()
 		mat_mira.albedo_color = Color(0.2, 0.9, 1.0)
 		mat_mira.emission_enabled = true
 		mat_mira.emission = Color(0.1, 0.7, 0.9)
 		mat_mira.emission_energy_multiplier = 1.4
-		_adicionar_caixa(Vector3(0.3, 0.3, 0.3), Vector3(0, 1.55, 0.55), mat_mira)
+		_adicionar_caixa(Vector3(0.3, 0.3, 0.3), Vector3(0, 0.45, 0.55), mat_mira, "MiraAntiaerea", Vector3.ZERO, _torre_veiculo)
 	elif tipo == "medico":
 		# Médico de Combate (v11): uniforme branco com cruz vermelha
 		# no peito e nas costas + mochila de primeiros socorros.
@@ -381,20 +399,22 @@ func _construir_visual() -> void:
 			roda.material_override = mat_escuro
 			_visual.add_child(roda)
 	_adicionar_detalhes(mat, mat_escuro, cor)
+	_criar_farol()
 	if _cano_visual != null:
 		_pos_cano = _cano_visual.position
 	_fumaca_hp = Efeitos.criar_fumaca_hp_baixo(self, Vector3(0, 1.9 if not _voa else 2.2, 0), 0.85)
 
-func _adicionar_caixa(tamanho: Vector3, pos: Vector3, mat: Material, nome: String = "PecaTropa", rotacao: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+func _adicionar_caixa(tamanho: Vector3, pos: Vector3, mat: Material, nome: String = "PecaTropa", rotacao: Vector3 = Vector3.ZERO, pai: Node3D = null) -> MeshInstance3D:
+	var destino: Node3D = pai if pai != null else _visual
 	var mi := MeshInstance3D.new()
-	mi.name = nome if _visual.get_node_or_null(nome) == null else nome + str(_visual.get_child_count())
+	mi.name = nome if destino.get_node_or_null(nome) == null else nome + str(destino.get_child_count())
 	var caixa := BoxMesh.new()
 	caixa.size = tamanho
 	mi.mesh = caixa
 	mi.position = pos
 	mi.rotation = rotacao
 	mi.material_override = mat
-	_visual.add_child(mi)
+	destino.add_child(mi)
 	return mi
 
 func _mat_tropa(cor: Color, emissao: float = 0.0, alpha: float = 1.0) -> StandardMaterial3D:
@@ -452,9 +472,28 @@ func _adicionar_detalhes(mat: Material, mat_escuro: Material, cor: Color) -> voi
 		_esfera_tropa("Capacete", 0.34, Vector3(0, 1.92, 0), mat, Vector3(1.0, 0.72, 1.0))
 		_adicionar_caixa(Vector3(0.42, 0.11, 0.06), Vector3(0, 1.78, -0.25), mat_vidro, "VisorSoldado")
 		for lado in [-1.0, 1.0]:
-			_esfera_tropa("OmbreiraSoldado", 0.24, Vector3(lado * 0.48, 1.42, 0), mat, Vector3(1.0, 0.75, 1.0))
-			_adicionar_caixa(Vector3(0.28, 0.62, 0.34), Vector3(lado * 0.22, 0.36, 0), mat_escuro, "PernaSoldado")
-			_adicionar_caixa(Vector3(0.34, 0.16, 0.58), Vector3(lado * 0.22, 0.08, -0.10), mat_escuro, "BotaSoldado")
+			var braco := Node3D.new()
+			braco.name = "PivoBracoTropaV14_%d" % _bracos.size()
+			braco.position = Vector3(lado * 0.48, 1.42, 0)
+			_visual.add_child(braco)
+			_bracos.append(braco)
+			var ombreira := MeshInstance3D.new()
+			ombreira.name = "OmbreiraSoldado"
+			var esf_omb := SphereMesh.new()
+			esf_omb.radius = 0.24
+			esf_omb.height = 0.48
+			ombreira.mesh = esf_omb
+			ombreira.scale = Vector3(1.0, 0.75, 1.0)
+			ombreira.material_override = mat
+			braco.add_child(ombreira)
+			_adicionar_caixa(Vector3(0.22, 0.64, 0.26), Vector3(0, -0.38, 0), mat, "BracoSoldado", Vector3.ZERO, braco)
+			var perna := Node3D.new()
+			perna.name = "PivoPernaTropaV14_%d" % _pernas.size()
+			perna.position = Vector3(lado * 0.22, 0.67, 0)
+			_visual.add_child(perna)
+			_pernas.append(perna)
+			_adicionar_caixa(Vector3(0.28, 0.62, 0.34), Vector3(0, -0.31, 0), mat_escuro, "PernaSoldado", Vector3.ZERO, perna)
+			_adicionar_caixa(Vector3(0.34, 0.16, 0.58), Vector3(0, -0.59, -0.10), mat_escuro, "BotaSoldado", Vector3.ZERO, perna)
 		_adicionar_caixa(Vector3(0.58, 0.72, 0.28), Vector3(0, 1.08, 0.42), mat, "MochilaSoldado")
 		_adicionar_caixa(Vector3(0.84, 0.16, 0.06), Vector3(0, 1.28, -0.29), mat_luz, "FaixaTime")
 	elif veiculo:
@@ -553,6 +592,46 @@ func _adicionar_detalhes(mat: Material, mat_escuro: Material, cor: Color) -> voi
 			turbina.add_child(pa)
 		_rotores.append(turbina)
 
+## Farol noturno da tropa (v14): cone translúcido em todas e luz
+## real só nos veículos/voadores, para não pesar com muitas tropas.
+func _criar_farol() -> void:
+	_mat_cone_farol = _mat_tropa(Color(1.0, 0.88, 0.55), 1.5, 0.0)
+	_mat_cone_farol.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico"]
+	var pos_cone := Vector3(0, 0.95, -2.35)
+	var raio_cone := 0.78
+	var comprimento := 3.2
+	if infantaria:
+		pos_cone = Vector3(0, 1.05, -1.65)
+		raio_cone = 0.50
+		comprimento = 2.3
+	elif _voa:
+		pos_cone = Vector3(0, 1.05, -2.75)
+		raio_cone = 0.88
+		comprimento = 3.8
+	var cone := _cilindro_tropa("ConeFarolTropaV14", raio_cone, 0.10, comprimento, pos_cone, _mat_cone_farol, Vector3(-PI * 0.5, 0, 0))
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not infantaria:
+		_luz_farol = SpotLight3D.new()
+		_luz_farol.name = "FarolTropaV14"
+		_luz_farol.position = Vector3(0, 1.05, -1.25)
+		_luz_farol.rotation_degrees = Vector3(-12, 0, 0)
+		_luz_farol.light_color = Color(1.0, 0.88, 0.58)
+		_luz_farol.light_energy = 0.0
+		_luz_farol.spot_range = 17.0
+		_luz_farol.spot_angle = 28.0
+		_luz_farol.shadow_enabled = false
+		_visual.add_child(_luz_farol)
+	definir_noite(_fator_noite)
+
+func definir_noite(fator: float, _emergencia: float = 0.0) -> void:
+	_fator_noite = clampf(fator, 0.0, 1.0)
+	if _mat_cone_farol != null:
+		_mat_cone_farol.albedo_color.a = _fator_noite * 0.15
+		_mat_cone_farol.emission_energy_multiplier = 0.4 + _fator_noite * 1.8
+	if _luz_farol != null:
+		_luz_farol.light_energy = _fator_noite * 1.65
+
 func _atualizar_visual(delta: float) -> void:
 	_tempo_visual += delta
 	var velocidade_rotor := 28.0 if tipo == "drone" else 20.0
@@ -567,6 +646,36 @@ func _atualizar_visual(delta: float) -> void:
 		_fumaca_hp.emitting = hp_max > 0.0 and hp / hp_max <= 0.32
 	_recuo_visual = move_toward(_recuo_visual, 0.0, delta * 1.6)
 	if _visual != null:
+		var velocidade_xz := Vector2(velocity.x, velocity.z).length()
+		var velocidade_max := maxf(1.0, float(def.get("velocidade", 5.0)))
+		var amplitude := clampf(velocidade_xz / velocidade_max, 0.0, 1.0)
+		var infantaria := tipo in ["soldado", "atirador", "fogueteiro", "engenheiro", "lanca_misseis", "lanca_chamas", "medico"]
+		var veiculo := tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia"]
+		if infantaria:
+			if velocidade_xz > 0.25:
+				_fase_passo += delta * (5.0 + velocidade_xz * 0.85)
+			for i in range(_pernas.size()):
+				_pernas[i].rotation.x = sin(_fase_passo) * 0.62 * amplitude * (1.0 if i == 0 else -1.0)
+			for i in range(_bracos.size()):
+				_bracos[i].rotation.x = sin(_fase_passo) * 0.46 * amplitude * (-1.0 if i == 0 else 1.0)
+			_visual.position.y = absf(sin(_fase_passo)) * 0.055 * amplitude
+			_visual.rotation.x = -0.06 * amplitude
+			_visual.rotation.z = sin(_fase_passo) * 0.035 * amplitude
+		elif veiculo:
+			_fase_passo += delta * (2.0 + velocidade_xz * 0.45)
+			_visual.position.y = absf(sin(_fase_passo * 1.7)) * 0.025 * amplitude
+			_visual.rotation.x = sin(_fase_passo * 1.35) * 0.018 * amplitude
+			_visual.rotation.z = cos(_fase_passo * 1.15) * 0.022 * amplitude
+			if _torre_veiculo != null:
+				# Balanço leve da torre ao marchar (não muda a mira real).
+				_torre_veiculo.rotation.y = sin(_fase_passo * 0.72) * 0.10 * amplitude
+				_torre_veiculo.rotation.x = sin(_fase_passo * 1.45) * 0.035 * amplitude
+				_torre_veiculo.rotation.z = cos(_fase_passo * 1.2) * 0.028 * amplitude
+		else:
+			# Voadores: balanço de voo além do rotor/hélice/turbina.
+			_visual.position.y = sin(_tempo_visual * 2.35 + float(get_instance_id() % 7)) * 0.11
+			_visual.rotation.x = -0.10 * amplitude + sin(_tempo_visual * 1.8) * 0.025
+			_visual.rotation.z = sin(_tempo_visual * 1.55 + float(get_instance_id() % 5)) * (0.045 + amplitude * 0.055)
 		_visual.position.z = _recuo_visual
 	if _cano_visual != null and is_instance_valid(_cano_visual):
 		_cano_visual.position = _pos_cano + Vector3(0, 0, _recuo_visual * 0.8)

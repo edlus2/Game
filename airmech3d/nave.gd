@@ -96,6 +96,25 @@ var _fumaca_hp: GPUParticles3D = null
 var _cano_mech: MeshInstance3D = null
 var _tempo_visual := 0.0
 var _recuo_visual := 0.0
+# Animações v14: inclinação da nave, passo do mech, pulso do chefe,
+# painéis da transformação e faróis para a noite (só visual).
+var _pernas_mech: Array[Node3D] = []
+var _bracos_mech: Array[Node3D] = []
+var _paineis_transformacao: Node3D = null
+var _pivos_paineis: Array[Node3D] = []
+var _farol_nave: SpotLight3D = null
+var _farol_mech: SpotLight3D = null
+var _cones_farol: Array[MeshInstance3D] = []
+var _mat_cone_farol: StandardMaterial3D = null
+var _fator_noite := 0.0
+var _vel_anterior := Vector3.ZERO
+var _y_anterior := 0.0
+var _yaw_anterior := 0.0
+var _roll_visual := 0.0
+var _pitch_visual := 0.0
+var _fase_passo := 0.0
+var _escala_visual_base := Vector3.ONE
+var _escala_mech_base := Vector3.ONE
 
 func _ready() -> void:
 	# A nave do jogador usa os atributos da nave equipada na loja.
@@ -524,15 +543,29 @@ func _construir_visual() -> void:
 	if e_chefe:
 		_visual_mech.scale = Vector3(chefe_escala, chefe_escala, chefe_escala)
 	add_child(_visual_mech)
-	_adicionar_caixa(_visual_mech, Vector3(0.55, 1.3, 0.55), Vector3(-0.5, 0.65, 0), mat_escuro)
-	_adicionar_caixa(_visual_mech, Vector3(0.55, 1.3, 0.55), Vector3(0.5, 0.65, 0), mat_escuro)
+	_escala_visual_base = _visual.scale
+	_escala_mech_base = _visual_mech.scale
+	# Pernas e braços em pivôs (v14): o passo balança os pivôs,
+	# sem mexer na posição/velocidade real do mech.
+	for lado in [-1.0, 1.0]:
+		var perna := Node3D.new()
+		perna.name = "PivoPernaMechV14_%d" % _pernas_mech.size()
+		perna.position = Vector3(lado * 0.5, 1.3, 0)
+		_visual_mech.add_child(perna)
+		_pernas_mech.append(perna)
+		_adicionar_caixa(perna, Vector3(0.55, 1.3, 0.55), Vector3(0, -0.65, 0), mat_escuro, "PernaMech")
+		var braco := Node3D.new()
+		braco.name = "PivoBracoMechV14_%d" % _bracos_mech.size()
+		braco.position = Vector3(lado * 1.05, 2.42, 0)
+		_visual_mech.add_child(braco)
+		_bracos_mech.append(braco)
+		_adicionar_caixa(braco, Vector3(0.35, 1.2, 0.35), Vector3(0, -0.42, 0), mat, "BracoMech")
 	_adicionar_caixa(_visual_mech, Vector3(1.7, 1.4, 1.1), Vector3(0, 2.0, 0), mat)
 	_adicionar_caixa(_visual_mech, Vector3(0.7, 0.6, 0.7), Vector3(0, 3.0, 0), mat_escuro)
-	_adicionar_caixa(_visual_mech, Vector3(0.35, 1.2, 0.35), Vector3(-1.05, 2.0, 0), mat)
-	_adicionar_caixa(_visual_mech, Vector3(0.35, 1.2, 0.35), Vector3(1.05, 2.0, 0), mat)
-	# Canhão no braço direito do mech.
-	_cano_mech = _adicionar_caixa(_visual_mech, Vector3(0.25, 0.25, 1.4), Vector3(1.05, 1.9, -0.6), mat_escuro)
+	# Canhão no braço direito do mech (acompanha o balanço do braço).
+	_cano_mech = _adicionar_caixa(_bracos_mech[1], Vector3(0.25, 0.25, 1.4), Vector3(0, -0.52, -0.6), mat_escuro, "CanhaoMech")
 	_adicionar_detalhes_mech(mat, mat_escuro, mat_brilho)
+	_criar_farois_e_paineis(mat, mat_escuro, mat_brilho)
 
 func _adicionar_caixa(pai: Node3D, tamanho: Vector3, pos: Vector3, mat: Material, nome: String = "PecaNave", rotacao: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -646,10 +679,11 @@ func _adicionar_detalhes_nave(mat: Material, mat_escuro: Material, mat_brilho: M
 ## visor brilhante, núcleo no peito, joelheiras, pés e antena.
 func _adicionar_detalhes_mech(mat: Material, mat_escuro: Material, mat_brilho: Material) -> void:
 	var mat_visor := _mat_visual(Color(0.35, 0.92, 1.0), 0.18, 2.2)
-	for lado in [-1.0, 1.0]:
-		_esfera_visual(_visual_mech, "OmbreiraMech", 0.52, Vector3(lado * 1.08, 2.62, 0), mat, Vector3(1.0, 0.72, 1.0))
-		_adicionar_caixa(_visual_mech, Vector3(0.62, 0.55, 0.18), Vector3(lado * 0.5, 0.82, -0.34), mat, "JoelheiraMech")
-		_adicionar_caixa(_visual_mech, Vector3(0.72, 0.28, 1.05), Vector3(lado * 0.5, 0.14, -0.18), mat_escuro, "PeMech")
+	for indice in range(2):
+		var lado := -1.0 if indice == 0 else 1.0
+		_esfera_visual(_bracos_mech[indice], "OmbreiraMech", 0.52, Vector3(lado * 0.03, 0.20, 0), mat, Vector3(1.0, 0.72, 1.0))
+		_adicionar_caixa(_pernas_mech[indice], Vector3(0.62, 0.55, 0.18), Vector3(0, -0.48, -0.34), mat, "JoelheiraMech")
+		_adicionar_caixa(_pernas_mech[indice], Vector3(0.72, 0.28, 1.05), Vector3(0, -1.16, -0.18), mat_escuro, "PeMech")
 		_cilindro_visual(_visual_mech, "PropulsorMech", 0.24, 0.34, 1.05, Vector3(lado * 0.48, 2.25, 0.78), mat_escuro)
 		var chama := _cilindro_visual(_visual_mech, "ChamaPropulsorMech", 0.25, 0.04, 0.85, Vector3(lado * 0.48, 1.38, 0.78), _mat_visual(Color(0.35, 0.80, 1.0), 0.2, 2.2, 0.72))
 		chama.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -661,7 +695,112 @@ func _adicionar_detalhes_mech(mat: Material, mat_escuro: Material, mat_brilho: M
 	_cilindro_visual(_visual_mech, "AntenaMech", 0.025, 0.045, 0.80, Vector3(0.34, 3.68, 0.10), mat_escuro, Vector3(0.2, 0, -0.25))
 	_esfera_visual(_visual_mech, "LuzAntenaMech", 0.11, Vector3(0.44, 4.08, 0.18), mat_brilho)
 	if _cano_mech != null:
-		_cilindro_visual(_visual_mech, "BocaCanhaoMech", 0.20, 0.20, 0.28, Vector3(1.05, 1.9, -1.38), mat_brilho, Vector3(PI * 0.5, 0, 0))
+		_cilindro_visual(_bracos_mech[1], "BocaCanhaoMech", 0.20, 0.20, 0.28, Vector3(0, -0.52, -1.38), mat_brilho, Vector3(PI * 0.5, 0, 0))
+
+## Faróis (cone translúcido + luz real) e painéis que se abrem na
+## transformação (v14). Tudo preso ao visual: sem colisão nem regra.
+func _criar_farois_e_paineis(mat: Material, mat_escuro: Material, mat_brilho: Material) -> void:
+	_mat_cone_farol = _mat_visual(Color(1.0, 0.88, 0.55), 0.2, 1.6, 0.0)
+	_mat_cone_farol.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for dados in [[_visual, Vector3(0, -0.15, -3.35), 1.65, 5.2], [_visual_mech, Vector3(0, 2.15, -2.75), 1.25, 4.4]]:
+		var pai: Node3D = dados[0]
+		var cone := _cilindro_visual(pai, "ConeFarolV14", float(dados[2]), 0.16, float(dados[3]), dados[1], _mat_cone_farol, Vector3(-PI * 0.5, 0, 0))
+		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_cones_farol.append(cone)
+	_farol_nave = SpotLight3D.new()
+	_farol_nave.name = "FarolNaveV14"
+	_farol_nave.position = Vector3(0, -0.15, -1.65)
+	_farol_nave.rotation_degrees = Vector3(-14, 0, 0)
+	_farol_nave.light_color = Color(1.0, 0.88, 0.58)
+	_farol_nave.light_energy = 0.0
+	_farol_nave.spot_range = 26.0
+	_farol_nave.spot_angle = 27.0
+	_farol_nave.shadow_enabled = false
+	_visual.add_child(_farol_nave)
+	_farol_mech = SpotLight3D.new()
+	_farol_mech.name = "FarolMechV14"
+	_farol_mech.position = Vector3(0, 2.45, -0.75)
+	_farol_mech.rotation_degrees = Vector3(-10, 0, 0)
+	_farol_mech.light_color = Color(1.0, 0.88, 0.58)
+	_farol_mech.light_energy = 0.0
+	_farol_mech.spot_range = 22.0
+	_farol_mech.spot_angle = 30.0
+	_farol_mech.shadow_enabled = false
+	_visual_mech.add_child(_farol_mech)
+	_paineis_transformacao = Node3D.new()
+	_paineis_transformacao.name = "PaineisTransformacaoV14"
+	_paineis_transformacao.visible = false
+	add_child(_paineis_transformacao)
+	for i in range(4):
+		var ang := TAU * float(i) / 4.0 + PI * 0.25
+		var pivo := Node3D.new()
+		pivo.name = "PivoPainelTransformacaoV14_%d" % i
+		pivo.position = Vector3(cos(ang) * 1.15, 1.15, sin(ang) * 1.15)
+		pivo.rotation.y = -ang + PI * 0.5
+		_paineis_transformacao.add_child(pivo)
+		_pivos_paineis.append(pivo)
+		_adicionar_caixa(pivo, Vector3(1.65, 1.15, 0.14), Vector3(0, 0.55, 0.42), mat if i % 2 == 0 else mat_escuro, "PainelTransformacaoV14")
+		_adicionar_caixa(pivo, Vector3(1.68, 0.14, 0.16), Vector3(0, 1.08, 0.42), mat_brilho, "BordaPainelTransformacaoV14")
+	definir_noite(_fator_noite)
+
+## Faróis conforme o ciclo dia/noite (v14).
+func definir_noite(fator: float, _emergencia: float = 0.0) -> void:
+	_fator_noite = clampf(fator, 0.0, 1.0)
+	if _mat_cone_farol != null:
+		_mat_cone_farol.albedo_color.a = _fator_noite * 0.16
+		_mat_cone_farol.emission_energy_multiplier = 0.4 + _fator_noite * 1.9
+	var energia := _fator_noite * (3.0 if e_chefe else 2.25)
+	if _farol_nave != null:
+		_farol_nave.light_energy = energia if modo == "nave" else 0.0
+	if _farol_mech != null:
+		_farol_mech.light_energy = energia * 0.85 if modo == "mech" else 0.0
+
+## Animação da transformação (v14): os dois visuais aparecem, as
+## peças/painéis se abrem e fecham em 0,5 s. O modo lógico só troca
+## no fim, como antes — controle e captura não mudam.
+func _animar_transformacao(t: float) -> void:
+	if _visual == null or _visual_mech == null:
+		return
+	_visual.visible = true
+	_visual_mech.visible = true
+	var abertura := sin(clampf(t, 0.0, 1.0) * PI)
+	var para_mech := _modo_alvo == "mech"
+	var escala_nave := lerpf(1.0, 0.52, t) if para_mech else lerpf(0.52, 1.0, t)
+	var escala_mech := lerpf(0.52, 1.0, t) if para_mech else lerpf(1.0, 0.52, t)
+	_visual.scale = _escala_visual_base * escala_nave
+	_visual_mech.scale = _escala_mech_base * escala_mech
+	_visual.rotation.x = abertura * (0.42 if para_mech else -0.30)
+	_visual.rotation.z = abertura * 0.22
+	_visual.position.y = abertura * 0.55
+	_visual_mech.rotation.x = -abertura * 0.30
+	_visual_mech.rotation.z = -abertura * 0.16
+	_visual_mech.position.y = abertura * 0.35
+	if _paineis_transformacao != null:
+		_paineis_transformacao.visible = true
+		_paineis_transformacao.rotation.y = _visual.rotation.y
+		_paineis_transformacao.position.y = abertura * 0.45
+		for i in range(_pivos_paineis.size()):
+			var pivo := _pivos_paineis[i]
+			pivo.rotation.x = -abertura * (0.85 + 0.12 * float(i % 2))
+			pivo.rotation.z = abertura * (0.28 if i % 2 == 0 else -0.28)
+
+func _encerrar_animacao_transformacao() -> void:
+	if _visual != null:
+		_visual.scale = _escala_visual_base
+		_visual.rotation.x = 0.0
+		_visual.rotation.z = 0.0
+		_visual.position.y = 0.0
+		_visual.visible = modo == "nave"
+	if _visual_mech != null:
+		_visual_mech.scale = _escala_mech_base
+		_visual_mech.rotation.x = 0.0
+		_visual_mech.rotation.z = 0.0
+		_visual_mech.position.y = 0.0
+		_visual_mech.visible = modo == "mech"
+	if _paineis_transformacao != null:
+		_paineis_transformacao.visible = false
+		_paineis_transformacao.position.y = 0.0
+	definir_noite(_fator_noite)
 
 ## Animação visual contínua: luzes piscando, chamas/rastro conforme
 ## a velocidade, fumaça com HP baixo e recuo do tiro.
@@ -685,8 +824,64 @@ func _atualizar_visual(delta: float) -> void:
 	if _fumaca_hp != null and is_instance_valid(_fumaca_hp):
 		_fumaca_hp.emitting = hp_max > 0.0 and hp / hp_max <= 0.32
 	_recuo_visual = move_toward(_recuo_visual, 0.0, delta * 1.8)
-	if _visual != null:
-		_visual.position.z = _recuo_visual
+	if _transformando > 0.0:
+		_vel_anterior = velocity
+		_y_anterior = global_position.y
+		return
+	# Aceleração e giro reais viram inclinação (roll/pitch) suave.
+	var aceleracao := (velocity - _vel_anterior) / maxf(delta, 0.001)
+	var vel_vertical := (global_position.y - _y_anterior) / maxf(delta, 0.001)
+	var visual_ativo := _visual_mech if modo == "mech" else _visual
+	var yaw_atual := visual_ativo.rotation.y if visual_ativo != null else 0.0
+	var vel_angular := angle_difference(_yaw_anterior, yaw_atual) / maxf(delta, 0.001)
+	_vel_anterior = velocity
+	_y_anterior = global_position.y
+	_yaw_anterior = yaw_atual
+	var pulso_chefe := 1.0
+	if e_chefe:
+		pulso_chefe = 1.0 + 0.028 * sin(_tempo_visual * 2.6)
+	if modo == "nave" and _visual != null:
+		var frente := -_visual.global_transform.basis.z
+		frente.y = 0.0
+		if frente.length() > 0.01:
+			frente = frente.normalized()
+		var acel_frente := aceleracao.dot(frente)
+		var alvo_pitch := clampf(-acel_frente * 0.010 - vel_vertical * 0.018 + fracao_vel * 0.07, -0.40, 0.40)
+		var alvo_roll := clampf(-vel_angular * 0.30 + sin(_tempo_visual * 1.35) * 0.035, -0.58, 0.58)
+		_pitch_visual = lerpf(_pitch_visual, alvo_pitch, minf(1.0, delta * 7.0))
+		_roll_visual = lerpf(_roll_visual, alvo_roll, minf(1.0, delta * 7.0))
+		_visual.rotation.x = _pitch_visual
+		_visual.rotation.z = _roll_visual
+		_visual.position = Vector3(0.0, sin(_tempo_visual * 2.1) * 0.13, _recuo_visual)
+		_visual.scale = _escala_visual_base * pulso_chefe
+		if _visual_mech != null:
+			_visual_mech.rotation.x = 0.0
+			_visual_mech.rotation.z = 0.0
+			_visual_mech.position.y = 0.0
+			_visual_mech.scale = _escala_mech_base * pulso_chefe
+	else:
+		# Mech andando: pernas/braços alternando, quique e balanço.
+		var velocidade_xz := Vector2(velocity.x, velocity.z).length()
+		if velocidade_xz > 0.35:
+			_fase_passo += delta * (4.2 + velocidade_xz * 0.48)
+		var amplitude := clampf(velocidade_xz / maxf(1.0, velocidade * 0.6), 0.0, 1.0)
+		for i in range(_pernas_mech.size()):
+			var sinal := 1.0 if i == 0 else -1.0
+			_pernas_mech[i].rotation.x = sin(_fase_passo) * 0.58 * amplitude * sinal
+		for i in range(_bracos_mech.size()):
+			var sinal_braco := -1.0 if i == 0 else 1.0
+			var forca := 0.42 if i == 0 else 0.24 # Braço do canhão balança menos.
+			_bracos_mech[i].rotation.x = sin(_fase_passo) * forca * amplitude * sinal_braco
+		if _visual_mech != null:
+			_visual_mech.position.y = absf(sin(_fase_passo)) * 0.11 * amplitude
+			_visual_mech.rotation.x = lerpf(_visual_mech.rotation.x, -0.07 * amplitude, minf(1.0, delta * 7.0))
+			_visual_mech.rotation.z = sin(_fase_passo) * 0.045 * amplitude
+			_visual_mech.scale = _escala_mech_base * pulso_chefe
+		if _visual != null:
+			_visual.rotation.x = 0.0
+			_visual.rotation.z = 0.0
+			_visual.position.y = 0.0
+			_visual.scale = _escala_visual_base * pulso_chefe
 	if _cano_mech != null and is_instance_valid(_cano_mech):
 		_cano_mech.position.z = -0.6 + _recuo_visual * 0.75
 
@@ -730,10 +925,10 @@ func _physics_process(delta: float) -> void:
 		var chao_y := Terreno.altura(global_position.x, global_position.z)
 		var alvo_y := chao_y if _modo_alvo == "mech" else chao_y + hover + _altura_extra
 		global_position.y = lerpf(_y_inicio_transformacao, alvo_y, t)
+		_animar_transformacao(t)
 		if _transformando <= 0.0:
 			modo = _modo_alvo
-			_visual.visible = modo == "nave"
-			_visual_mech.visible = modo == "mech"
+			_encerrar_animacao_transformacao()
 			if modo == "mech":
 				_tempo_mech = 0.0
 		velocity = Vector3.ZERO
@@ -804,7 +999,8 @@ func _atualizar_habilidades_chefe(delta: float) -> void:
 	for i in range(_tentaculos.size()):
 		var raiz: Node3D = _tentaculos[i]
 		if is_instance_valid(raiz):
-			raiz.rotation.z = sin(Time.get_ticks_msec() / 1000.0 * 2.2 + float(i) * 1.1) * 0.35
+			raiz.rotation.z = sin(_tempo_visual * 2.2 + float(i) * 1.1) * 0.42
+			raiz.rotation.x = cos(_tempo_visual * 1.7 + float(i) * 0.9) * 0.28
 	# Escudo regenerativo (Ômega): volta inteiro após X s sem dano.
 	if escudo_chefe_max > 0.0:
 		_tempo_sem_dano += delta

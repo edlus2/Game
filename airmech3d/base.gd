@@ -39,6 +39,9 @@ var _mat_luzes: StandardMaterial3D
 var _mat_holofote: StandardMaterial3D
 var _mat_feixe: StandardMaterial3D
 var _fumaca: GPUParticles3D
+var _luz_noite: OmniLight3D = null
+var _fator_noite := 0.0
+var _emergencia_noite := 0.0
 var _tempo_visual := 0.0
 var _barra: Dictionary = {}
 
@@ -236,6 +239,17 @@ func _construir_visual() -> void:
 	forma.position.y = 1.5
 	add_child(forma)
 	_fumaca = Efeitos.criar_fumaca_hp_baixo(self, Vector3(0, 5.6, 0), 1.35)
+	# Luz real da base à noite (v14): fraca de dia, forte no escuro;
+	# na emergência da estação orbital fica avermelhada.
+	_luz_noite = OmniLight3D.new()
+	_luz_noite.name = "LuzNoiteBaseV14"
+	_luz_noite.position = Vector3(0, 6.2, 0)
+	_luz_noite.light_color = cor
+	_luz_noite.light_energy = 0.12
+	_luz_noite.omni_range = 19.0
+	_luz_noite.omni_attenuation = 1.15
+	_luz_noite.shadow_enabled = false
+	add_child(_luz_noite)
 	_barra = Efeitos.criar_barra_hp(self, 8.65, 5.0)
 	_aplicar_cor()
 	_atualizar_barra()
@@ -263,6 +277,34 @@ func _aplicar_cor() -> void:
 	if _mat_feixe != null and capturando_por < 0:
 		_mat_feixe.albedo_color = Color(cor_luz.r, cor_luz.g, cor_luz.b, 0.14)
 		_mat_feixe.emission = cor_luz
+	if _luz_noite != null:
+		_luz_noite.light_color = cor_luz.lerp(Color(1.0, 0.28, 0.20), _emergencia_noite)
+	definir_noite(_fator_noite, _emergencia_noite)
+
+## Intensidade das luzes da base conforme o ciclo dia/noite (v14).
+func definir_noite(fator: float, emergencia: float = 0.0) -> void:
+	_fator_noite = clampf(fator, 0.0, 1.0)
+	_emergencia_noite = clampf(emergencia, 0.0, 1.0)
+	if _morta:
+		if _luz_noite != null:
+			_luz_noite.light_energy = 0.0
+		return
+	if _luz_noite != null:
+		var cor: Color = Dados.CORES_DONO[dono]
+		var cor_luz := Color(0.96, 0.98, 1.0) if dono == 2 else cor
+		_luz_noite.light_color = cor_luz.lerp(Color(1.0, 0.28, 0.20), _emergencia_noite)
+		_luz_noite.light_energy = lerpf(0.12, 1.75, _fator_noite)
+	if _mat_luzes != null:
+		var cor_dono: Color = Dados.CORES_DONO[dono]
+		var cor_base_luz := Color(0.96, 0.98, 1.0) if dono == 2 else cor_dono
+		var cor_final := cor_base_luz.lerp(Color(1.0, 0.28, 0.20), _emergencia_noite)
+		_mat_luzes.albedo_color = cor_final
+		_mat_luzes.emission = cor_final
+		_mat_luzes.emission_energy_multiplier = lerpf(1.25, 3.1, _fator_noite)
+	if _mat_nucleo != null:
+		_mat_nucleo.emission_energy_multiplier = lerpf(0.45, 1.65, _fator_noite)
+	if _mat_holofote != null:
+		_mat_holofote.albedo_color.a = lerpf(0.16, 0.34, _fator_noite)
 
 func _atualizar_barra() -> void:
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
@@ -285,7 +327,7 @@ func _process(delta: float) -> void:
 		var pisca := 0.72 + 0.55 * (0.5 + 0.5 * sin(_tempo_visual * 4.8))
 		_luz_topo.scale = Vector3.ONE * pisca
 	if _mat_holofote != null:
-		_mat_holofote.emission_energy_multiplier = 0.72 + 0.28 * sin(_tempo_visual * 1.7)
+		_mat_holofote.emission_energy_multiplier = (0.72 + 0.28 * sin(_tempo_visual * 1.7)) * lerpf(1.0, 2.35, _fator_noite)
 	if _feixe_captura != null:
 		var capturando := capturando_por >= 0 and not e_principal and not _morta
 		_feixe_captura.visible = capturando
@@ -388,6 +430,8 @@ func sofrer_dano(qtd: float, fonte: Node3D = null) -> void:
 		for holofote in _holofotes:
 			if is_instance_valid(holofote):
 				holofote.visible = false
+		if _luz_noite != null:
+			_luz_noite.light_energy = 0.0
 		if _torre != null:
 			_torre.rotation.z = 0.16
 		if _fumaca != null:
