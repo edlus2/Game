@@ -523,12 +523,16 @@ func atualizar() -> void:
 			else:
 				_rotulo_onda.text = "ONDA %d / %d" % [batalha.onda_atual, Dados.SOBREVIVENCIA_ONDAS_VITORIA]
 		elif Jogo.modo == "boss_rush":
-			# Boss Rush (v10): chefe atual de 3, ou o preparo.
+			# Boss Rush (v10/v11): chefe atual de 5, ou o preparo.
 			_rotulo_onda.visible = true
 			if batalha.em_preparo:
 				_rotulo_onda.text = "PREPARO — PRÓXIMO CHEFE EM %ds" % int(ceil(batalha.tempo_preparo))
 			else:
-				_rotulo_onda.text = "BOSS RUSH  •  CHEFE %d / 3" % maxi(1, Jogo.boss_rush_derrotados + 1)
+				_rotulo_onda.text = "BOSS RUSH  •  CHEFE %d / %d" % [maxi(1, Jogo.boss_rush_derrotados + 1), Dados.ORDEM_CHEFES.size()]
+		elif Jogo.modo == "torneio_versus":
+			# Torneio versus 2P (v11): placar da melhor de 3 no topo.
+			_rotulo_onda.visible = true
+			_rotulo_onda.text = "TORNEIO VERSUS  •  P1 %d × %d P2  •  PARTIDA %d DE ATÉ 3" % [Jogo.torneio_versus_placar_p1, Jogo.torneio_versus_placar_p2, Jogo.partida_torneio_versus()]
 		else:
 			_rotulo_onda.visible = false
 

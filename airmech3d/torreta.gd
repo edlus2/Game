@@ -159,14 +159,14 @@ func _atirar() -> void:
 	p.global_position = global_position + Vector3(0, 2.8, 0)
 	Sons.tocar("tiro")
 
-func sofrer_dano(qtd: float, fonte: Node3D = null) -> void:
+func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> void:
 	if _morta:
 		return
 	hp -= qtd
 	Jogo.registrar_dano(fonte, qtd)
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 	var pai := get_parent()
-	if pai != null and is_instance_valid(pai):
+	if not silencioso and pai != null and is_instance_valid(pai):
 		var cor_num := Color(1.0, 0.85, 0.3) if dono == 1 else (Color(1.0, 0.45, 0.35) if dono == 0 else Color.WHITE)
 		Efeitos.numero_dano(pai, global_position + Vector3(0, 3, 0), qtd, cor_num)
 		Efeitos.impacto(pai, global_position + Vector3(0, 2, 0), Dados.CORES_DONO[dono])

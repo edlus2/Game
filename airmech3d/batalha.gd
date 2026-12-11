@@ -29,8 +29,9 @@ var _idx_ia := 0
 var _pausado := false
 var _fim_agendado := false
 # Chefe do Sobrevivência (v5): "Destruidor" na onda 10 e a cada 5
-# ondas no infinito. Na v8 há 3 tipos: Destruidor (10), Rainha da
-# Colmeia (15) e Titã de Aço (20), repetindo o ciclo a cada 5 ondas.
+# ondas no infinito. Na v11 há 5 tipos: Destruidor (10), Rainha da
+# Colmeia (15), Titã de Aço (20), Leviatã do Pântano (25) e Núcleo
+# Ômega (30), alternando o ciclo a cada 5 ondas.
 var chefe: Nave = null
 var _chefe_contado := false # Já contou este chefe para a conquista.
 var _chefe_tipo_atual := "destruidor"
@@ -613,7 +614,19 @@ func _remover_torretas_da_base(b: Base) -> void:
 			t.queue_free()
 
 func _ao_base_destruida(base: Base) -> void:
-	if _fim_agendado or not base.e_principal:
+	if not base.e_principal:
+		return
+	# Torneio versus 2P (v11): espera um instante antes de fechar a
+	# partida — se a OUTRA base principal também cair nesse tempo,
+	# é empate (não conta ponto e a partida se repete).
+	if Jogo.modo == "torneio_versus" and Jogo.torneio_versus_ativo:
+		if _fim_agendado:
+			return
+		_fim_agendado = true
+		var t_empate := get_tree().create_timer(0.6)
+		t_empate.timeout.connect(_resolver_fim_torneio_versus)
+		return
+	if _fim_agendado:
 		return
 	_fim_agendado = true
 	if base.dono == 0:
@@ -622,6 +635,31 @@ func _ao_base_destruida(base: Base) -> void:
 	else:
 		Jogo.terminar("vitoria")
 		Sons.tocar("vitoria")
+	var t := get_tree().create_timer(1.0)
+	t.timeout.connect(_ir_para_fim)
+
+## Fecha a partida do torneio versus (v11): as duas bases caídas =
+## empate (sem terminar a partida: sem ponto, sem moedas, repete);
+## uma só = vitória de quem destruiu a base do outro.
+func _resolver_fim_torneio_versus() -> void:
+	var b0 := base_principal(0)
+	var b1 := base_principal(1)
+	var caiu0 := b0 == null or b0.hp <= 0.0
+	var caiu1 := b1 == null or b1.hp <= 0.0
+	if caiu0 and caiu1:
+		Jogo.torneio_versus_empate = true
+		Jogo.ultimo_resultado = "empate"
+		Jogo.estado = Jogo.Estado.MENU
+		Sons.tocar("derrota")
+	elif caiu0:
+		Jogo.terminar("derrota")
+		Sons.tocar("vitoria")
+	elif caiu1:
+		Jogo.terminar("vitoria")
+		Sons.tocar("vitoria")
+	else:
+		_fim_agendado = false
+		return
 	var t := get_tree().create_timer(1.0)
 	t.timeout.connect(_ir_para_fim)
 
@@ -642,6 +680,12 @@ func _ir_para_fim() -> void:
 		if Jogo.ultimo_resultado == "vitoria":
 			get_tree().change_scene_to_file("res://torneio.tscn")
 			return
+	# Intervalo do torneio versus (v11): entre as partidas (e após
+	# empate), a tela de intervalo mostra o placar; quando alguém
+	# fecha 2 vitórias, torneio_versus_ativo desliga e vai ao fim.
+	if Jogo.modo == "torneio_versus" and Jogo.torneio_versus_ativo:
+		get_tree().change_scene_to_file("res://torneio_versus.tscn")
+		return
 	get_tree().change_scene_to_file("res://fim.tscn")
 
 # --- Sobrevivência (v3): ondas da direita contra a base da esquerda ---
@@ -686,7 +730,8 @@ func _e_onda_chefe(n: int) -> bool:
 	return n == Dados.SOBREVIVENCIA_ONDAS_VITORIA or (n > Dados.SOBREVIVENCIA_ONDAS_VITORIA and (n - Dados.SOBREVIVENCIA_ONDAS_VITORIA) % 5 == 0)
 
 ## Tipo do chefe da onda n: Destruidor na 10, Rainha na 15, Titã
-## na 20 e depois o ciclo repete (Destruidor 25, Rainha 30...).
+## na 20, Leviatã na 25, Núcleo Ômega na 30 e depois o ciclo
+## alterna os 5 chefes a cada 5 ondas (Destruidor 35, Rainha 40...).
 func _tipo_chefe_onda(n: int) -> String:
 	if n <= Dados.SOBREVIVENCIA_ONDAS_VITORIA:
 		return "destruidor"
@@ -712,6 +757,15 @@ func _criar_chefe(tipo: String) -> void:
 	for t in (def["invocar_tipos"] as Array):
 		tipos_inv.append(String(t))
 	chefe.invocar_tipos = tipos_inv
+	# Habilidades dos chefes novos (v11): veneno do Leviatã e escudo
+	# regenerativo do Núcleo Ômega (0 = chefe sem a habilidade).
+	chefe.veneno_intervalo = float(def.get("veneno_intervalo", 0.0))
+	chefe.veneno_dps = float(def.get("veneno_dps", 5.0))
+	chefe.veneno_duracao = float(def.get("veneno_duracao", 4.0))
+	chefe.veneno_raio = float(def.get("veneno_raio", 10.0))
+	chefe.escudo_chefe_max = float(def.get("escudo", 0.0))
+	chefe.escudo_chefe_atual = chefe.escudo_chefe_max
+	chefe.escudo_regen_tempo = float(def.get("escudo_regen_tempo", 8.0))
 	chefe.velocidade = float(def["velocidade"])
 	chefe.hp_max = float(def["hp"]) * Jogo.dif_hp_mult()
 	chefe.hp = chefe.hp_max
@@ -807,7 +861,7 @@ func _atualizar_sobrevivencia(delta: float) -> void:
 
 ## --- Boss Rush (v10): só chefes, um atrás do outro ---
 
-## Começa o chefe da vez (ordem fixa: Destruidor, Rainha, Titã).
+## Começa o chefe da vez (ordem fixa dos 5 chefes, v11).
 func _iniciar_chefe_boss_rush() -> void:
 	var idx := clampi(Jogo.boss_rush_derrotados, 0, Dados.ORDEM_CHEFES.size() - 1)
 	_chefe_tipo_atual = String(Dados.ORDEM_CHEFES[idx])
@@ -815,11 +869,11 @@ func _iniciar_chefe_boss_rush() -> void:
 	_criar_chefe(_chefe_tipo_atual)
 	_boss_rush_lutando = true
 	em_preparo = false
-	print("[BATALHA] boss rush: chefe %d de 3 (%s)" % [idx + 1, _chefe_tipo_atual])
+	print("[BATALHA] boss rush: chefe %d de %d (%s)" % [idx + 1, Dados.ORDEM_CHEFES.size(), _chefe_tipo_atual])
 
 ## Preparo antes de cada chefe; ao matar o chefe, conta o progresso
 ## da sessão, cura a nave em +50% do HP máx e prepara o próximo.
-## Vencer os 3 encerra com vitória (o prêmio entra no terminar()).
+## Vencer os 5 encerra com vitória (o prêmio entra no terminar()).
 func _atualizar_boss_rush(delta: float) -> void:
 	if _fim_agendado:
 		return
@@ -1017,6 +1071,8 @@ func alternar_pausa() -> void:
 func sair_para_menu() -> void:
 	get_tree().paused = false
 	_pausado = false
+	# Sair no meio do torneio versus (v11) encerra sem prêmio.
+	Jogo.encerrar_torneio_versus()
 	Jogo.estado = Jogo.Estado.MENU
 	get_tree().change_scene_to_file("res://menu.tscn")
 

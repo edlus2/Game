@@ -1,11 +1,56 @@
-# AirMech 3D — v10 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v11 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v10 (local — ainda não enviado)
+## Novidades da v11 (local — ainda não enviado)
+
+- **Novos chefes**: Leviatã do Pântano (HP 900, onda 25 do
+  Sobrevivência: a cada 6 s solta uma nuvem de veneno que causa
+  5 de dano/s por 4 s em quem estiver no raio de 10 m; visual
+  verde-pântano com tentáculos que balançam) e Núcleo Ômega
+  (HP 1500, onda 30: escudo regenerativo que absorve 200 de dano
+  e volta inteiro após 8 s sem tomar dano; invoca 2 soldados a
+  cada 10 s; visual de esfera de energia roxa com bolha de escudo).
+  Depois da onda 30, o ciclo alterna os 5 chefes a cada 5 ondas.
+  Totais: 5 chefes.
+- **Boss Rush com 5 chefes**: Destruidor → Rainha da Colmeia →
+  Titã de Aço → Leviatã do Pântano → Núcleo Ômega, +100 moedas por
+  chefe e +500 extras ao vencer todos (antes eram +300 por 3). A
+  conquista "Caçador de Chefes Lendário" passa a pedir os 5 chefes
+  (quem já tinha mantém).
+- **Novas tropas**: Antiaérea (600 moedas: HP 60, dano 25 só contra
+  unidades voadoras — nave no ar e tropas que voam; ignora alvos
+  terrestres e bases; alcance 12, vel 4, cd 3 s, custo $40) e
+  Médico de Combate (500 moedas: HP 50, sem ataque, cura 8 HP/s
+  das tropas e naves aliadas num raio de 6 m; vel 5, cd 2 s, custo
+  $30). As duas são terrestres e aparecem no Hangar após a compra
+  (deck máximo continua 3). Totais: 9 naves, 15 tropas. Preços são
+  chute inicial — a testar jogando.
+- **Novas skins animadas** (compráveis, efeito por código na nave):
+  Neon (400 moedas: brilho pulsante ciano ↔ magenta), Camuflagem
+  (300 moedas: tons de verde alternando devagar) e Galáxia (600
+  moedas: roxo escuro com estrelas cintilantes). Totais: 14 skins
+  (11 compráveis + 3 por conquista).
+- **Conquistas novas** (+50 moedas cada; total: 18): Colecionador
+  (ter 5 naves — retroativa para quem já tem; a antiga de 3 naves
+  virou "Colecionador Iniciante"), Guardião (vencer a
+  Sobrevivência 2P cooperativo), Rei do Torneio 2P (vencer o
+  torneio versus) e Exterminador de Chefes (derrotar os 5 chefes
+  diferentes em qualquer modo).
+- **Torneio versus 2P**: novo modo na tela de modos — melhor de 3
+  partidas versus no mesmo PC (P1 à esquerda, P2 à direita).
+  Intervalo entre as partidas com o placar ("P1 1 × 0 P2 — partida
+  2 de até 3"), CONTINUAR e DESISTIR. Quem vencer 2 partidas é
+  campeão: tela de fim com o campeão e o placar final, +200 moedas
+  para a conta (compartilhada) e a conquista "Rei do Torneio 2P".
+  Empate (as duas bases destruídas juntas) não conta ponto e a
+  partida se repete. Sessão só: desistir ou fechar encerra sem
+  prêmio.
+
+## Novidades da v10
 
 - **Mapa 6 - Pântano**: novo tema de campanha — verde escuro, névoa
   baixa, poças d'água com brilho, árvores retorcidas e ruínas
@@ -249,7 +294,7 @@ completo sem copiar nada.
 | `teste_airmech3d_v6.gd` | teste automatizado v6 (conquistas, melhorias, torretas, co-op, clima/música) |
 | `teste_airmech3d_v7.gd` | teste automatizado v7 (versus, história, desafios semanais, opções, Bombardeiro/Caça) + regressão v6/v5 |
 | `teste_airmech3d_v8.gd` | teste automatizado v8 (Rei da Colina, patente, treino, Rainha/Titã, mini-mapa clicável) + regressão v7/v6 |
-| `teste_airmech3d_v10.gd` | teste automatizado v10 (Mapa 6 - Pântano, Boss Rush, Relâmpago/Fortaleza, Sobrevivência 2P) + regressão v9/v8/v7 |
+| `teste_airmech3d_v11.gd` | teste automatizado v11 (chefes Leviatã/Ômega, Boss Rush 5 chefes, Antiaérea/Médico, skins animadas, conquistas novas, torneio versus 2P) + regressão v10/v9 |
 | `torneio.gd` / `torneio.tscn` | tela de intervalo do torneio (placar, próximo adversário, CONTINUAR/DESISTIR) |
 | `editor.gd` / `editor.tscn` | editor de mapa personalizado (tema, neutras, dificuldade, colina, salvar/carregar) |
 
@@ -264,12 +309,12 @@ xvfb-run -a Godot_v4.6-stable_linux.x86_64 --path . --resolution 1152x648 \
   --script res://teste_airmech3d_v8.gd -- --res=1152x648
 ```
 
-Prints em `~/workspace/airmech3d-prints/` (os da v10 têm sufixo `-v10`).
+Prints em `~/workspace/airmech3d-prints/` (os da v11 têm sufixo `-v11`).
 Nota: o nome da foto usa o tamanho real da imagem renderizada — em
-1600x900 o arquivo sai como `...-1600x900-v10.png` (o visible rect do
+1600x900 o arquivo sai como `...-1600x900-v11.png` (o visible rect do
 root fica no tamanho-base do projeto, 1152x648).
 
-## Ideias para a v11
+## Ideias para a v12
 
 - Ranking (placar local de vitórias/ondas).
 - Mais mapas e chefes.

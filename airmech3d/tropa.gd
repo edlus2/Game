@@ -76,6 +76,10 @@ func _ready() -> void:
 func esta_morto() -> bool:
 	return _morto
 
+## Unidade voadora? (Antiaérea só acerta quem voa — v11.)
+func voa() -> bool:
+	return _voa
+
 func _ao_entrar(corpo: Node3D) -> void:
 	if corpo == self:
 		return
@@ -237,6 +241,55 @@ func _construir_visual() -> void:
 		bico.position = Vector3(0.25, 1.2, -0.9)
 		bico.material_override = mat_escuro
 		_visual.add_child(bico)
+	elif tipo == "antiaerea":
+		# Antiaérea (v11): veículo com 4 canos apontados para cima
+		# sobre uma base giratória — só acerta unidades voadoras.
+		_adicionar_caixa(Vector3(1.8, 0.6, 2.4), Vector3(0, 0.55, 0), mat)
+		var base_aa := MeshInstance3D.new()
+		var cil_aa := CylinderMesh.new()
+		cil_aa.top_radius = 0.7
+		cil_aa.bottom_radius = 0.8
+		cil_aa.height = 0.5
+		base_aa.mesh = cil_aa
+		base_aa.position.y = 1.1
+		base_aa.material_override = mat_escuro
+		_visual.add_child(base_aa)
+		for px in [-0.45, 0.45]:
+			for pz in [-0.3, 0.3]:
+				var cano_aa := MeshInstance3D.new()
+				var cil_cano := CylinderMesh.new()
+				cil_cano.top_radius = 0.09
+				cil_cano.bottom_radius = 0.11
+				cil_cano.height = 2.0
+				cano_aa.mesh = cil_cano
+				cano_aa.rotation.x = -0.7
+				cano_aa.position = Vector3(px, 1.9, pz - 0.4)
+				cano_aa.material_override = mat_escuro
+				_visual.add_child(cano_aa)
+		var mat_mira := StandardMaterial3D.new()
+		mat_mira.albedo_color = Color(0.2, 0.9, 1.0)
+		mat_mira.emission_enabled = true
+		mat_mira.emission = Color(0.1, 0.7, 0.9)
+		mat_mira.emission_energy_multiplier = 1.4
+		_adicionar_caixa(Vector3(0.3, 0.3, 0.3), Vector3(0, 1.55, 0.55), mat_mira)
+	elif tipo == "medico":
+		# Médico de Combate (v11): uniforme branco com cruz vermelha
+		# no peito e nas costas + mochila de primeiros socorros.
+		var mat_branco := StandardMaterial3D.new()
+		mat_branco.albedo_color = Color(0.95, 0.95, 0.95)
+		mat_branco.roughness = 0.8
+		var mat_cruz := StandardMaterial3D.new()
+		mat_cruz.albedo_color = Color(0.9, 0.15, 0.15)
+		mat_cruz.emission_enabled = true
+		mat_cruz.emission = Color(0.7, 0.1, 0.1)
+		mat_cruz.emission_energy_multiplier = 0.8
+		_adicionar_caixa(Vector3(0.8, 1.0, 0.5), Vector3(0, 1.0, 0), mat_branco)
+		_adicionar_caixa(Vector3(0.45, 0.45, 0.45), Vector3(0, 1.75, 0), mat_escuro)
+		_adicionar_caixa(Vector3(0.5, 0.18, 0.06), Vector3(0, 1.15, -0.28), mat_cruz)
+		_adicionar_caixa(Vector3(0.18, 0.5, 0.06), Vector3(0, 1.15, -0.28), mat_cruz)
+		_adicionar_caixa(Vector3(0.55, 0.65, 0.3), Vector3(0, 1.1, 0.42), mat_branco)
+		_adicionar_caixa(Vector3(0.4, 0.14, 0.06), Vector3(0, 1.1, 0.6), mat_cruz)
+		_adicionar_caixa(Vector3(0.14, 0.4, 0.06), Vector3(0, 1.1, 0.6), mat_cruz)
 	elif tipo == "drone":
 		# Drone voador: corpo compacto com 4 rotores (discos finos).
 		var corpo_d := MeshInstance3D.new()
@@ -339,8 +392,9 @@ func _physics_process(delta: float) -> void:
 	if _tempo_busca <= 0.0:
 		_tempo_busca = 0.4
 		_escolher_alvo()
-	# Engenheiro: cura aliados próximos (4 HP/s) em vez de atacar.
-	if tipo == "engenheiro":
+	# Engenheiro e Médico (v11): curam aliados próximos em vez de
+	# atacar (Engenheiro 4 HP/s, Médico 8 HP/s — valor em def["cura"]).
+	if tipo == "engenheiro" or tipo == "medico":
 		_curar_aliados()
 	# Atacar se o alvo estiver ao alcance.
 	if alvo != null and int(alvo.get("dono")) == dono:
@@ -399,6 +453,11 @@ func _olhar_para(ponto: Vector3, delta: float) -> void:
 	_visual.rotation.y = lerp_angle(_visual.rotation.y, alvo_yaw, minf(1.0, delta * 8.0))
 
 func _escolher_alvo() -> void:
+	# Médico de Combate (v11): não ataca ninguém — só cura e marcha
+	# junto do grupo.
+	if float(def.get("dano", 0)) <= 0.0:
+		alvo = null
+		return
 	var melhor: Node3D = null
 	var melhor_dist := 1e9
 	for inimigo in _inimigos_perto:
@@ -410,6 +469,17 @@ func _escolher_alvo() -> void:
 			continue # Virou aliada (ex.: base capturada pelo próprio lado).
 		if inimigo is Base and (inimigo as Base).dono == 2:
 			continue # Base neutra não é alvo de ataque (só captura).
+		# Antiaérea (v11): só acerta unidades voadoras — nave no ar
+		# (mech no chão não conta) e tropas que voam. Bases e tropas
+		# terrestres são ignoradas.
+		if bool(def.get("antiaerea", false)):
+			var voador := false
+			if inimigo is Nave:
+				voador = not (inimigo as Nave).e_mech()
+			elif inimigo is Tropa:
+				voador = (inimigo as Tropa).voa()
+			if not voador:
+				continue
 		var d := global_position.distance_to(inimigo.global_position)
 		if d < melhor_dist:
 			melhor_dist = d
@@ -446,7 +516,8 @@ func _atacar() -> void:
 		p.global_position = global_position + Vector3(0, 1.4, 0)
 		Sons.tocar("tiro")
 
-## Engenheiro: cura aliados (tropas e naves) num raio de 6 m.
+## Engenheiro/Médico: cura aliados (tropas e naves) num raio
+## (def["cura_raio"], padrão 6 m).
 func _curar_aliados() -> void:
 	if _tempo_cura > 0.0:
 		return
@@ -454,6 +525,7 @@ func _curar_aliados() -> void:
 	var cura: float = float(def.get("cura", 0.0)) * 0.5
 	if cura <= 0.0:
 		return
+	var raio_cura := float(def.get("cura_raio", 6.0))
 	var pai := get_parent()
 	if pai == null:
 		return
@@ -465,7 +537,7 @@ func _curar_aliados() -> void:
 			continue
 		if u.has_method("esta_morto") and u.esta_morto():
 			continue
-		if (u as Node3D).global_position.distance_to(global_position) > 6.0:
+		if (u as Node3D).global_position.distance_to(global_position) > raio_cura:
 			continue
 		if "hp" in u and "hp_max" in u and float(u.get("hp")) < float(u.get("hp_max")):
 			u.set("hp", minf(float(u.get("hp_max")), float(u.get("hp")) + cura))
@@ -474,12 +546,15 @@ func _curar_aliados() -> void:
 				# Faísca verde no aliado curado (a barra de HP já mostra a cura).
 				Efeitos.explosao(get_parent(), (u as Node3D).global_position + Vector3(0, 1.5, 0), Color(0.2, 0.9, 0.35))
 
-func sofrer_dano(qtd: float, fonte: Node3D = null) -> void:
+## Dano recebido. "silencioso" (veneno do Leviatã, v11): sem número
+## de dano nem faísca a cada tick — só a barra de HP mostra.
+func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> void:
 	if _morto:
 		return
 	# Unidades voadoras (v7): 20% de chance de desviar de tiros de
-	# tropas terrestres. Naves e torretas acertam sempre.
-	if _voa and fonte != null and is_instance_valid(fonte) and fonte is Tropa and not (fonte as Tropa)._voa:
+	# tropas terrestres. Naves, torretas e a Antiaérea (v11, feita
+	# para acertar voadores) acertam sempre.
+	if _voa and fonte != null and is_instance_valid(fonte) and fonte is Tropa and not (fonte as Tropa)._voa and (fonte as Tropa).tipo != "antiaerea":
 		if randf() < 0.2:
 			var pai0 := get_parent()
 			if pai0 != null and is_instance_valid(pai0):
@@ -490,7 +565,7 @@ func sofrer_dano(qtd: float, fonte: Node3D = null) -> void:
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 	# Feedback de acerto (v5): número de dano + faísca no impacto.
 	var pai := get_parent()
-	if pai != null and is_instance_valid(pai):
+	if not silencioso and pai != null and is_instance_valid(pai):
 		var cor_num := Color(1.0, 0.85, 0.3) if dono == 1 else (Color(1.0, 0.45, 0.35) if dono == 0 else Color.WHITE)
 		Efeitos.numero_dano(pai, global_position + Vector3(0, 2, 0), qtd, cor_num)
 		Efeitos.impacto(pai, global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono])

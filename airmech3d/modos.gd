@@ -13,11 +13,11 @@ func _ready() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(centro)
 	var v := VBoxContainer.new()
-	# Compacto (v10): 23 botões + título + dificuldade têm que caber
-	# em 648 px — botões de 21 px, fonte 12 e separação 0 (v9: 19
-	# botões de 24 px; a v10 soma o Mapa 6, o Boss Rush e o
-	# Sobrevivência 2P — 4 botões a mais no total).
-	v.add_theme_constant_override("separation", 0)
+	# Compacto (v11): com os 6 mapas abertos são 24 botões + título
+	# + dificuldade em 648 px — botões de 19 px, fonte 11 e
+	# separação 0 (a v10 tinha 23 botões de 21 px e já encostava
+	# no limite; o Torneio Versus 2P exigiu compactar).
+	v.add_theme_constant_override("separation", -1)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
 	var titulo := Label.new()
@@ -44,8 +44,8 @@ func _ready() -> void:
 		b.toggle_mode = true
 		b.button_group = grupo
 		b.button_pressed = Jogo.dificuldade == id
-		b.custom_minimum_size = Vector2(150, 26)
-		b.add_theme_font_size_override("font_size", 14)
+		b.custom_minimum_size = Vector2(150, 24)
+		b.add_theme_font_size_override("font_size", 13)
 		var did: String = id
 		b.pressed.connect(func() -> void: _ao_dificuldade(did))
 		linha_dif.add_child(b)
@@ -87,10 +87,13 @@ func _ready() -> void:
 	# crescente (Fácil no Mapa 1 até Difícil no Mapa 5). Vencer as
 	# 5 paga +500 moedas e a conquista "Campeão do Torneio".
 	v.add_child(_botao("TORNEIO  —  5 BATALHAS, DIFICULDADE CRESCENTE", true, _ao_torneio))
-	# Boss Rush (v10): só chefes, um atrás do outro — Destruidor,
-	# Rainha da Colmeia e Titã de Aço. Vencer os 3 paga +300 moedas
-	# e a conquista "Caçador de Chefes Lendário".
-	v.add_child(_botao("BOSS RUSH  —  3 CHEFES EM SEQUÊNCIA", true, _ao_boss_rush))
+	# Torneio versus 2P (v11): melhor de 3 partidas versus no mesmo
+	# PC. Quem vencer 2 é campeão (+200 moedas e conquista).
+	v.add_child(_botao("TORNEIO VERSUS 2P  —  MELHOR DE 3 (P1: WASD  •  P2: SETAS)", true, _ao_torneio_versus))
+	# Boss Rush (v10, atualizado na v11): só chefes, um atrás do
+	# outro — os 5 chefes. Vencer os 5 paga +500 moedas e a
+	# conquista "Caçador de Chefes Lendário".
+	v.add_child(_botao("BOSS RUSH  —  5 CHEFES EM SEQUÊNCIA", true, _ao_boss_rush))
 	# Editor de mapa (v9): monte um mapa personalizado (tema,
 	# bases neutras, dificuldade e colina) e jogue contra a IA.
 	v.add_child(_botao("EDITOR DE MAPA  —  MONTE SEU MAPA E JOGUE", true, _ao_editor))
@@ -99,8 +102,8 @@ func _ready() -> void:
 func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
 	var b := Button.new()
 	b.text = texto
-	b.custom_minimum_size = Vector2(520, 21)
-	b.add_theme_font_size_override("font_size", 12)
+	b.custom_minimum_size = Vector2(520, 18)
+	b.add_theme_font_size_override("font_size", 11)
 	b.disabled = not habilitado
 	if habilitado and acao.is_valid():
 		b.pressed.connect(acao)
@@ -162,6 +165,11 @@ func _ao_treino() -> void:
 func _ao_torneio() -> void:
 	Sons.tocar("clique")
 	Jogo.iniciar_torneio()
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_torneio_versus() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_torneio_versus()
 	get_tree().change_scene_to_file("res://batalha.tscn")
 
 func _ao_boss_rush() -> void:

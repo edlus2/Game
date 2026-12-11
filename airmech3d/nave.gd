@@ -63,6 +63,28 @@ var invocar_intervalo := 20.0
 var invocar_qtd := 2
 var invocar_tipos: Array[String] = ["soldado", "tanque"]
 var _tempo_invocar := 20.0
+# Habilidades dos chefes novos (v11): Leviatã solta nuvem de veneno
+# (dano contínuo em quem estiver no raio); Núcleo Ômega tem escudo
+# regenerativo (absorve dano e volta após X s sem tomar dano).
+# Os valores vêm de Dados.CHEFES via batalha._criar_chefe.
+var veneno_intervalo := 0.0 # 0 = sem veneno.
+var veneno_dps := 5.0
+var veneno_duracao := 4.0
+var veneno_raio := 10.0
+var _tempo_veneno := 6.0
+var _nuvens_veneno: Array = [] # [{no: MeshInstance3D, tempo: float}]
+var escudo_chefe_max := 0.0 # 0 = sem escudo regenerativo.
+var escudo_chefe_atual := 0.0
+var escudo_regen_tempo := 8.0
+var _tempo_sem_dano := 0.0
+var _escudo_chefe_bolha: MeshInstance3D = null
+var _tentaculos: Array = [] # Leviatã: raízes dos tentáculos (balanço).
+# Skin animada (v11): Neon pulsa ciano/magenta, Camuflagem alterna
+# verdes devagar, Galáxia é roxo escuro com estrelas cintilantes.
+var _skin_efeito := ""
+var _mat_skin: StandardMaterial3D = null
+var _tempo_skin := 0.0
+var _estrelas: Array = [] # Galáxia: [{no, fase}]
 
 func _ready() -> void:
 	# A nave do jogador usa os atributos da nave equipada na loja.
@@ -285,6 +307,17 @@ func _construir_visual() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = cor
 	mat.roughness = 0.5
+	# Skin animada (v11): só a nave do Jogador 1 anima (o P2 é verde
+	# fixo e o inimigo é vermelho). O material fica guardado para o
+	# _physics_process pulsar a cor/emissão.
+	if dono == 0 and jogador_num == 1 and Dados.SKINS.has(Jogo.skin_equipada):
+		_skin_efeito = String(Dados.SKINS[Jogo.skin_equipada].get("efeito", ""))
+		if _skin_efeito != "":
+			_mat_skin = mat
+			if _skin_efeito == "neon" or _skin_efeito == "galaxia":
+				mat.emission_enabled = true
+				mat.emission = cor
+				mat.emission_energy_multiplier = 0.8
 	var mat_escuro := StandardMaterial3D.new()
 	mat_escuro.albedo_color = Color(0.15, 0.15, 0.18)
 	mat_escuro.roughness = 0.6
@@ -375,6 +408,98 @@ func _construir_visual() -> void:
 		mat_fogo.emission_energy_multiplier = 1.8
 		for lado in [-2.3, 2.3]:
 			_adicionar_caixa(_visual, Vector3(0.3, 0.2, 1.0), Vector3(lado, 0, 0.2), mat_fogo)
+	# Leviatã do Pântano (v11): tentáculos verde-pântano pendurados
+	# dos lados (cadeias de esferas que balançam) + barbatana dorsal.
+	if e_chefe and chefe_tipo == "leviata":
+		var mat_tent := StandardMaterial3D.new()
+		mat_tent.albedo_color = Color(0.1, 0.42, 0.2)
+		mat_tent.roughness = 0.7
+		var mat_tent_claro := StandardMaterial3D.new()
+		mat_tent_claro.albedo_color = Color(0.35, 0.75, 0.35)
+		mat_tent_claro.emission_enabled = true
+		mat_tent_claro.emission = Color(0.2, 0.55, 0.2)
+		mat_tent_claro.emission_energy_multiplier = 0.7
+		for lado in [-1.0, 1.0]:
+			for t in range(3):
+				var raiz := Node3D.new()
+				raiz.position = Vector3(lado * (1.6 + 0.35 * float(t)), -0.1, -0.9 + 0.9 * float(t))
+				_visual.add_child(raiz)
+				_tentaculos.append(raiz)
+				for s in range(4):
+					var seg := MeshInstance3D.new()
+					var esf_t := SphereMesh.new()
+					var r := 0.34 - 0.06 * float(s)
+					esf_t.radius = r
+					esf_t.height = r * 2.0
+					seg.mesh = esf_t
+					seg.position = Vector3(lado * 0.22 * float(s), -0.42 * float(s + 1), 0)
+					seg.material_override = mat_tent_claro if s == 3 else mat_tent
+					raiz.add_child(seg)
+		_adicionar_caixa(_visual, Vector3(0.18, 0.9, 1.6), Vector3(0, 0.65, 0.3), mat_tent)
+	# Núcleo Ômega (v11): esfera de energia roxa emissiva no centro,
+	# anel ao redor e a bolha do escudo regenerativo (some quando o
+	# escudo quebra, volta quando regenera).
+	if e_chefe and chefe_tipo == "omega":
+		var mat_nucleo := StandardMaterial3D.new()
+		mat_nucleo.albedo_color = Color(0.65, 0.3, 1.0)
+		mat_nucleo.emission_enabled = true
+		mat_nucleo.emission = Color(0.55, 0.2, 0.95)
+		mat_nucleo.emission_energy_multiplier = 2.2
+		var nucleo := MeshInstance3D.new()
+		var esf_n := SphereMesh.new()
+		esf_n.radius = 1.05
+		esf_n.height = 2.1
+		nucleo.mesh = esf_n
+		nucleo.position = Vector3(0, 0.35, -0.2)
+		nucleo.material_override = mat_nucleo
+		_visual.add_child(nucleo)
+		var mat_anel_o := StandardMaterial3D.new()
+		mat_anel_o.albedo_color = Color(0.8, 0.5, 1.0, 0.85)
+		mat_anel_o.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat_anel_o.emission_enabled = true
+		mat_anel_o.emission = Color(0.6, 0.3, 1.0)
+		mat_anel_o.emission_energy_multiplier = 1.2
+		var anel_o := MeshInstance3D.new()
+		var toro_o := TorusMesh.new()
+		toro_o.inner_radius = 2.5
+		toro_o.outer_radius = 2.75
+		anel_o.mesh = toro_o
+		anel_o.rotation.x = PI * 0.5
+		anel_o.material_override = mat_anel_o
+		_visual.add_child(anel_o)
+		var mat_bolha := StandardMaterial3D.new()
+		mat_bolha.albedo_color = Color(0.65, 0.35, 1.0, 0.22)
+		mat_bolha.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat_bolha.emission_enabled = true
+		mat_bolha.emission = Color(0.55, 0.25, 0.95)
+		mat_bolha.emission_energy_multiplier = 0.6
+		_escudo_chefe_bolha = MeshInstance3D.new()
+		var esf_bolha := SphereMesh.new()
+		esf_bolha.radius = 3.1
+		esf_bolha.height = 6.2
+		_escudo_chefe_bolha.mesh = esf_bolha
+		_escudo_chefe_bolha.material_override = mat_bolha
+		_visual.add_child(_escudo_chefe_bolha)
+	# Skin Galáxia (v11): pontinhos cintilantes (estrelas) nas asas
+	# e no corpo — cada um pulsa com a própria fase.
+	if _skin_efeito == "galaxia":
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 11011
+		for i in range(16):
+			var mat_estrela := StandardMaterial3D.new()
+			mat_estrela.albedo_color = Color(1.0, 0.95, 0.8)
+			mat_estrela.emission_enabled = true
+			mat_estrela.emission = Color(1.0, 0.9, 0.7)
+			mat_estrela.emission_energy_multiplier = 1.5
+			var estrela := MeshInstance3D.new()
+			var esf_e := SphereMesh.new()
+			esf_e.radius = 0.09
+			esf_e.height = 0.18
+			estrela.mesh = esf_e
+			estrela.position = Vector3(rng.randf_range(-2.1, 2.1), 0.32, rng.randf_range(-1.4, 1.6))
+			estrela.material_override = mat_estrela
+			_visual.add_child(estrela)
+			_estrelas.append({"mat": mat_estrela, "fase": rng.randf_range(0.0, TAU)})
 	# Visual do mech (mesma cor/skin): pernas, torso, braços e cabeça.
 	_visual_mech = Node3D.new()
 	_visual_mech.visible = false
@@ -419,6 +544,9 @@ func _physics_process(delta: float) -> void:
 			var pai := get_parent()
 			if pai != null and pai.has_method("_invocar_tropas_chefe"):
 				pai._invocar_tropas_chefe(self)
+	# Habilidades dos chefes novos (v11) + skin animada.
+	_atualizar_habilidades_chefe(delta)
+	_atualizar_skin(delta)
 	# IA usa poderes de vez em quando (Normal e Difícil).
 	if not e_jogador and not e_chefe:
 		_tempo_poder -= delta
@@ -499,6 +627,110 @@ func _physics_process(delta: float) -> void:
 		if _cooldown_ataque <= 0.0:
 			_atirar()
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
+
+## Habilidades dos chefes novos (v11): nuvem de veneno do Leviatã
+## e escudo regenerativo do Núcleo Ômega (+ balanço dos tentáculos).
+func _atualizar_habilidades_chefe(delta: float) -> void:
+	if not e_chefe:
+		return
+	# Tentáculos do Leviatã balançando.
+	for i in range(_tentaculos.size()):
+		var raiz: Node3D = _tentaculos[i]
+		if is_instance_valid(raiz):
+			raiz.rotation.z = sin(Time.get_ticks_msec() / 1000.0 * 2.2 + float(i) * 1.1) * 0.35
+	# Escudo regenerativo (Ômega): volta inteiro após X s sem dano.
+	if escudo_chefe_max > 0.0:
+		_tempo_sem_dano += delta
+		if escudo_chefe_atual < escudo_chefe_max and _tempo_sem_dano >= escudo_regen_tempo:
+			escudo_chefe_atual = escudo_chefe_max
+			Sons.tocar("escudo")
+		if _escudo_chefe_bolha != null and is_instance_valid(_escudo_chefe_bolha):
+			_escudo_chefe_bolha.visible = escudo_chefe_atual > 0.0
+	# Nuvem de veneno (Leviatã): solta a cada intervalo; a nuvem
+	# fica no lugar e causa dano contínuo em quem estiver no raio.
+	if veneno_intervalo > 0.0:
+		_tempo_veneno -= delta
+		if _tempo_veneno <= 0.0:
+			_tempo_veneno = veneno_intervalo
+			_soltar_veneno()
+	for i in range(_nuvens_veneno.size() - 1, -1, -1):
+		var nuvem: Dictionary = _nuvens_veneno[i]
+		nuvem["tempo"] = float(nuvem["tempo"]) - delta
+		var no: MeshInstance3D = nuvem["no"]
+		if float(nuvem["tempo"]) <= 0.0 or no == null or not is_instance_valid(no):
+			if no != null and is_instance_valid(no):
+				no.queue_free()
+			_nuvens_veneno.remove_at(i)
+			continue
+		_nuvens_veneno[i] = nuvem
+		var centro: Vector3 = no.global_position
+		for u in get_tree().get_nodes_in_group("unidades"):
+			if u == null or not is_instance_valid(u) or u == self:
+				continue
+			if int(u.get("dono")) == dono:
+				continue
+			if u.has_method("esta_morto") and u.esta_morto():
+				continue
+			var pos: Vector3 = (u as Node3D).global_position
+			var dist_xz := Vector2(pos.x - centro.x, pos.z - centro.z).length()
+			if dist_xz <= veneno_raio and u.has_method("sofrer_dano"):
+				u.sofrer_dano(veneno_dps * delta, self, true)
+
+## Solta a nuvem de veneno na posição atual do Leviatã (fica no
+## chão, achatada e translúcida, pelo tempo de duração).
+func _soltar_veneno() -> void:
+	var pai := get_parent()
+	if pai == null:
+		return
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.25, 0.85, 0.3, 0.2)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.emission_enabled = true
+	mat.emission = Color(0.15, 0.6, 0.2)
+	mat.emission_energy_multiplier = 0.7
+	var no := MeshInstance3D.new()
+	var esf := SphereMesh.new()
+	esf.radius = veneno_raio
+	esf.height = veneno_raio * 2.0
+	no.mesh = esf
+	no.scale = Vector3(1.0, 0.32, 1.0)
+	no.material_override = mat
+	pai.add_child(no)
+	no.global_position = Vector3(global_position.x, Terreno.altura(global_position.x, global_position.z) + 2.2, global_position.z)
+	_nuvens_veneno.append({"no": no, "tempo": veneno_duracao})
+	# Se o chefe morrer com a nuvem ativa, o visual some no fim da
+	# duração mesmo sem o tick dele (o dano para com a morte).
+	var dur := veneno_duracao
+	get_tree().create_timer(dur).timeout.connect(func() -> void:
+		if is_instance_valid(no):
+			no.queue_free())
+	Sons.tocar("onda")
+
+## Skin animada (v11): Neon pulsa ciano ↔ magenta com brilho,
+## Camuflagem alterna tons de verde devagar, Galáxia mantém o roxo
+## escuro e cintila as estrelas.
+func _atualizar_skin(delta: float) -> void:
+	if _skin_efeito == "" or _mat_skin == null:
+		return
+	_tempo_skin += delta
+	match _skin_efeito:
+		"neon":
+			var t := 0.5 + 0.5 * sin(_tempo_skin * 3.0)
+			var c := Color(0.0, 0.9, 1.0).lerp(Color(1.0, 0.1, 0.8), t)
+			_mat_skin.albedo_color = c
+			_mat_skin.emission = c
+			_mat_skin.emission_energy_multiplier = 1.0 + 0.9 * sin(_tempo_skin * 6.0)
+			cor_principal = c
+		"camuflagem":
+			var t2 := 0.5 + 0.5 * sin(_tempo_skin * 0.7)
+			var c2 := Color(0.16, 0.34, 0.14).lerp(Color(0.42, 0.58, 0.26), t2)
+			_mat_skin.albedo_color = c2
+			cor_principal = c2
+		"galaxia":
+			_mat_skin.emission_energy_multiplier = 0.6 + 0.4 * sin(_tempo_skin * 2.0)
+			for e in _estrelas:
+				var mat_e: StandardMaterial3D = e["mat"]
+				mat_e.emission_energy_multiplier = 0.6 + 1.6 * (0.5 + 0.5 * sin(_tempo_skin * 4.0 + float(e["fase"])))
 
 func _direcao_ia(_delta: float) -> Vector3:
 	# HP baixo: recua para a base própria e defende lá (vira nave p/ voar).
@@ -694,7 +926,9 @@ func _atirar() -> void:
 	p.global_position = global_position + Vector3(0, -0.5, 0)
 	Sons.tocar("tiro")
 
-func sofrer_dano(qtd: float, fonte: Node3D = null) -> void:
+## Dano recebido. "silencioso" (veneno do Leviatã, v11): sem número
+## de dano nem faísca a cada tick — só a barra de HP mostra.
+func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> void:
 	if _morto:
 		return
 	# Escudo ativo (poder E): bloqueia o dano por inteiro.
@@ -704,12 +938,23 @@ func sofrer_dano(qtd: float, fonte: Node3D = null) -> void:
 	# Escudo passivo (Sentinela): reduz 10% do dano.
 	if _escudo_passivo > 0.0:
 		qtd *= 1.0 - _escudo_passivo
-	hp -= qtd
+	# Escudo regenerativo do Núcleo Ômega (v11): absorve o dano até
+	# quebrar; o resto passa para o HP. Tomar dano zera o relógio
+	# da regeneração (8 s sem dano para o escudo voltar inteiro).
+	_tempo_sem_dano = 0.0
+	var dano_hp := qtd
+	if escudo_chefe_atual > 0.0:
+		var absorvido := minf(qtd, escudo_chefe_atual)
+		escudo_chefe_atual -= absorvido
+		dano_hp = qtd - absorvido
+		if not silencioso:
+			Efeitos.impacto(get_parent(), global_position + Vector3(0, 1, 0), Color(0.7, 0.4, 1.0))
+	hp -= dano_hp
 	Jogo.registrar_dano(fonte, qtd)
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 	# Feedback de acerto (v5): número de dano + faísca no impacto.
 	var pai := get_parent()
-	if pai != null and is_instance_valid(pai):
+	if not silencioso and pai != null and is_instance_valid(pai):
 		var cor_num := Color(1.0, 0.85, 0.3) if dono == 1 else (Color(1.0, 0.45, 0.35) if dono == 0 else Color.WHITE)
 		Efeitos.numero_dano(pai, global_position + Vector3(0, 2, 0), qtd, cor_num)
 		Efeitos.impacto(pai, global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono])

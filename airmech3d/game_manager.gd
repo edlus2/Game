@@ -86,6 +86,11 @@ var conquistas_novas_partida: Array[String] = []
 var chefes_derrotados: int = 0
 var rainha_derrotados: int = 0 # Rainha da Colmeia (v8).
 var tita_derrotados: int = 0 # Titã de Aço (v8).
+var leviata_derrotados: int = 0 # Leviatã do Pântano (v11).
+var omega_derrotados: int = 0 # Núcleo Ômega (v11).
+# Tipos de chefe já derrotados (v11, persistido): a conquista
+# "Exterminador de Chefes" pede os 5 tipos diferentes.
+var chefes_tipos: Array[String] = []
 var vitorias_dificil: int = 0
 # Patente e XP (v8): persistidos; xp_ganho_partida e
 # patentes_subidas_partida são da partida atual (tela de fim).
@@ -134,6 +139,20 @@ var boss_rush_vencidos: int = 0
 # Sobrevivência 2P cooperativo (v10): os dois jogadores defendem a
 # base da esquerda juntos (dois_jogadores = true, modo "sobrevivencia").
 var sobrevivencia_2p: bool = false
+# Vitórias na Sobrevivência 2P (v11, persistido): conquista "Guardião".
+var sobrevivencia_2p_vencidas: int = 0
+# Torneio versus 2P (v11): melhor de 3 partidas versus, numa sessão
+# só. O placar vive aqui (sobrevive à troca de cenas entre partidas);
+# torneios_versus_vencidos conta os torneios completos (persistido,
+# para a conquista "Rei do Torneio 2P"). torneio_versus_empate marca
+# que a última partida empatou (a tela de intervalo avisa);
+# torneio_versus_campeao é 1 ou 2 quando alguém fecha o torneio.
+var torneio_versus_ativo: bool = false
+var torneio_versus_placar_p1: int = 0
+var torneio_versus_placar_p2: int = 0
+var torneio_versus_empate: bool = false
+var torneio_versus_campeao: int = 0
+var torneios_versus_vencidos: int = 0
 # Dificuldade da partida atual (v9): quando não está vazia, vale
 # para a batalha em curso (rodada do torneio ou mapa personalizado)
 # sem mudar a dificuldade salva do jogador.
@@ -316,6 +335,17 @@ func _carregar_config() -> void:
 		chefes_derrotados = int(cfg.get_value("conquistas", "chefes_derrotados", 0))
 		rainha_derrotados = int(cfg.get_value("conquistas", "rainha_derrotados", 0))
 		tita_derrotados = int(cfg.get_value("conquistas", "tita_derrotados", 0))
+		# Chefes novos e contadores da v11 (persistidos).
+		leviata_derrotados = int(cfg.get_value("conquistas", "leviata_derrotados", 0))
+		omega_derrotados = int(cfg.get_value("conquistas", "omega_derrotados", 0))
+		chefes_tipos = Array(cfg.get_value("conquistas", "chefes_tipos", []), TYPE_STRING, "", null)
+		# Retroativo (v11): quem derrotou Destruidor/Rainha/Titã antes
+		# da v11 já tem esses tipos na conta do "Exterminador".
+		for par in [["destruidor", chefes_derrotados], ["rainha", rainha_derrotados], ["tita", tita_derrotados], ["leviata", leviata_derrotados], ["omega", omega_derrotados]]:
+			if int(par[1]) > 0 and not chefes_tipos.has(String(par[0])):
+				chefes_tipos.append(String(par[0]))
+		sobrevivencia_2p_vencidas = int(cfg.get_value("conquistas", "sobrevivencia_2p_vencidas", 0))
+		torneios_versus_vencidos = int(cfg.get_value("conquistas", "torneios_versus_vencidos", 0))
 		vitorias_dificil = int(cfg.get_value("conquistas", "vitorias_dificil", 0))
 		xp = int(cfg.get_value("progresso", "xp", 0))
 		melhorias = Dictionary(cfg.get_value("melhorias", "niveis", {"blindagem": 0, "canhoes": 0, "reator": 0}))
@@ -406,6 +436,11 @@ func salvar_config() -> void:
 	cfg.set_value("conquistas", "chefes_derrotados", chefes_derrotados)
 	cfg.set_value("conquistas", "rainha_derrotados", rainha_derrotados)
 	cfg.set_value("conquistas", "tita_derrotados", tita_derrotados)
+	cfg.set_value("conquistas", "leviata_derrotados", leviata_derrotados)
+	cfg.set_value("conquistas", "omega_derrotados", omega_derrotados)
+	cfg.set_value("conquistas", "chefes_tipos", chefes_tipos)
+	cfg.set_value("conquistas", "sobrevivencia_2p_vencidas", sobrevivencia_2p_vencidas)
+	cfg.set_value("conquistas", "torneios_versus_vencidos", torneios_versus_vencidos)
 	cfg.set_value("conquistas", "vitorias_dificil", vitorias_dificil)
 	cfg.set_value("conquistas", "torneios_vencidos", torneios_vencidos)
 	cfg.set_value("conquistas", "boss_rush_vencidos", boss_rush_vencidos)
@@ -487,6 +522,12 @@ func _valor_conquista(tipo: String, chave: String) -> int:
 			return rainha_derrotados
 		"tita_derrotados":
 			return tita_derrotados
+		"chefes_tipos":
+			return chefes_tipos.size()
+		"sobrevivencia_2p_vencidas":
+			return sobrevivencia_2p_vencidas
+		"torneios_versus_vencidos":
+			return torneios_versus_vencidos
 		"vitorias_dificil":
 			return vitorias_dificil
 		"torneios_vencidos":
@@ -522,9 +563,16 @@ func registrar_chefe_derrotado(tipo: String = "destruidor") -> void:
 			rainha_derrotados += 1
 		"tita":
 			tita_derrotados += 1
+		"leviata":
+			leviata_derrotados += 1
+		"omega":
+			omega_derrotados += 1
 		_:
 			chefes_derrotados += 1
 			_progredir_desafio("derrotar_destruidor", 1)
+	# Tipos diferentes já derrotados (v11): "Exterminador de Chefes".
+	if Dados.CHEFES.has(tipo) and not chefes_tipos.has(tipo):
+		chefes_tipos.append(tipo)
 	ganhar_xp(Dados.XP_POR_CHEFE)
 	salvar_config()
 	verificar_conquistas()
@@ -853,7 +901,7 @@ func iniciar_boss_rush() -> void:
 	boss_rush_derrotados = 0
 
 ## Chefe derrotado no Boss Rush: conta o chefe (conquistas e XP,
-## como no Sobrevivência) e o progresso da sessão (0-3).
+## como no Sobrevivência) e o progresso da sessão (0-5 na v11).
 func chefe_boss_rush_derrotado(tipo: String) -> void:
 	boss_rush_derrotados += 1
 	registrar_chefe_derrotado(tipo)
@@ -866,6 +914,36 @@ func iniciar_sobrevivencia_2p() -> void:
 	iniciar_partida("sobrevivencia", "mapa1")
 	dois_jogadores = true
 	sobrevivencia_2p = true
+
+## --- Torneio versus 2P (v11): melhor de 3 partidas versus ---
+
+## Começa o torneio versus do zero: placar 0 × 0, primeira partida.
+func iniciar_torneio_versus() -> void:
+	torneio_versus_placar_p1 = 0
+	torneio_versus_placar_p2 = 0
+	_iniciar_partida_torneio_versus()
+
+## Abre a próxima partida do torneio versus (o placar fica; a flag
+## ativa é religada DEPOIS de iniciar_partida, que a limpa).
+func _iniciar_partida_torneio_versus() -> void:
+	iniciar_partida("torneio_versus", "mapa1")
+	torneio_versus_ativo = true
+	torneio_versus_empate = false
+
+## Avança para a próxima partida (chamado pela tela de intervalo;
+## após empate, a partida se repete com o mesmo placar).
+func proxima_partida_torneio_versus() -> void:
+	_iniciar_partida_torneio_versus()
+
+## Encerra o torneio versus sem prêmio (desistir no intervalo).
+func encerrar_torneio_versus() -> void:
+	torneio_versus_ativo = false
+	torneio_versus_empate = false
+
+## Número da próxima partida ("partida 2 de até 3"): partidas já
+## decididas + 1. Com placar 1 × 1, a próxima é a 3ª (decisiva).
+func partida_torneio_versus() -> int:
+	return torneio_versus_placar_p1 + torneio_versus_placar_p2 + 1
 
 ## --- Mapa personalizado (v9) ---
 
@@ -963,6 +1041,9 @@ func redefinir_progresso() -> void:
 	chefes_derrotados = 0
 	rainha_derrotados = 0
 	tita_derrotados = 0
+	leviata_derrotados = 0
+	omega_derrotados = 0
+	chefes_tipos = []
 	vitorias_dificil = 0
 	xp = 0
 	xp_ganho_partida = 0
@@ -991,6 +1072,13 @@ func redefinir_progresso() -> void:
 	boss_rush_derrotados = 0
 	boss_rush_vencidos = 0
 	sobrevivencia_2p = false
+	sobrevivencia_2p_vencidas = 0
+	torneio_versus_ativo = false
+	torneio_versus_placar_p1 = 0
+	torneio_versus_placar_p2 = 0
+	torneio_versus_empate = false
+	torneio_versus_campeao = 0
+	torneios_versus_vencidos = 0
 	dificuldade_override = ""
 	mapa_personalizado = {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false}
 	fim_por_colina = false
@@ -1068,7 +1156,8 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = f
 	modo = novo_modo
 	# "colina_versus" (v8): Rei da Colina entre 2 jogadores — o modo
 	# é "colina" e a flag versus liga os controles do P2.
-	versus = novo_modo == "versus" or novo_modo == "colina_versus"
+	# "torneio_versus" (v11): partidas versus do torneio melhor de 3.
+	versus = novo_modo == "versus" or novo_modo == "colina_versus" or novo_modo == "torneio_versus"
 	if novo_modo == "colina_versus":
 		modo = "colina"
 	dois_jogadores = novo_modo == "cooperativo"
@@ -1077,6 +1166,11 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = f
 	boss_rush_ativo = false
 	boss_rush_derrotados = 0
 	sobrevivencia_2p = false
+	# Torneio versus (v11): a flag ativa e o campeão limpam aqui; o
+	# placar NÃO (ele atravessa as partidas — só o iniciador zera).
+	torneio_versus_ativo = false
+	torneio_versus_campeao = 0
+	torneio_versus_empate = false
 	mapa_id = novo_mapa_id
 	if novo_modo == "personalizado":
 		# Mapa personalizado (v9): o nome é "Personalizado"; o tema
@@ -1201,8 +1295,8 @@ func terminar(resultado: String) -> void:
 		if vitoria and ondas_sobrevividas >= Dados.SOBREVIVENCIA_ONDAS_VITORIA:
 			moedas_ganhas += Dados.MOEDAS_VITORIA_SOBREVIVENCIA
 	elif modo == "boss_rush":
-		# Boss Rush (v10): +100 por chefe derrotado; vencer os 3
-		# paga +300 extras e conta o Boss Rush completo (conquista).
+		# Boss Rush (v10/v11): +100 por chefe derrotado; vencer os 5
+		# paga +500 extras e conta o Boss Rush completo (conquista).
 		moedas_ganhas = Dados.BOSS_RUSH_MOEDAS_POR_CHEFE * boss_rush_derrotados
 		if vitoria and boss_rush_derrotados >= Dados.ORDEM_CHEFES.size():
 			moedas_ganhas += Dados.BOSS_RUSH_PREMIO
@@ -1216,6 +1310,24 @@ func terminar(resultado: String) -> void:
 	if modo == "torneio" and vitoria and torneio_rodada >= Dados.TORNEIO_RODADAS.size():
 		moedas_ganhas += Dados.TORNEIO_PREMIO
 		torneios_vencidos += 1
+	# Sobrevivência 2P vencida (v11): conta para a conquista
+	# "Guardião" (a vitória do Sobrevivência é fechar a onda 10).
+	if modo == "sobrevivencia" and dois_jogadores and vitoria:
+		sobrevivencia_2p_vencidas += 1
+	# Torneio versus 2P (v11): o vencedor da partida marca ponto no
+	# placar; quem chega a 2 vitórias é campeão — +200 moedas para
+	# a conta e a conquista "Rei do Torneio 2P". O empate não passa
+	# por aqui (a batalha detecta e repete a partida sem terminar).
+	if modo == "torneio_versus" and torneio_versus_ativo:
+		if vitoria:
+			torneio_versus_placar_p1 += 1
+		else:
+			torneio_versus_placar_p2 += 1
+		if torneio_versus_placar_p1 >= Dados.TORNEIO_VERSUS_VITORIAS or torneio_versus_placar_p2 >= Dados.TORNEIO_VERSUS_VITORIAS:
+			torneio_versus_campeao = 1 if torneio_versus_placar_p1 >= Dados.TORNEIO_VERSUS_VITORIAS else 2
+			moedas_ganhas += Dados.TORNEIO_VERSUS_PREMIO
+			torneios_versus_vencidos += 1
+			torneio_versus_ativo = false
 	moedas += moedas_ganhas
 	# XP da partida (v8): vitória +100 / derrota +30, +10 por onda
 	# sobrevivida, +15 por base neutra capturada. O chefe dá +150

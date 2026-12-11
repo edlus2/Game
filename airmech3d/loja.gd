@@ -280,6 +280,14 @@ func _cartao_tropa(id: String, largura: int = 280) -> PanelContainer:
 func _cartao_skin(id: String, largura: int = 280) -> PanelContainer:
 	var d: Dictionary = Dados.SKINS[id]
 	var linhas: Array = ["Muda a cor da nave e das tropas do jogador."]
+	# Skins animadas (v11): o efeito visual pulsa na batalha.
+	match String(d.get("efeito", "")):
+		"neon":
+			linhas.append("✨ Efeito animado: brilho pulsante ciano ↔ magenta.")
+		"camuflagem":
+			linhas.append("✨ Efeito animado: tons de verde alternando devagar.")
+		"galaxia":
+			linhas.append("✨ Efeito animado: roxo escuro com estrelas cintilantes.")
 	# Skin por conquista (v9): trancada até cumprir o requisito,
 	# com o requisito escrito na carta; depois, equipa sem custo.
 	if Dados.SKINS_CONQUISTA.has(id) and not Jogo.possui("skin", id):

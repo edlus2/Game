@@ -40,7 +40,11 @@ func _ready() -> void:
 	v.add_child(centro_botao)
 	var vitoria := Jogo.ultimo_resultado == "vitoria"
 	var titulo := Label.new()
-	if Jogo.versus:
+	if Jogo.modo == "torneio_versus" and Jogo.torneio_versus_campeao > 0:
+		# Torneio versus 2P (v11): o título é o campeão da melhor de 3.
+		titulo.text = "🏆 JOGADOR %d É O CAMPEÃO!" % Jogo.torneio_versus_campeao
+		titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if Jogo.torneio_versus_campeao == 1 else Color(1.0, 0.35, 0.25))
+	elif Jogo.versus:
 		# Versus (v7): o título é o vencedor, não "vitória/derrota".
 		titulo.text = "JOGADOR 1 VENCEU!" if Jogo.versus_vencedor == 1 else "JOGADOR 2 VENCEU!"
 		titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if Jogo.versus_vencedor == 1 else Color(1.0, 0.35, 0.25))
@@ -51,11 +55,13 @@ func _ready() -> void:
 	titulo.add_theme_font_size_override("font_size", 44)
 	conteudo.add_child(titulo)
 	var subt := Label.new()
-	if Jogo.versus:
+	if Jogo.modo == "torneio_versus" and Jogo.torneio_versus_campeao > 0:
+		subt.text = "Placar final: P1 %d × %d P2 — campeão do Torneio Versus 2P!" % [Jogo.torneio_versus_placar_p1, Jogo.torneio_versus_placar_p2]
+	elif Jogo.versus:
 		subt.text = "A base do Jogador 2 foi destruída." if Jogo.versus_vencedor == 1 else "A base do Jogador 1 foi destruída."
 	elif Jogo.modo == "boss_rush":
-		# Boss Rush (v10): até onde chegou, ou os 3 chefes.
-		subt.text = "Você derrotou os 3 chefes!" if vitoria else "Você derrotou %d de 3 chefes." % Jogo.boss_rush_derrotados
+		# Boss Rush (v10/v11): até onde chegou, ou os 5 chefes.
+		subt.text = "Você derrotou os 5 chefes!" if vitoria else "Você derrotou %d de 5 chefes." % Jogo.boss_rush_derrotados
 	elif Jogo.modo == "sobrevivencia":
 		if Jogo.dois_jogadores:
 			subt.text = "Vocês sobreviveram a %d ondas." % Jogo.ondas_sobrevividas if vitoria else "A base de vocês foi destruída na onda %d." % maxi(1, Jogo.ondas_sobrevividas + 1)
@@ -72,7 +78,7 @@ func _ready() -> void:
 	conteudo.add_child(subt)
 	var minutos := int(Jogo.tempo_partida) / 60
 	var segundos := int(Jogo.tempo_partida) % 60
-	var modo_txt := "Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência 2P" if Jogo.modo == "sobrevivencia" and Jogo.dois_jogadores else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else ("Torneio" if Jogo.modo == "torneio" else ("Boss Rush" if Jogo.modo == "boss_rush" else ("Personalizado" if Jogo.modo == "personalizado" else "Batalha Rápida")))))))))
+	var modo_txt := "Torneio Versus 2P" if Jogo.modo == "torneio_versus" else ("Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência 2P" if Jogo.modo == "sobrevivencia" and Jogo.dois_jogadores else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else ("Torneio" if Jogo.modo == "torneio" else ("Boss Rush" if Jogo.modo == "boss_rush" else ("Personalizado" if Jogo.modo == "personalizado" else "Batalha Rápida"))))))))))
 	var linhas: Array = [
 		"Modo: %s  •  Mapa: %s  •  Dificuldade: %s" % [modo_txt, Jogo.mapa, String(Dados.DIFICULDADES[Jogo.dificuldade_ultima]["nome"]) if Jogo.dificuldade_ultima != "" and Dados.DIFICULDADES.has(Jogo.dificuldade_ultima) else Jogo.nome_dificuldade()],
 		"Tempo de partida: %02d:%02d" % [minutos, segundos],
@@ -80,9 +86,14 @@ func _ready() -> void:
 		"Bases no fim: %d x %d" % [Jogo.bases_jogador, Jogo.bases_inimigo],
 	]
 	# Versus (v7): sem moedas por vitória — a recompensa da partida
-	# é a vitória sobre o outro jogador.
+	# é a vitória sobre o outro jogador. No torneio versus (v11), o
+	# prêmio do campeão (+200) aparece na linha do torneio abaixo.
 	if not Jogo.versus:
 		linhas.append("Moedas ganhas: +%d  (saldo: %d)" % [Jogo.moedas_ganhas, Jogo.moedas])
+	# Torneio versus 2P (v11): campeão, placar final e prêmio.
+	if Jogo.modo == "torneio_versus" and Jogo.torneio_versus_campeao > 0:
+		linhas.append("🏆 CAMPEÃO DO TORNEIO VERSUS: Jogador %d! Placar final: P1 %d × %d P2" % [Jogo.torneio_versus_campeao, Jogo.torneio_versus_placar_p1, Jogo.torneio_versus_placar_p2])
+		linhas.append("Prêmio do campeão: +%d moedas  (saldo: %d)" % [Dados.TORNEIO_VERSUS_PREMIO, Jogo.moedas])
 	if Jogo.modo == "sobrevivencia":
 		linhas.append("Ondas sobrevividas: %d" % Jogo.ondas_sobrevividas)
 	# Torneio (v9): até onde chegou e, se venceu as 5, o prêmio.
@@ -93,12 +104,12 @@ func _ready() -> void:
 			linhas.append("Torneio: você chegou à rodada %d de 5." % maxi(1, Jogo.torneio_rodada))
 		else:
 			linhas.append("Torneio encerrado na rodada %d de 5." % maxi(1, Jogo.torneio_rodada))
-	# Boss Rush (v10): até onde chegou e, se venceu os 3, o prêmio.
+	# Boss Rush (v10/v11): até onde chegou e, se venceu os 5, o prêmio.
 	if Jogo.modo == "boss_rush":
 		if vitoria and Jogo.boss_rush_vencidos > 0:
 			linhas.append("🏆 CAÇADOR DE CHEFES LENDÁRIO! Prêmio: +%d moedas" % Dados.BOSS_RUSH_PREMIO)
 		else:
-			linhas.append("Boss Rush: você derrotou %d de 3 chefes." % Jogo.boss_rush_derrotados)
+			linhas.append("Boss Rush: você derrotou %d de 5 chefes." % Jogo.boss_rush_derrotados)
 	# 2 jogadores (v7/v10): comparação dos dois jogadores logo após
 	# as linhas do modo, para caber na tela em 1152x648 sem rolar.
 	# Versus (v7): estatísticas dos dois jogadores (bases, tropas, dano).
@@ -190,6 +201,9 @@ func _ao_jogar_novamente() -> void:
 	# personalizado (v9): joga de novo no mesmo mapa salvo.
 	if Jogo.modo == "torneio":
 		Jogo.iniciar_torneio()
+	elif Jogo.modo == "torneio_versus":
+		# Torneio versus 2P (v11): recomeça do zero, placar 0 × 0.
+		Jogo.iniciar_torneio_versus()
 	elif Jogo.modo == "boss_rush":
 		# Boss Rush (v10): recomeça do zero, no chefe 1.
 		Jogo.iniciar_boss_rush()

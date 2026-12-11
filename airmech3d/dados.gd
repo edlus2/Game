@@ -19,11 +19,15 @@ const TROPAS := {
 	"caca": {"nome": "Caça", "custo": 40, "hp": 20, "dano": 12, "velocidade": 10.0, "alcance": 10.0, "visao": 16.0, "cooldown": 2.0, "preco_moedas": 450, "area": 0.0, "voa": true, "descricao": "Muito rápido; +50% de dano contra naves no ar."},
 	"tanque_pesado": {"nome": "Tanque Pesado", "custo": 70, "hp": 180, "dano": 20, "velocidade": 2.5, "alcance": 4.0, "visao": 12.0, "cooldown": 6.0, "preco_moedas": 500, "area": 0.0, "descricao": "Muito resistente e lento. Segura tudo na frente."},
 	"lanca_chamas": {"nome": "Lança-chamas", "custo": 30, "hp": 45, "dano": 8, "velocidade": 5.0, "alcance": 5.0, "visao": 12.0, "cooldown": 1.0, "preco_moedas": 400, "area": 3.0, "intervalo_ataque": 0.5, "descricao": "Jato de fogo em área, a cada 0,5 s. Ótimo contra grupos."},
+	# Tropas novas da v11: Antiaérea (só acerta voadores) e Médico
+	# de Combate (não ataca, cura aliados). Preços iniciais (chute).
+	"antiaerea": {"nome": "Antiaérea", "custo": 40, "hp": 60, "dano": 25, "velocidade": 4.0, "alcance": 12.0, "visao": 16.0, "cooldown": 3.0, "preco_moedas": 600, "area": 0.0, "antiaerea": true, "descricao": "Só acerta unidades voadoras. Ignora alvos terrestres."},
+	"medico": {"nome": "Médico de Combate", "custo": 30, "hp": 50, "dano": 0, "velocidade": 5.0, "alcance": 3.0, "visao": 10.0, "cooldown": 2.0, "preco_moedas": 500, "area": 0.0, "cura": 8.0, "cura_raio": 6.0, "descricao": "Não ataca. Cura aliados próximos (8 HP/s)."},
 }
 
 const ORDEM_TROPAS := ["soldado", "tanque", "artilharia"]
-const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas"]
-const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas"]
+const ORDEM_TODAS_TROPAS := ["soldado", "tanque", "artilharia", "atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas", "antiaerea", "medico"]
+const ORDEM_TROPAS_LOJA := ["atirador", "fogueteiro", "cerco", "engenheiro", "lanca_misseis", "drone", "bombardeiro", "caca", "tanque_pesado", "lanca_chamas", "antiaerea", "medico"]
 
 ## Naves comandantes: multiplicadores sobre a base do Falcão
 ## (velocidade 20, HP 120, dano 10, intervalo de ataque 0,8 s).
@@ -58,9 +62,14 @@ const SKINS := {
 	"cacador": {"nome": "Caçador", "preco": 0, "cor": Color(0.55, 0.45, 0.12)},
 	"lenda": {"nome": "Lenda Viva", "preco": 0, "cor": Color(0.95, 0.95, 0.98)},
 	"campeao": {"nome": "Campeão", "preco": 0, "cor": Color(0.15, 0.25, 0.9)},
+	# Skins novas da v11 (compráveis, com efeito visual animado por
+	# código na nave: "efeito" diz a animação — ver nave.gd).
+	"neon": {"nome": "Neon", "preco": 400, "cor": Color(0.0, 0.9, 1.0), "efeito": "neon"},
+	"camuflagem": {"nome": "Camuflagem", "preco": 300, "cor": Color(0.25, 0.45, 0.2), "efeito": "camuflagem"},
+	"galaxia": {"nome": "Galáxia", "preco": 600, "cor": Color(0.16, 0.08, 0.35), "efeito": "galaxia"},
 }
 
-const ORDEM_SKINS := ["padrao", "dourada", "carmesim", "esmeralda", "sombra", "oceano", "vulcao", "selva", "cacador", "lenda", "campeao"]
+const ORDEM_SKINS := ["padrao", "dourada", "carmesim", "esmeralda", "sombra", "oceano", "vulcao", "selva", "cacador", "lenda", "campeao", "neon", "camuflagem", "galaxia"]
 
 ## Requisito de cada skin por conquista (v9): "tipo" é "conquista"
 ## (id em Dados.CONQUISTAS) ou "patente" (nome em Dados.PATENTES).
@@ -95,13 +104,21 @@ const CHEFE_ESCOLTA := ["soldado", "tanque", "artilharia", "soldado"]
 ## ciclo repete a cada 5 ondas (Destruidor 25, Rainha 30, Titã 35...).
 ## "invocar_tipos" são as tropas que o chefe invoca periodicamente;
 ## "resistente_missil" (Titã) faz o míssil dar metade do dano.
+## Chefes novos da v11: Leviatã do Pântano na onda 25 (nuvem de
+## veneno a cada 6 s: 5 de dano/s por 4 s em quem estiver no raio
+## de 10 m) e Núcleo Ômega na onda 30 (escudo regenerativo de 200
+## que volta após 8 s sem tomar dano; invoca 2 soldados a cada
+## 10 s). Depois da 30, o ciclo alterna os 5 chefes a cada 5 ondas
+## (Destruidor 35, Rainha 40, Titã 45, Leviatã 50, Ômega 55...).
 const CHEFES := {
 	"destruidor": {"nome": "Destruidor", "hp": 800.0, "dano": 25.0, "velocidade": 10.0, "escala": 2.2, "cor": Color(0.5, 0.12, 0.65), "invocar_intervalo": 20.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "tanque"], "escolta": ["soldado", "tanque", "artilharia", "soldado"], "resistente_missil": false},
 	"rainha": {"nome": "Rainha da Colmeia", "hp": 600.0, "dano": 18.0, "velocidade": 14.0, "escala": 1.9, "cor": Color(0.65, 0.15, 0.8), "invocar_intervalo": 15.0, "invocar_qtd": 3, "invocar_tipos": ["drone", "drone", "drone"], "escolta": ["drone", "drone", "soldado", "soldado"], "resistente_missil": false},
 	"tita": {"nome": "Titã de Aço", "hp": 1200.0, "dano": 40.0, "velocidade": 6.0, "escala": 2.8, "cor": Color(0.55, 0.55, 0.6), "invocar_intervalo": 25.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "tanque"], "escolta": ["tanque", "tanque", "soldado", "soldado"], "resistente_missil": true},
+	"leviata": {"nome": "Leviatã do Pântano", "hp": 900.0, "dano": 22.0, "velocidade": 8.0, "escala": 2.4, "cor": Color(0.15, 0.5, 0.25), "invocar_intervalo": 20.0, "invocar_qtd": 0, "invocar_tipos": ["soldado"], "escolta": ["soldado", "tanque", "soldado", "soldado"], "resistente_missil": false, "veneno_intervalo": 6.0, "veneno_dps": 5.0, "veneno_duracao": 4.0, "veneno_raio": 10.0},
+	"omega": {"nome": "Núcleo Ômega", "hp": 1500.0, "dano": 30.0, "velocidade": 7.0, "escala": 2.6, "cor": Color(0.55, 0.2, 0.9), "invocar_intervalo": 10.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "soldado"], "escolta": ["soldado", "tanque", "tanque", "soldado"], "resistente_missil": false, "escudo": 200.0, "escudo_regen_tempo": 8.0},
 }
 
-const ORDEM_CHEFES := ["destruidor", "rainha", "tita"]
+const ORDEM_CHEFES := ["destruidor", "rainha", "tita", "leviata", "omega"]
 
 ## Rei da Colina (v8): base central neutra e fortificada (HP 200);
 ## quem segurar ela por 60 s acumulados vence a partida.
@@ -161,15 +178,17 @@ const SOBREVIVENCIA_PREPARO := 10.0
 const MOEDAS_POR_ONDA := 20
 const MOEDAS_VITORIA_SOBREVIVENCIA := 100
 
-## Boss Rush (v10): só chefes, um atrás do outro — Destruidor,
-## Rainha da Colmeia e Titã de Aço. Entre as lutas, 10 s de preparo
-## e a nave recupera +50% do HP máx. Cada chefe dá +100 moedas;
-## vencer os 3 paga +300 extras e a conquista "Caçador de Chefes
-## Lendário". A derrota em qualquer chefe encerra mostrando até
-## onde chegou. Arena da Planície, sem bases neutras.
+## Boss Rush (v10, atualizado na v11): só chefes, um atrás do
+## outro — os 5 chefes (Destruidor, Rainha da Colmeia, Titã de
+## Aço, Leviatã do Pântano e Núcleo Ômega). Entre as lutas, 10 s
+## de preparo e a nave recupera +50% do HP máx. Cada chefe dá
+## +100 moedas; vencer os 5 paga +500 extras e a conquista
+## "Caçador de Chefes Lendário" (quem já tinha a conquista dos 3
+## chefes mantém). A derrota em qualquer chefe encerra mostrando
+## até onde chegou. Arena da Planície, sem bases neutras.
 const BOSS_RUSH_PREPARO := 10.0
 const BOSS_RUSH_MOEDAS_POR_CHEFE := 100
-const BOSS_RUSH_PREMIO := 300
+const BOSS_RUSH_PREMIO := 500
 
 ## Missões diárias (v4): as mesmas 3 para todo mundo naquele dia,
 ## resetadas à meia-noite (a data é a chave). tipo "soma" acumula
@@ -194,19 +213,32 @@ const CONQUISTAS := {
 	"cacador_chefes": {"nome": "Caçador de Chefes", "descricao": "Derrote o Destruidor no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "chefes_derrotados", "meta": 1},
 	"sobrevivente": {"nome": "Sobrevivente", "descricao": "Vença a onda 10 do Sobrevivência.", "recompensa": 50, "tipo": "estat", "chave": "melhor_onda", "meta": 10},
 	"dificil_e_facil": {"nome": "Difícil é Fácil", "descricao": "Vença um mapa no modo Difícil.", "recompensa": 50, "tipo": "progresso", "chave": "vitorias_dificil", "meta": 1},
-	"colecionador": {"nome": "Colecionador", "descricao": "Tenha 3 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 3},
+	# A conquista antiga de 3 naves (v6) virou "Colecionador
+	# Iniciante" na v11, para a nova "Colecionador" (5 naves) não
+	# repetir o nome na tela. Quem já desbloqueou mantém (o id é o
+	# mesmo, só o nome mudou).
+	"colecionador": {"nome": "Colecionador Iniciante", "descricao": "Tenha 3 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 3},
 	"magnata": {"nome": "Magnata", "descricao": "Junte 2000 moedas de uma vez.", "recompensa": 100, "tipo": "progresso", "chave": "moedas", "meta": 2000},
 	"conquistador": {"nome": "Conquistador", "descricao": "Capture 10 bases neutras no total.", "recompensa": 50, "tipo": "estat", "chave": "bases_capturadas", "meta": 10},
 	"explorador": {"nome": "Explorador", "descricao": "Desbloqueie os 6 mapas.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 6},
 	"cacador_rainha": {"nome": "Caçador da Rainha", "descricao": "Derrote a Rainha da Colmeia no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "rainha_derrotados", "meta": 1},
 	"destruidor_titas": {"nome": "Destruidor de Titãs", "descricao": "Derrote o Titã de Aço no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "tita_derrotados", "meta": 1},
 	"campeao_torneio": {"nome": "Campeão do Torneio", "descricao": "Vença as 5 rodadas do Torneio.", "recompensa": 50, "tipo": "progresso", "chave": "torneios_vencidos", "meta": 1},
-	# Conquista nova da v10: vencer o Boss Rush (os 3 chefes em
-	# sequência) dá a conquista "Caçador de Chefes Lendário".
-	"cacador_lendario": {"nome": "Caçador de Chefes Lendário", "descricao": "Vença o Boss Rush: derrote os 3 chefes em sequência.", "recompensa": 50, "tipo": "progresso", "chave": "boss_rush_vencidos", "meta": 1},
+	# Conquista da v10, atualizada na v11: vencer o Boss Rush (os
+	# 5 chefes em sequência) dá a conquista "Caçador de Chefes
+	# Lendário". Quem já tinha a conquista (quando eram 3 chefes)
+	# mantém — o id e o contador são os mesmos.
+	"cacador_lendario": {"nome": "Caçador de Chefes Lendário", "descricao": "Vença o Boss Rush: derrote os 5 chefes em sequência.", "recompensa": 50, "tipo": "progresso", "chave": "boss_rush_vencidos", "meta": 1},
+	# Conquistas novas da v11 (+50 moedas cada): total passa a 18.
+	# "Colecionador" (5 naves) é retroativa: quem já tem 5 naves
+	# desbloqueia ao abrir o jogo (verificar_conquistas no load).
+	"colecionador_5": {"nome": "Colecionador", "descricao": "Tenha 5 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 5},
+	"guardiao": {"nome": "Guardião", "descricao": "Vença a Sobrevivência 2P cooperativo.", "recompensa": 50, "tipo": "progresso", "chave": "sobrevivencia_2p_vencidas", "meta": 1},
+	"rei_torneio_2p": {"nome": "Rei do Torneio 2P", "descricao": "Vença o Torneio Versus 2P (melhor de 3).", "recompensa": 50, "tipo": "progresso", "chave": "torneios_versus_vencidos", "meta": 1},
+	"exterminador_chefes": {"nome": "Exterminador de Chefes", "descricao": "Derrote os 5 chefes diferentes (em qualquer modo).", "recompensa": 50, "tipo": "progresso", "chave": "chefes_tipos", "meta": 5},
 }
 
-const ORDEM_CONQUISTAS := ["primeira_vitoria", "veterano", "imparavel", "cacador_chefes", "sobrevivente", "dificil_e_facil", "colecionador", "magnata", "conquistador", "explorador", "cacador_rainha", "destruidor_titas", "campeao_torneio", "cacador_lendario"]
+const ORDEM_CONQUISTAS := ["primeira_vitoria", "veterano", "imparavel", "cacador_chefes", "sobrevivente", "dificil_e_facil", "colecionador", "magnata", "conquistador", "explorador", "cacador_rainha", "destruidor_titas", "campeao_torneio", "cacador_lendario", "colecionador_5", "guardiao", "rei_torneio_2p", "exterminador_chefes"]
 
 ## Torneio / liga (v9): 5 rodadas contra a IA com dificuldade
 ## crescente (rodada 1 Fácil no Mapa 1 ... rodada 5 Difícil no Mapa 5).
@@ -220,6 +252,15 @@ const TORNEIO_RODADAS := [
 	{"mapa": "mapa5", "dificuldade": "dificil"},
 ]
 const TORNEIO_PREMIO := 500
+
+## Torneio versus 2P (v11): melhor de 3 partidas versus no mesmo
+## PC (P1 à esquerda, P2 à direita). Quem vencer 2 partidas é
+## campeão: +200 moedas para a conta (compartilhada) e a conquista
+## "Rei do Torneio 2P". Empate (as duas bases destruídas juntas)
+## não conta ponto e a partida se repete. Sessão só: desistir ou
+## fechar encerra sem prêmio (avisado na tela de intervalo).
+const TORNEIO_VERSUS_PREMIO := 200
+const TORNEIO_VERSUS_VITORIAS := 2
 
 ## Editor de mapa (v9): o jogador monta o mapa personalizado
 ## escolhendo tema, número de bases neutras (0, 2 ou 4), dificuldade
