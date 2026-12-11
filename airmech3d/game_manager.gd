@@ -153,6 +153,21 @@ var torneio_versus_placar_p2: int = 0
 var torneio_versus_empate: bool = false
 var torneio_versus_campeao: int = 0
 var torneios_versus_vencidos: int = 0
+# Defesa da Base (v12): recorde de ondas sobrevividas (persistido).
+# As ondas da partida atual vivem em ondas_sobrevividas, como no
+# Sobrevivência (+20 moedas por onda no terminar()).
+var defesa_recorde: int = 0
+# Missões da História (v12): capítulo atual da partida (1-5),
+# maior capítulo desbloqueado e capítulos já concluídos
+# (persistidos). missao_motivo_falha explica a derrota na tela de
+# fim; missao_primeira_vitoria marca se a recompensa cheia entrou.
+var missao_capitulo: int = 1
+var missao_desbloqueado: int = 1
+var missoes_concluidas: Array[int] = []
+var missao_motivo_falha: String = ""
+var missao_primeira_vitoria: bool = false
+# Tropas inimigas destruídas na partida (v12): objetivo do Cap. 2.
+var tropas_inimigas_derrotadas: int = 0
 # Dificuldade da partida atual (v9): quando não está vazia, vale
 # para a batalha em curso (rodada do torneio ou mapa personalizado)
 # sem mudar a dificuldade salva do jogador.
@@ -373,6 +388,10 @@ func _carregar_config() -> void:
 			mapa_personalizado["neutras"] = 2
 		if not Dados.DIFICULDADES.has(String(mapa_personalizado["dificuldade"])):
 			mapa_personalizado["dificuldade"] = "normal"
+		# Defesa da Base e Missões da História (v12, persistidos).
+		defesa_recorde = maxi(0, int(cfg.get_value("progresso", "defesa_recorde", 0)))
+		missao_desbloqueado = clampi(int(cfg.get_value("progresso", "missao_desbloqueado", 1)), 1, Dados.MISSOES_HISTORIA.size())
+		missoes_concluidas = Array(cfg.get_value("progresso", "missoes_concluidas", []), TYPE_INT, "", null)
 	_validar_progresso()
 	verificar_missoes_dia()
 	verificar_desafio_semana()
@@ -445,6 +464,9 @@ func salvar_config() -> void:
 	cfg.set_value("conquistas", "torneios_vencidos", torneios_vencidos)
 	cfg.set_value("conquistas", "boss_rush_vencidos", boss_rush_vencidos)
 	cfg.set_value("personalizado", "mapa", mapa_personalizado)
+	cfg.set_value("progresso", "defesa_recorde", defesa_recorde)
+	cfg.set_value("progresso", "missao_desbloqueado", missao_desbloqueado)
+	cfg.set_value("progresso", "missoes_concluidas", missoes_concluidas)
 	cfg.set_value("progresso", "xp", xp)
 	cfg.set_value("melhorias", "niveis", melhorias)
 	cfg.set_value("desafio", "semana", desafio_semana)
@@ -854,7 +876,7 @@ func hp_mult_mapa() -> float:
 
 ## Intervalo base de spawn da IA (o da campanha, ou 6 s nos outros).
 func intervalo_ia_mapa() -> float:
-	if modo == "campanha":
+	if modo == "campanha" or modo == "missao":
 		return float(Dados.MAPAS.get(mapa_id, Dados.MAPAS["mapa1"])["intervalo_ia"])
 	return 6.0
 
@@ -944,6 +966,70 @@ func encerrar_torneio_versus() -> void:
 ## decididas + 1. Com placar 1 × 1, a próxima é a 3ª (decisiva).
 func partida_torneio_versus() -> int:
 	return torneio_versus_placar_p1 + torneio_versus_placar_p2 + 1
+
+## --- Defesa da Base (v12) ---
+
+## Defesa da Base: ondas infinitas contra a base da esquerda, na
+## Planície, com as bases neutras capturáveis para energia extra.
+func iniciar_defesa() -> void:
+	iniciar_partida("defesa", "mapa1")
+
+## --- Missões da História (v12) ---
+
+## Definição do capítulo (1-5) ou {} fora do intervalo.
+func missao_info(capitulo: int) -> Dictionary:
+	if capitulo < 1 or capitulo > Dados.MISSOES_HISTORIA.size():
+		return {}
+	return Dados.MISSOES_HISTORIA[capitulo - 1]
+
+func missao_capitulo_desbloqueado(capitulo: int) -> bool:
+	return capitulo >= 1 and capitulo <= missao_desbloqueado
+
+func missao_capitulo_concluido(capitulo: int) -> bool:
+	return missoes_concluidas.has(capitulo)
+
+## Começa um capítulo: a batalha é no mapa do capítulo, no modo
+## "missao" (o objetivo é checado na batalha). O diálogo de antes
+## é mostrado pela tela de história (historia_modo missao_antes).
+func iniciar_missao(capitulo: int) -> void:
+	var info := missao_info(capitulo)
+	if info.is_empty():
+		return
+	missao_capitulo = capitulo
+	iniciar_partida("missao", String(info["mapa"]))
+	missao_motivo_falha = ""
+	missao_primeira_vitoria = false
+
+## Progresso atual do objetivo do capítulo em curso (para o HUD):
+## bases capturadas, tropas destruídas, segundos sobrevividos,
+## chefe derrotado (0/1) ou neutras sob seu controle.
+func missao_progresso_atual(neutras_do_jogador: int = 0) -> int:
+	var info := missao_info(missao_capitulo)
+	if info.is_empty():
+		return 0
+	match String(info["tipo"]):
+		"capturar":
+			return neutras_capturadas
+		"derrotar_tropas":
+			return tropas_inimigas_derrotadas
+		"sobreviver":
+			return int(tempo_partida)
+		"capturar_todas":
+			return neutras_do_jogador
+	return 0
+
+## Texto do objetivo com o progresso (HUD da missão).
+func missao_objetivo_texto(neutras_do_jogador: int = 0) -> String:
+	var info := missao_info(missao_capitulo)
+	if info.is_empty():
+		return ""
+	var meta := int(info["meta"])
+	if String(info["tipo"]) == "sobreviver":
+		var falta := maxi(0, meta - int(tempo_partida))
+		return "OBJETIVO: %s  •  faltam %d:%02d" % [String(info["objetivo"]), falta / 60, falta % 60]
+	if String(info["tipo"]) == "derrotar_chefe":
+		return "OBJETIVO: %s" % String(info["objetivo"])
+	return "OBJETIVO: %s  •  %d / %d" % [String(info["objetivo"]), mini(missao_progresso_atual(neutras_do_jogador), meta), meta]
 
 ## --- Mapa personalizado (v9) ---
 
@@ -1079,6 +1165,13 @@ func redefinir_progresso() -> void:
 	torneio_versus_empate = false
 	torneio_versus_campeao = 0
 	torneios_versus_vencidos = 0
+	defesa_recorde = 0
+	missao_capitulo = 1
+	missao_desbloqueado = 1
+	missoes_concluidas = []
+	missao_motivo_falha = ""
+	missao_primeira_vitoria = false
+	tropas_inimigas_derrotadas = 0
 	dificuldade_override = ""
 	mapa_personalizado = {"tema": "planicie", "neutras": 2, "dificuldade": "normal", "colina": false}
 	fim_por_colina = false
@@ -1193,6 +1286,7 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = f
 	bases_inimigo = 1
 	ultimo_resultado = ""
 	neutras_capturadas = 0
+	tropas_inimigas_derrotadas = 0
 	moedas_ganhas = 0
 	desbloqueou_mapa = ""
 	xp_ganho_partida = 0
@@ -1301,6 +1395,23 @@ func terminar(resultado: String) -> void:
 		if vitoria and boss_rush_derrotados >= Dados.ORDEM_CHEFES.size():
 			moedas_ganhas += Dados.BOSS_RUSH_PREMIO
 			boss_rush_vencidos += 1
+	elif modo == "defesa":
+		# Defesa da Base (v12): +20 por onda sobrevivida; o recorde
+		# de ondas fica salvo para a tela de fim e o HUD.
+		moedas_ganhas = Dados.DEFESA_MOEDAS_POR_ONDA * ondas_sobrevividas
+		defesa_recorde = maxi(defesa_recorde, ondas_sobrevividas)
+	elif modo == "missao":
+		# Missões da História (v12): +150 na primeira vitória do
+		# capítulo, +30 ao repetir; derrota paga o consolo de sempre.
+		# Vencer desbloqueia o próximo capítulo.
+		if vitoria:
+			missao_primeira_vitoria = not missoes_concluidas.has(missao_capitulo)
+			moedas_ganhas = Dados.MISSAO_RECOMPENSA_PRIMEIRA if missao_primeira_vitoria else Dados.MISSAO_RECOMPENSA_REPETIR
+			if missao_primeira_vitoria:
+				missoes_concluidas.append(missao_capitulo)
+			missao_desbloqueado = clampi(maxi(missao_desbloqueado, missao_capitulo + 1), 1, Dados.MISSOES_HISTORIA.size())
+		else:
+			moedas_ganhas = MOEDAS_DERROTA
 	else:
 		# Recompensa em moedas: vitória 100 / derrota 25 + 15 por base
 		# neutra capturada na partida.
@@ -1344,7 +1455,10 @@ func terminar(resultado: String) -> void:
 	else:
 		estatisticas["derrotas"] = int(estatisticas.get("derrotas", 0)) + 1
 		estatisticas["sequencia_atual"] = 0
-	estatisticas["melhor_onda"] = maxi(int(estatisticas.get("melhor_onda", 0)), ondas_sobrevividas)
+	# melhor_onda é o recorde do Sobrevivência (conquista
+	# "Sobrevivente"): a Defesa tem recorde próprio (defesa_recorde).
+	if modo == "sobrevivencia":
+		estatisticas["melhor_onda"] = maxi(int(estatisticas.get("melhor_onda", 0)), ondas_sobrevividas)
 	estatisticas["moedas_totais"] = int(estatisticas.get("moedas_totais", 0)) + moedas_ganhas
 	estatisticas["bases_capturadas"] = int(estatisticas.get("bases_capturadas", 0)) + neutras_capturadas
 	# Missões diárias: vitória conta em qualquer modo; neutras contam

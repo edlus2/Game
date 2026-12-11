@@ -529,6 +529,17 @@ func atualizar() -> void:
 				_rotulo_onda.text = "PREPARO — PRÓXIMO CHEFE EM %ds" % int(ceil(batalha.tempo_preparo))
 			else:
 				_rotulo_onda.text = "BOSS RUSH  •  CHEFE %d / %d" % [maxi(1, Jogo.boss_rush_derrotados + 1), Dados.ORDEM_CHEFES.size()]
+		elif Jogo.modo == "defesa":
+			# Defesa da Base (v12): onda atual e recorde salvo.
+			_rotulo_onda.visible = true
+			if batalha.em_preparo:
+				_rotulo_onda.text = "DEFESA  •  PREPARO — ONDA %d EM %ds  •  RECORDE %d" % [batalha.onda_atual + 1, int(ceil(batalha.tempo_preparo)), Jogo.defesa_recorde]
+			else:
+				_rotulo_onda.text = "DEFESA DA BASE  •  ONDA %d  •  RECORDE %d" % [batalha.onda_atual, Jogo.defesa_recorde]
+		elif Jogo.modo == "missao":
+			# Missões da História (v12): objetivo e progresso no topo.
+			_rotulo_onda.visible = true
+			_rotulo_onda.text = Jogo.missao_objetivo_texto(batalha.neutras_do_jogador())
 		elif Jogo.modo == "torneio_versus":
 			# Torneio versus 2P (v11): placar da melhor de 3 no topo.
 			_rotulo_onda.visible = true

@@ -571,6 +571,10 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 		Efeitos.impacto(pai, global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono])
 	if hp <= 0.0:
 		_morto = true
+		# Missões da História (v12): o Cap. 2 conta as tropas
+		# inimigas destruídas na partida.
+		if dono == 1:
+			Jogo.tropas_inimigas_derrotadas += 1
 		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono])
 		Sons.tocar("explosao")
 		morreu.emit(self)

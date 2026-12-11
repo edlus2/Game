@@ -62,6 +62,14 @@ const TEMAS := {
 		"terra": Color(0.28, 0.24, 0.15), "chao": Color(0.09, 0.2, 0.12),
 		"claro_altura": Color(0.22, 0.38, 0.2), "amp": 1.1,
 	},
+	# Estação Orbital (v12): chão de metal escuro com estradas
+	# claras (pistas com luzes nas decorações), relevo quase plano
+	# (é o piso da estação) e céu espacial (efeitos.gd).
+	"orbital": {
+		"grama": Color(0.16, 0.18, 0.24), "grama_clara": Color(0.24, 0.27, 0.35),
+		"terra": Color(0.45, 0.5, 0.6), "chao": Color(0.05, 0.06, 0.1),
+		"claro_altura": Color(0.4, 0.45, 0.55), "amp": 0.35,
+	},
 }
 
 static var tema_atual: String = "planicie"
@@ -222,6 +230,15 @@ static func decoracoes(quantidade: int = 26) -> Node3D:
 			continue
 		var y := altura(x, z)
 		match tema_atual:
+			# Estação Orbital (v12): torres de antena, painéis
+			# solares e luzes de pista no piso de metal.
+			"orbital":
+				if colocadas % 3 == 0:
+					raiz.add_child(_antena_orbital(Vector3(x, y, z), rng.randf_range(1.0, 1.6)))
+				elif colocadas % 3 == 1:
+					raiz.add_child(_painel_solar(Vector3(x, y, z), rng.randf_range(0.9, 1.4)))
+				else:
+					raiz.add_child(_luz_pista(Vector3(x, y, z), rng.randf_range(0.9, 1.3)))
 			# Pântano (v10): poças com brilho, árvores retorcidas e
 			# ruínas afundadas (meio enterradas no lodo).
 			"pantano":
@@ -483,4 +500,82 @@ static func _brasa(pos: Vector3, escala: float) -> Node3D:
 	mi.rotation.z = -0.2
 	mi.material_override = fogo
 	n.add_child(mi)
+	return n
+
+## Estação Orbital (v12): torre de antena — mastro de metal com
+## prato (cone invertido) e luz vermelha piscante no topo (emissiva).
+static func _antena_orbital(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	var metal := _mat(Color(0.55, 0.6, 0.7), 0.5)
+	var escuro := _mat(Color(0.25, 0.28, 0.35), 0.6)
+	_caixa_no(n, Vector3(1.6, 0.5, 1.6), Vector3(0, 0.25, 0), escuro)
+	_cilindro_no(n, 0.12, 0.2, 4.2, Vector3(0, 2.4, 0), metal)
+	# Prato da antena: cone aberto virado para o céu, inclinado.
+	var prato := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 1.1
+	cone.bottom_radius = 0.15
+	cone.height = 0.7
+	prato.mesh = cone
+	prato.position = Vector3(0.5, 4.2, 0)
+	prato.rotation.z = -0.6
+	prato.material_override = metal
+	n.add_child(prato)
+	var luz_mat := _mat(Color(1.0, 0.2, 0.15), 0.3)
+	(luz_mat as StandardMaterial3D).emission_enabled = true
+	(luz_mat as StandardMaterial3D).emission = Color(1.0, 0.2, 0.15)
+	(luz_mat as StandardMaterial3D).emission_energy_multiplier = 2.0
+	var luz := MeshInstance3D.new()
+	var esf := SphereMesh.new()
+	esf.radius = 0.18
+	esf.height = 0.36
+	luz.mesh = esf
+	luz.position = Vector3(0, 4.65, 0)
+	luz.material_override = luz_mat
+	n.add_child(luz)
+	return n
+
+## Estação Orbital (v12): painel solar azul inclinado num suporte.
+static func _painel_solar(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	var metal := _mat(Color(0.5, 0.55, 0.65), 0.5)
+	var painel := _mat(Color(0.1, 0.25, 0.7), 0.25)
+	(painel as StandardMaterial3D).emission_enabled = true
+	(painel as StandardMaterial3D).emission = Color(0.1, 0.3, 0.9)
+	(painel as StandardMaterial3D).emission_energy_multiplier = 0.5
+	_cilindro_no(n, 0.15, 0.2, 1.6, Vector3(0, 0.8, 0), metal)
+	var placa := MeshInstance3D.new()
+	var caixa := BoxMesh.new()
+	caixa.size = Vector3(3.2, 0.12, 1.8)
+	placa.mesh = caixa
+	placa.position = Vector3(0, 1.9, 0)
+	placa.rotation.x = -0.5
+	placa.material_override = painel
+	n.add_child(placa)
+	return n
+
+## Estação Orbital (v12): luz de pista — poste curto com lâmpada
+## ciano emissiva, marcando o piso de metal da estação.
+static func _luz_pista(pos: Vector3, escala: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.scale = Vector3.ONE * escala
+	var metal := _mat(Color(0.4, 0.45, 0.55), 0.5)
+	_cilindro_no(n, 0.09, 0.12, 1.4, Vector3(0, 0.7, 0), metal)
+	var lamp_mat := _mat(Color(0.2, 0.9, 1.0), 0.3)
+	(lamp_mat as StandardMaterial3D).emission_enabled = true
+	(lamp_mat as StandardMaterial3D).emission = Color(0.2, 0.9, 1.0)
+	(lamp_mat as StandardMaterial3D).emission_energy_multiplier = 2.2
+	var lamp := MeshInstance3D.new()
+	var esf := SphereMesh.new()
+	esf.radius = 0.22
+	esf.height = 0.44
+	lamp.mesh = esf
+	lamp.position = Vector3(0, 1.55, 0)
+	lamp.material_override = lamp_mat
+	n.add_child(lamp)
 	return n

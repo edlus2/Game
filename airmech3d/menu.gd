@@ -115,7 +115,7 @@ func _construir_ui() -> void:
 	rot_patente.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
 	v.add_child(rot_patente)
 	var rodape := Label.new()
-	rodape.text = "Godot 4.6  •  v11  •  RTS / Tower Offense 3D"
+	rodape.text = "Godot 4.6  •  v12  •  RTS / Tower Offense 3D"
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rodape.add_theme_font_size_override("font_size", 14)
 	rodape.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))

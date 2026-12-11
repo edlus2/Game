@@ -48,6 +48,15 @@ func _ready() -> void:
 		# Versus (v7): o título é o vencedor, não "vitória/derrota".
 		titulo.text = "JOGADOR 1 VENCEU!" if Jogo.versus_vencedor == 1 else "JOGADOR 2 VENCEU!"
 		titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if Jogo.versus_vencedor == 1 else Color(1.0, 0.35, 0.25))
+	elif Jogo.modo == "defesa":
+		# Defesa da Base (v12): sempre termina com a base caindo —
+		# o título celebra as ondas sobrevividas e o recorde.
+		titulo.text = "BASE CAIU!"
+		titulo.add_theme_color_override("font_color", Color(1.0, 0.35, 0.25))
+	elif Jogo.modo == "missao":
+		# Missões da História (v12): capítulo cumprido ou falhado.
+		titulo.text = "CAPÍTULO %d CUMPRIDO!" % Jogo.missao_capitulo if vitoria else "CAPÍTULO %d FALHOU" % Jogo.missao_capitulo
+		titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if vitoria else Color(1.0, 0.35, 0.25))
 	else:
 		titulo.text = "VITÓRIA!" if vitoria else "DERROTA"
 		titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if vitoria else Color(1.0, 0.35, 0.25))
@@ -67,6 +76,14 @@ func _ready() -> void:
 			subt.text = "Vocês sobreviveram a %d ondas." % Jogo.ondas_sobrevividas if vitoria else "A base de vocês foi destruída na onda %d." % maxi(1, Jogo.ondas_sobrevividas + 1)
 		else:
 			subt.text = "Você sobreviveu a %d ondas." % Jogo.ondas_sobrevividas if vitoria else "Sua base foi destruída na onda %d." % maxi(1, Jogo.ondas_sobrevividas + 1)
+	elif Jogo.modo == "defesa":
+		# Defesa da Base (v12): ondas sobrevividas e recorde.
+		subt.text = "Você sobreviveu a %d ondas. Recorde: %d ondas." % [Jogo.ondas_sobrevividas, Jogo.defesa_recorde]
+	elif Jogo.modo == "missao":
+		# Missões da História (v12): objetivo cumprido ou o motivo
+		# da falha (a batalha guarda em missao_motivo_falha).
+		var info_m := Jogo.missao_info(Jogo.missao_capitulo)
+		subt.text = "Objetivo cumprido: %s." % String(info_m.get("objetivo", "")) if vitoria else (Jogo.missao_motivo_falha if Jogo.missao_motivo_falha != "" else "O objetivo não foi cumprido: %s." % String(info_m.get("objetivo", "")))
 	elif Jogo.fim_por_colina:
 		# Rei da Colina (v8/v9): a vitória é segurar a colina 60 s,
 		# não destruir a base inimiga.
@@ -78,7 +95,7 @@ func _ready() -> void:
 	conteudo.add_child(subt)
 	var minutos := int(Jogo.tempo_partida) / 60
 	var segundos := int(Jogo.tempo_partida) % 60
-	var modo_txt := "Torneio Versus 2P" if Jogo.modo == "torneio_versus" else ("Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência 2P" if Jogo.modo == "sobrevivencia" and Jogo.dois_jogadores else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else ("Torneio" if Jogo.modo == "torneio" else ("Boss Rush" if Jogo.modo == "boss_rush" else ("Personalizado" if Jogo.modo == "personalizado" else "Batalha Rápida"))))))))))
+	var modo_txt := "Torneio Versus 2P" if Jogo.modo == "torneio_versus" else ("Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência 2P" if Jogo.modo == "sobrevivencia" and Jogo.dois_jogadores else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else ("Torneio" if Jogo.modo == "torneio" else ("Boss Rush" if Jogo.modo == "boss_rush" else ("Defesa da Base" if Jogo.modo == "defesa" else ("Missão da História" if Jogo.modo == "missao" else ("Personalizado" if Jogo.modo == "personalizado" else "Batalha Rápida"))))))))))))
 	var linhas: Array = [
 		"Modo: %s  •  Mapa: %s  •  Dificuldade: %s" % [modo_txt, Jogo.mapa, String(Dados.DIFICULDADES[Jogo.dificuldade_ultima]["nome"]) if Jogo.dificuldade_ultima != "" and Dados.DIFICULDADES.has(Jogo.dificuldade_ultima) else Jogo.nome_dificuldade()],
 		"Tempo de partida: %02d:%02d" % [minutos, segundos],
@@ -96,6 +113,19 @@ func _ready() -> void:
 		linhas.append("Prêmio do campeão: +%d moedas  (saldo: %d)" % [Dados.TORNEIO_VERSUS_PREMIO, Jogo.moedas])
 	if Jogo.modo == "sobrevivencia":
 		linhas.append("Ondas sobrevividas: %d" % Jogo.ondas_sobrevividas)
+	# Defesa da Base (v12): ondas, moedas e recorde.
+	if Jogo.modo == "defesa":
+		linhas.append("Ondas sobrevividas: %d  •  Recorde: %d ondas" % [Jogo.ondas_sobrevividas, Jogo.defesa_recorde])
+	# Missões da História (v12): capítulo, recompensa e próximo.
+	if Jogo.modo == "missao":
+		var info_l := Jogo.missao_info(Jogo.missao_capitulo)
+		linhas.append("Capítulo %d — %s" % [Jogo.missao_capitulo, String(info_l.get("nome", ""))])
+		if vitoria:
+			linhas.append("Recompensa do capítulo: +%d moedas%s" % [Jogo.moedas_ganhas, " (primeira vitória!)" if Jogo.missao_primeira_vitoria else ""])
+			if Jogo.missao_capitulo < Dados.MISSOES_HISTORIA.size():
+				linhas.append("Novo capítulo desbloqueado: Capítulo %d!" % (Jogo.missao_capitulo + 1))
+			else:
+				linhas.append("Você completou todas as Missões da História!")
 	# Torneio (v9): até onde chegou e, se venceu as 5, o prêmio.
 	if Jogo.modo == "torneio":
 		if vitoria and Jogo.torneios_vencidos > 0:
@@ -165,7 +195,7 @@ func _ready() -> void:
 		l.text = String(linha)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 16)
-		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas") or String(linha).begins_with("Missão") or String(linha).begins_with("🏆") or String(linha).begins_with("Destaque") or String(linha).begins_with("XP ganho") or String(linha).begins_with("⭐"):
+		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas") or String(linha).begins_with("Capítulo") or String(linha).begins_with("Recompensa") or String(linha).begins_with("Novo capítulo") or String(linha).begins_with("Você completou") or String(linha).begins_with("Missão") or String(linha).begins_with("🏆") or String(linha).begins_with("Destaque") or String(linha).begins_with("XP ganho") or String(linha).begins_with("⭐"):
 			l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		conteudo.add_child(l)
 	# Sobrevivência vencida (10 ondas): continuar no infinito.
@@ -177,11 +207,19 @@ func _ready() -> void:
 		b_inf.pressed.connect(_ao_continuar_infinito)
 		botoes.add_child(b_inf)
 	var b_novo := Button.new()
-	b_novo.text = "JOGAR NOVAMENTE"
+	b_novo.text = "TENTAR DE NOVO" if (Jogo.modo == "missao" and not vitoria) else "JOGAR NOVAMENTE"
 	b_novo.custom_minimum_size = Vector2(380, 46)
 	b_novo.add_theme_font_size_override("font_size", 19)
 	b_novo.pressed.connect(_ao_jogar_novamente)
 	botoes.add_child(b_novo)
+	# Missões da História (v12): voltar à lista de capítulos.
+	if Jogo.modo == "missao":
+		var b_missoes := Button.new()
+		b_missoes.text = "LISTA DE MISSÕES"
+		b_missoes.custom_minimum_size = Vector2(380, 42)
+		b_missoes.add_theme_font_size_override("font_size", 18)
+		b_missoes.pressed.connect(_ao_lista_missoes)
+		botoes.add_child(b_missoes)
 	var b_loja := Button.new()
 	b_loja.text = "LOJA"
 	b_loja.custom_minimum_size = Vector2(380, 42)
@@ -212,6 +250,16 @@ func _ao_jogar_novamente() -> void:
 		Jogo.iniciar_sobrevivencia_2p()
 	elif Jogo.modo == "personalizado":
 		Jogo.iniciar_personalizado()
+	elif Jogo.modo == "defesa":
+		# Defesa da Base (v12): recomeça da onda 1.
+		Jogo.iniciar_defesa()
+	elif Jogo.modo == "missao":
+		# Missões da História (v12): repete o mesmo capítulo (com o
+		# diálogo de antes de novo).
+		Jogo.iniciar_missao(Jogo.missao_capitulo)
+		Jogo.historia_modo = "missao_antes"
+		get_tree().change_scene_to_file("res://historia.tscn")
+		return
 	else:
 		Jogo.iniciar_partida(Jogo.modo, Jogo.mapa_id)
 	get_tree().change_scene_to_file("res://batalha.tscn")
@@ -226,6 +274,11 @@ func _ao_continuar_infinito() -> void:
 		Jogo.dois_jogadores = true
 		Jogo.sobrevivencia_2p = true
 	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_lista_missoes() -> void:
+	Sons.tocar("clique")
+	Jogo.estado = Jogo.Estado.MENU
+	get_tree().change_scene_to_file("res://missoes.tscn")
 
 func _ao_loja() -> void:
 	Sons.tocar("clique")

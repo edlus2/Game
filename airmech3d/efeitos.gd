@@ -71,6 +71,13 @@ static func criar_ambiente(tema: String = "planicie") -> WorldEnvironment:
 			ceu.sky_horizon_color = Color(0.45, 0.55, 0.4)
 			ceu.ground_bottom_color = Color(0.05, 0.12, 0.07)
 			ceu.ground_horizon_color = Color(0.3, 0.4, 0.28)
+		# Estação Orbital (v12): céu espacial quase preto; as
+		# estrelas e o planeta são objetos 3D (criar_ceu_orbital).
+		"orbital":
+			ceu.sky_top_color = Color(0.01, 0.02, 0.06)
+			ceu.sky_horizon_color = Color(0.05, 0.08, 0.16)
+			ceu.ground_bottom_color = Color(0.01, 0.01, 0.03)
+			ceu.ground_horizon_color = Color(0.04, 0.06, 0.12)
 		_:
 			ceu.sky_top_color = Color(0.25, 0.5, 0.9)
 			ceu.sky_horizon_color = Color(0.6, 0.75, 0.9)
@@ -120,6 +127,11 @@ static func criar_clima(tema: String) -> Node3D:
 			# + névoa flutuando rente ao chão.
 			raiz.add_child(_particulas_clima(300, 1.6, Vector3(0, -14.0, 0), Vector3(70, 8, 15), Color(0.7, 0.85, 1.0), 0.03, 0.05, Vector3.ZERO))
 			raiz.add_child(_particulas_clima(24, 9.0, Vector3(-1.5, 0.0, 0), Vector3(70, 4, 15), Color(0.6, 0.7, 0.55), 0.8, 1.5, Vector3.ZERO))
+		"orbital":
+			# Chuva de meteoros (v12): riscos de luz rápidos e
+			# diagonais cruzando o céu da estação.
+			raiz.add_child(_particulas_clima(26, 1.4, Vector3(-22.0, -16.0, 0), Vector3(70, 10, 15), Color(1.0, 0.85, 0.6), 0.06, 0.12, Vector3.ZERO))
+			raiz.add_child(_particulas_clima(14, 2.0, Vector3(-14.0, -10.0, 0), Vector3(70, 10, 15), Color(0.7, 0.9, 1.0), 0.04, 0.08, Vector3.ZERO))
 		_:
 			pass # Planície: céu limpo, sem clima.
 	return raiz
@@ -258,3 +270,66 @@ static func impacto(pai: Node, pos: Vector3, cor: Color) -> void:
 	p.emitting = true
 	var t := pai.get_tree().create_timer(0.6)
 	t.timeout.connect(p.queue_free)
+
+## Céu da Estação Orbital (v12): planeta grande ao fundo (norte,
+## atrás do campo de batalha) + estrelas emissivas espalhadas.
+## Tudo por código, longe o bastante para nunca entrar na luta.
+static func criar_ceu_orbital() -> Node3D:
+	var raiz := Node3D.new()
+	raiz.name = "CeuOrbital"
+	# Planeta: esfera azul-esverdeada com brilho próprio.
+	var planeta := MeshInstance3D.new()
+	var esf := SphereMesh.new()
+	esf.radius = 55.0
+	esf.height = 110.0
+	esf.radial_segments = 32
+	esf.rings = 16
+	planeta.mesh = esf
+	var mat_p := StandardMaterial3D.new()
+	mat_p.albedo_color = Color(0.15, 0.4, 0.75)
+	mat_p.emission_enabled = true
+	mat_p.emission = Color(0.1, 0.3, 0.65)
+	mat_p.emission_energy_multiplier = 0.55
+	mat_p.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	planeta.material_override = mat_p
+	planeta.position = Vector3(85, 62, -260)
+	raiz.add_child(planeta)
+	# Anel fino ao redor do planeta (torus achatado, inclinado).
+	var anel := MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = 62.0
+	tor.outer_radius = 82.0
+	anel.mesh = tor
+	var mat_a := StandardMaterial3D.new()
+	mat_a.albedo_color = Color(0.75, 0.8, 0.9, 0.7)
+	mat_a.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_a.emission_enabled = true
+	mat_a.emission = Color(0.6, 0.7, 0.9)
+	mat_a.emission_energy_multiplier = 0.5
+	mat_a.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	anel.material_override = mat_a
+	anel.position = planeta.position
+	anel.rotation_degrees = Vector3(72, 0, -18)
+	raiz.add_child(anel)
+	# Estrelas: esferinhas emissivas em posições fixas (semente).
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261211
+	var mat_e := StandardMaterial3D.new()
+	mat_e.albedo_color = Color.WHITE
+	mat_e.emission_enabled = true
+	mat_e.emission = Color.WHITE
+	mat_e.emission_energy_multiplier = 1.6
+	mat_e.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i in range(140):
+		var estrela := MeshInstance3D.new()
+		var e := SphereMesh.new()
+		var r := rng.randf_range(0.35, 0.9)
+		e.radius = r
+		e.height = r * 2.0
+		e.radial_segments = 6
+		e.rings = 3
+		estrela.mesh = e
+		estrela.material_override = mat_e
+		estrela.position = Vector3(rng.randf_range(-320.0, 320.0), rng.randf_range(18.0, 190.0), rng.randf_range(-320.0, -180.0))
+		raiz.add_child(estrela)
+	return raiz

@@ -43,9 +43,16 @@ const NAVES := {
 	# Fortaleza (muito lenta e resistente). Preços iniciais (chute).
 	"relampago": {"nome": "Relâmpago", "preco": 1200, "vel_mult": 1.9, "hp_mult": 0.7, "dano_mult": 1.1, "int_mult": 0.6, "descricao": "Veloz demais, ataque rápido, mas frágil. A nave mais rápida do jogo."},
 	"fortaleza": {"nome": "Fortaleza", "preco": 1500, "vel_mult": 0.4, "hp_mult": 2.5, "dano_mult": 1.3, "int_mult": 1.3, "descricao": "Muito lenta e resistente: a maior blindagem do jogo, dano forte."},
+	# Naves novas da v12: Libélula (metralhadora voadora: muito
+	# rápida, ataque rapidíssimo, frágil) e Mamute (dano devastador
+	# e lento). Os nomes "Vespa"/"Colosso" já existiam na loja
+	# desde a v2, então as novas ganharam nomes próprios.
+	# Preços iniciais (chute).
+	"libelula": {"nome": "Libélula", "preco": 900, "vel_mult": 1.7, "hp_mult": 0.6, "dano_mult": 0.8, "int_mult": 0.45, "descricao": "Metralhadora voadora: veloz e com ataque rapidíssimo, mas frágil."},
+	"mamute": {"nome": "Mamute", "preco": 1800, "vel_mult": 0.5, "hp_mult": 1.6, "dano_mult": 1.8, "int_mult": 1.6, "descricao": "Ataque lento e devastador, muita blindagem. Uma muralha com canhão."},
 }
 
-const ORDEM_NAVES := ["falcao", "trovao", "tita", "vespa", "colosso", "fenix", "sentinela", "relampago", "fortaleza"]
+const ORDEM_NAVES := ["falcao", "trovao", "tita", "vespa", "colosso", "fenix", "sentinela", "relampago", "fortaleza", "libelula", "mamute"]
 
 ## Skins: só mudam as cores (por código) da nave e das tropas do jogador.
 const SKINS := {
@@ -165,12 +172,15 @@ const MAPAS := {
 	"mapa3": {"nome": "Neve", "tema": "neve", "intervalo_ia": 7.0, "hp_mult_inimigo": 1.2, "proximo": "mapa4", "neutras": [Vector2(-20, -6), Vector2(20, 6)]},
 	"mapa4": {"nome": "Vulcão", "tema": "vulcao", "intervalo_ia": 6.0, "hp_mult_inimigo": 1.3, "proximo": "mapa5", "neutras": [Vector2(-22, -6), Vector2(22, 6)]},
 	"mapa5": {"nome": "Selva", "tema": "selva", "intervalo_ia": 5.0, "hp_mult_inimigo": 1.4, "proximo": "mapa6", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
-	# Mapa 6 - Pântano (v10): o mais forte da campanha — IA com
-	# spawn a cada 4,5 s e +50% de HP. Último mapa da campanha.
-	"mapa6": {"nome": "Pântano", "tema": "pantano", "intervalo_ia": 4.5, "hp_mult_inimigo": 1.5, "proximo": "", "neutras": [Vector2(-22, -6), Vector2(22, 6)]},
+	# Mapa 6 - Pântano (v10): IA com spawn a cada 4,5 s e +50% de HP.
+	"mapa6": {"nome": "Pântano", "tema": "pantano", "intervalo_ia": 4.5, "hp_mult_inimigo": 1.5, "proximo": "mapa7", "neutras": [Vector2(-22, -6), Vector2(22, 6)]},
+	# Mapa 7 - Estação Orbital (v12): o mais forte da campanha —
+	# IA com spawn a cada 4 s e +75% de HP. Último mapa: o final
+	# da campanha é vencer este mapa.
+	"mapa7": {"nome": "Estação Orbital", "tema": "orbital", "intervalo_ia": 4.0, "hp_mult_inimigo": 1.75, "proximo": "", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
 }
 
-const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3", "mapa4", "mapa5", "mapa6"]
+const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3", "mapa4", "mapa5", "mapa6", "mapa7"]
 
 ## Sobrevivência (v3): 10 ondas para vencer (depois, infinito).
 const SOBREVIVENCIA_ONDAS_VITORIA := 10
@@ -189,6 +199,83 @@ const MOEDAS_VITORIA_SOBREVIVENCIA := 100
 const BOSS_RUSH_PREPARO := 10.0
 const BOSS_RUSH_MOEDAS_POR_CHEFE := 100
 const BOSS_RUSH_PREMIO := 500
+
+## Defesa da Base (v12): defender só a base da esquerda contra
+## ondas cada vez mais fortes vindas da direita (sem base inimiga
+## para atacar). Cada onda vencida paga +20 moedas; a cada 5 ondas
+## vem um chefe (ciclo dos 5). Acaba quando a base cai; o recorde
+## de ondas fica salvo no config. As bases neutras existem e podem
+## ser capturadas para gerar energia extra.
+const DEFESA_PREPARO := 10.0
+const DEFESA_MOEDAS_POR_ONDA := 20
+
+## Missões da História (v12): 5 capítulos jogáveis com objetivo
+## próprio e diálogo curto antes/depois. Desbloqueiam em sequência;
+## a primeira vitória paga +150 moedas, repetir paga +30. O HUD
+## mostra o objetivo e o progresso durante a missão.
+const MISSAO_RECOMPENSA_PRIMEIRA := 150
+const MISSAO_RECOMPENSA_REPETIR := 30
+const MISSOES_HISTORIA := [
+	{
+		"nome": "Primeiro Contato", "mapa": "mapa1", "tipo": "capturar", "meta": 2,
+		"objetivo": "Capture 2 bases neutras",
+		"antes": [
+			["azul", "Primeiro contato com o exército da General. Antes de atacar, precisamos de bases: capture as duas bases neutras da Planície."],
+			["vermelha", "Meus guardas protegem cada base, Comandante. Venha pegá-las, se conseguir."],
+		],
+		"depois": [
+			["azul", "As duas bases são nossas. A Planície tem um ponto de apoio agora."],
+			["vermelha", "Isso foi só o começo..."],
+		],
+	},
+	{
+		"nome": "Cerco no Deserto", "mapa": "mapa2", "tipo": "derrotar_tropas", "meta": 15,
+		"objetivo": "Destrua 15 tropas inimigas",
+		"antes": [
+			["vermelha", "O Deserto inteiro marcha contra você, Comandante. São tropas demais para contar."],
+			["azul", "Então vou contar do meu jeito: destrua 15 tropas inimigas e o cerco quebra."],
+		],
+		"depois": [
+			["azul", "Quinze tropas destruídas. O cerco do Deserto acabou."],
+			["vermelha", "Você só atrasou o inevitável."],
+		],
+	},
+	{
+		"nome": "Frio e Fogo", "mapa": "mapa3", "tipo": "sobreviver", "meta": 180,
+		"objetivo": "Sobreviva 3 minutos defendendo sua base",
+		"antes": [
+			["azul", "A Neve é o nosso escudo: segure a base por 3 minutos até os reforços chegarem."],
+			["vermelha", "Três minutos é tempo demais, Comandante. Minhas tropas vão derreter esse gelo."],
+		],
+		"depois": [
+			["azul", "Três minutos segurando a base. Os reforços chegaram — a Neve é nossa."],
+		],
+	},
+	{
+		"nome": "A Fúria do Vulcão", "mapa": "mapa4", "tipo": "derrotar_chefe", "meta": 1,
+		"objetivo": "Derrote o Destruidor",
+		"antes": [
+			["vermelha", "O Vulcão esconde a minha maior arma: o Destruidor. Ele vai esmagar a sua frota!"],
+			["azul", "Então o objetivo é um só: derrubar o Destruidor."],
+		],
+		"depois": [
+			["azul", "O Destruidor caiu. O Vulcão não assusta mais ninguém."],
+			["vermelha", "Impossível... ele era invencível!"],
+		],
+	},
+	{
+		"nome": "O Último Bastião", "mapa": "mapa6", "tipo": "capturar_todas", "meta": 2,
+		"objetivo": "Capture todas as bases neutras antes de destruir a base inimiga",
+		"antes": [
+			["azul", "Último bastião, no coração do Pântano. Não basta destruir a base da General: primeiro capture todas as bases neutras, para ela não ter para onde fugir."],
+			["vermelha", "Se destruir a minha base antes de tomar as neutras, meus reforços escapam pela névoa. Escolha bem, Comandante."],
+		],
+		"depois": [
+			["azul", "Todas as bases capturadas e a base inimiga destruída. O Pântano está livre."],
+			["vermelha", "Você venceu esta batalha... mas eu ainda tenho o céu."],
+		],
+	},
+]
 
 ## Missões diárias (v4): as mesmas 3 para todo mundo naquele dia,
 ## resetadas à meia-noite (a data é a chave). tipo "soma" acumula
@@ -220,7 +307,7 @@ const CONQUISTAS := {
 	"colecionador": {"nome": "Colecionador Iniciante", "descricao": "Tenha 3 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 3},
 	"magnata": {"nome": "Magnata", "descricao": "Junte 2000 moedas de uma vez.", "recompensa": 100, "tipo": "progresso", "chave": "moedas", "meta": 2000},
 	"conquistador": {"nome": "Conquistador", "descricao": "Capture 10 bases neutras no total.", "recompensa": 50, "tipo": "estat", "chave": "bases_capturadas", "meta": 10},
-	"explorador": {"nome": "Explorador", "descricao": "Desbloqueie os 6 mapas.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 6},
+	"explorador": {"nome": "Explorador", "descricao": "Desbloqueie os 7 mapas.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 7},
 	"cacador_rainha": {"nome": "Caçador da Rainha", "descricao": "Derrote a Rainha da Colmeia no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "rainha_derrotados", "meta": 1},
 	"destruidor_titas": {"nome": "Destruidor de Titãs", "descricao": "Derrote o Titã de Aço no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "tita_derrotados", "meta": 1},
 	"campeao_torneio": {"nome": "Campeão do Torneio", "descricao": "Vença as 5 rodadas do Torneio.", "recompensa": 50, "tipo": "progresso", "chave": "torneios_vencidos", "meta": 1},
@@ -306,6 +393,9 @@ const MUSICAS := {
 	# Tema do Pântano (v10): lento e misterioso — notas graves e
 	# longas, sem tambor.
 	"pantano": {"nome": "Névoa do Pântano", "notas": [[220.0, 0.9], [196.0, 0.9], [165.0, 0.9], [196.0, 0.9], [220.0, 0.9], [262.0, 0.9], [233.0, 0.9], [196.0, 0.9], [165.0, 1.8], [0.0, 0.9]], "tambor": false},
+	# Tema da Estação Orbital (v12): eletrônica lenta — notas
+	# agudas e espaçadas sobre graves longos, sem tambor.
+	"orbital": {"nome": "Órbita", "notas": [[1318.0, 0.6], [0.0, 0.3], [1046.0, 0.6], [0.0, 0.3], [784.0, 0.9], [880.0, 0.6], [0.0, 0.3], [1046.0, 0.9], [1174.0, 0.6], [0.0, 0.3], [880.0, 0.6], [659.0, 1.2], [0.0, 0.6]], "tambor": false},
 }
 
 const CORES_DONO := {
@@ -334,7 +424,7 @@ const ORDEM_DESAFIOS := ["vencer_dificil", "derrotar_destruidor", "capturar_neut
 ## Cada fala é ["azul"|"vermelha", texto].
 const HISTORIA := {
 	"mapa1": [
-		["azul", "A General Vermelha tomou as seis terras. Começamos aqui, na Planície — a primeira batalha da reconquista."],
+		["azul", "A General Vermelha tomou as sete terras. Começamos aqui, na Planície — a primeira batalha da reconquista."],
 		["vermelha", "Você acha mesmo que vai me parar, Comandante? Minhas bases cobrem todo o mapa."],
 		["azul", "Cada base neutra que eu capturar me deixa mais forte. Vamos lá."],
 	],
@@ -354,19 +444,25 @@ const HISTORIA := {
 		["azul", "A Selva esconde a base da General. Estamos quase lá."],
 		["vermelha", "Tudo ou nada, Comandante. Mas mesmo vencendo aqui, você nunca vai me achar no Pântano."],
 	],
-	# Mapa 6 - Pântano (v10): a General se esconde no pântano; o
-	# final da campanha é vencer este mapa, não o Mapa 5.
+	# Mapa 6 - Pântano (v10): a General se esconde no pântano.
 	"mapa6": [
 		["azul", "O Pântano... a névoa esconde tudo. É aqui que a General se esconde."],
 		["vermelha", "Você me achou. Mas o Pântano é meu — e o mais forte dos meus exércitos está aqui."],
 		["azul", "Então é aqui que a guerra termina. Pelas seis terras!"],
 	],
+	# Mapa 7 - Estação Orbital (v12): a General fugiu para a
+	# estação orbital; o final da campanha é vencer este mapa.
+	"mapa7": [
+		["vermelha", "Você tomou as seis terras, Comandante... mas o céu ainda é meu. A Estação Orbital é a minha última fortaleza!"],
+		["azul", "Então subimos. A guerra termina aqui em cima, General."],
+		["vermelha", "Venha, então. Meus canhões orbitais estão apontados para você."],
+	],
 }
 
-## Final da campanha (v7, atualizado na v10): ao vencer o Mapa 6 -
-## Pântano. Antes era ao vencer o Mapa 5 - Selva.
+## Final da campanha (v7, atualizado na v12): ao vencer o Mapa 7 -
+## Estação Orbital. Antes era ao vencer o Mapa 6 - Pântano.
 const HISTORIA_FINAL := [
-	["azul", "A guerra acabou. As seis terras estão livres!"],
+	["azul", "A guerra acabou. As sete terras — e o céu — estão livres!"],
 	["vermelha", "Você venceu, Comandante... desta vez. Mas eu voltarei."],
 	["azul", "Que venha. O AirMech 3D estará pronto."],
 ]
@@ -379,6 +475,14 @@ static func historia_mapa(id: String) -> Array:
 ## Falas do final da campanha, no mesmo formato.
 static func historia_final() -> Array:
 	return _converter_falas(HISTORIA_FINAL)
+
+## Falas de um capítulo das Missões da História (v12): "antes" ou
+## "depois" da batalha. Capítulo fora do intervalo = [].
+static func historia_missao(capitulo: int, quando: String) -> Array:
+	if capitulo < 1 or capitulo > MISSOES_HISTORIA.size():
+		return []
+	var cap: Dictionary = MISSOES_HISTORIA[capitulo - 1]
+	return _converter_falas(cap.get(quando, []))
 
 static func _converter_falas(pares: Array) -> Array:
 	var out: Array = []

@@ -1,11 +1,54 @@
-# AirMech 3D — v11 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v12 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v11 (local — ainda não enviado)
+## Novidades da v12 (local — ainda não enviado)
+
+- **Mapa 7 - Estação Orbital**: novo tema de campanha — chão de
+  metal escuro com luzes de pista, torres de antena e painéis
+  solares por código, céu estrelado com planeta com anel ao fundo,
+  clima de chuva de meteoros e música própria (eletrônica lenta,
+  "Órbita"). Desbloqueia ao vencer o Mapa 6 - Pântano; IA com
+  spawn a cada 4 s e +75% de HP (a mais forte da campanha). A
+  história ganha a fala da General fugindo para a estação orbital
+  e o final da campanha passa a ser ao vencer o Mapa 7 ("as sete
+  terras — e o céu — estão livres"). Totais: 7 mapas. A conquista
+  "Explorador" agora pede os 7 mapas (quem já tinha mantém).
+- **Novas naves**: Libélula (900 moedas: vel +70%, HP −40%, dano
+  −20%, ataque rapidíssimo — metralhadora voadora) e Mamute (1800
+  moedas: dano +80%, HP +60%, vel −50%, ataque lento e
+  devastador). Os nomes "Vespa"/"Colosso" já existiam na loja
+  desde a v2, então as novas ganharam nomes próprios. Totais: 11
+  naves, 15 tropas. Preços são chute inicial — a testar jogando.
+- **Modo Defesa da Base**: defender só a base da esquerda contra
+  ondas cada vez mais fortes vindas da direita (sem base inimiga
+  para atacar). Cada onda vencida paga +20 moedas; a cada 5 ondas
+  vem um chefe (ciclo dos 5). O jogo acaba quando a base cai; a
+  tela de fim mostra ondas sobrevividas, moedas ganhas e o
+  recorde local (salvo no config). As bases neutras existem e
+  podem ser capturadas para gerar energia extra.
+- **Missões da História**: 5 capítulos jogáveis com objetivo
+  próprio e diálogo curto antes/depois (Comandante Azul × General
+  Vermelha): Cap. 1 "Primeiro Contato" (Planície: capture 2 bases
+  neutras), Cap. 2 "Cerco no Deserto" (Deserto: destrua 15 tropas
+  inimigas), Cap. 3 "Frio e Fogo" (Neve: sobreviva 3 minutos),
+  Cap. 4 "A Fúria do Vulcão" (Vulcão: derrote o Destruidor) e
+  Cap. 5 "O Último Bastião" (Pântano: capture todas as neutras
+  antes de destruir a base inimiga). Capítulos desbloqueiam em
+  sequência; primeira vitória +150 moedas, repetir +30. O HUD
+  mostra o objetivo e o progresso; falhar mostra o motivo e
+  permite tentar de novo.
+- **Página do portfólio atualizada** (repo portfolio_pessoal,
+  envio separado): números da v12 (11 naves / 15 tropas / 7 mapas
+  / 18 conquistas), Defesa da Base e Missões da História nos
+  modos, Libélula e Mamute nas naves, Mapa 7 nos mapas, os 5
+  chefes e selo V12 no hero.
+
+## Novidades da v11
+
 
 - **Novos chefes**: Leviatã do Pântano (HP 900, onda 25 do
   Sobrevivência: a cada 6 s solta uma nuvem de veneno que causa
@@ -294,7 +337,7 @@ completo sem copiar nada.
 | `teste_airmech3d_v6.gd` | teste automatizado v6 (conquistas, melhorias, torretas, co-op, clima/música) |
 | `teste_airmech3d_v7.gd` | teste automatizado v7 (versus, história, desafios semanais, opções, Bombardeiro/Caça) + regressão v6/v5 |
 | `teste_airmech3d_v8.gd` | teste automatizado v8 (Rei da Colina, patente, treino, Rainha/Titã, mini-mapa clicável) + regressão v7/v6 |
-| `teste_airmech3d_v11.gd` | teste automatizado v11 (chefes Leviatã/Ômega, Boss Rush 5 chefes, Antiaérea/Médico, skins animadas, conquistas novas, torneio versus 2P) + regressão v10/v9 |
+| `teste_airmech3d_v12.gd` | teste automatizado v12 (Mapa 7 Estação Orbital, Libélula/Mamute, Defesa da Base, Missões da História) + regressão v11/v10 |
 | `torneio.gd` / `torneio.tscn` | tela de intervalo do torneio (placar, próximo adversário, CONTINUAR/DESISTIR) |
 | `editor.gd` / `editor.tscn` | editor de mapa personalizado (tema, neutras, dificuldade, colina, salvar/carregar) |
 

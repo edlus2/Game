@@ -13,24 +13,24 @@ func _ready() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(centro)
 	var v := VBoxContainer.new()
-	# Compacto (v11): com os 6 mapas abertos são 24 botões + título
-	# + dificuldade em 648 px — botões de 19 px, fonte 11 e
-	# separação 0 (a v10 tinha 23 botões de 21 px e já encostava
-	# no limite; o Torneio Versus 2P exigiu compactar).
+	# Compacto (v11/v12): com os 7 mapas abertos são 28 botões +
+	# título + dificuldade em 648 px — botões de 18 px, fonte 11 e
+	# separação -1 (a v11 tinha 24 botões; o Mapa 7, a Defesa da
+	# Base e as Missões da História exigiram conferir o encaixe).
 	v.add_theme_constant_override("separation", -1)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
 	var titulo := Label.new()
 	titulo.text = "ESCOLHER MODO"
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 24)
+	titulo.add_theme_font_size_override("font_size", 18)
 	titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(titulo)
 	# Seletor de dificuldade da IA.
 	var rot_dif := Label.new()
 	rot_dif.text = "DIFICULDADE DA IA"
 	rot_dif.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rot_dif.add_theme_font_size_override("font_size", 14)
+	rot_dif.add_theme_font_size_override("font_size", 11)
 	rot_dif.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	v.add_child(rot_dif)
 	var linha_dif := HBoxContainer.new()
@@ -44,8 +44,8 @@ func _ready() -> void:
 		b.toggle_mode = true
 		b.button_group = grupo
 		b.button_pressed = Jogo.dificuldade == id
-		b.custom_minimum_size = Vector2(150, 24)
-		b.add_theme_font_size_override("font_size", 13)
+		b.custom_minimum_size = Vector2(150, 18)
+		b.add_theme_font_size_override("font_size", 11)
 		var did: String = id
 		b.pressed.connect(func() -> void: _ao_dificuldade(did))
 		linha_dif.add_child(b)
@@ -94,6 +94,11 @@ func _ready() -> void:
 	# outro — os 5 chefes. Vencer os 5 paga +500 moedas e a
 	# conquista "Caçador de Chefes Lendário".
 	v.add_child(_botao("BOSS RUSH  —  5 CHEFES EM SEQUÊNCIA", true, _ao_boss_rush))
+	# Defesa da Base (v12): ondas infinitas contra a sua base,
+	# chefe a cada 5 ondas, recorde salvo.
+	v.add_child(_botao("DEFESA DA BASE  —  ONDAS INFINITAS, RECORDE %d" % Jogo.defesa_recorde, true, _ao_defesa))
+	# Missões da História (v12): 5 capítulos com objetivo próprio.
+	v.add_child(_botao("MISSÕES DA HISTÓRIA  —  5 CAPÍTULOS COM OBJETIVO", true, _ao_missoes))
 	# Editor de mapa (v9): monte um mapa personalizado (tema,
 	# bases neutras, dificuldade e colina) e jogue contra a IA.
 	v.add_child(_botao("EDITOR DE MAPA  —  MONTE SEU MAPA E JOGUE", true, _ao_editor))
@@ -102,8 +107,11 @@ func _ready() -> void:
 func _botao(texto: String, habilitado: bool, acao: Callable) -> Button:
 	var b := Button.new()
 	b.text = texto
-	b.custom_minimum_size = Vector2(520, 18)
-	b.add_theme_font_size_override("font_size", 11)
+	# Compacto (v12): 15 px para os 28 botões caberem em 648 px
+	# com todos os mapas abertos (medido no teste v12: com 18 px o
+	# VOLTAR caía em y=699, fora da janela).
+	b.custom_minimum_size = Vector2(520, 15)
+	b.add_theme_font_size_override("font_size", 10)
 	b.disabled = not habilitado
 	if habilitado and acao.is_valid():
 		b.pressed.connect(acao)
@@ -176,6 +184,15 @@ func _ao_boss_rush() -> void:
 	Sons.tocar("clique")
 	Jogo.iniciar_boss_rush()
 	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_defesa() -> void:
+	Sons.tocar("clique")
+	Jogo.iniciar_defesa()
+	get_tree().change_scene_to_file("res://batalha.tscn")
+
+func _ao_missoes() -> void:
+	Sons.tocar("clique")
+	get_tree().change_scene_to_file("res://missoes.tscn")
 
 func _ao_editor() -> void:
 	Sons.tocar("clique")

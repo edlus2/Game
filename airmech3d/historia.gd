@@ -33,6 +33,12 @@ func _ready() -> void:
 	if Jogo.historia_modo == "final":
 		titulo.text = "A GUERRA ACABOU"
 		_falas = Dados.historia_final()
+	elif Jogo.historia_modo == "missao_antes" or Jogo.historia_modo == "missao_depois":
+		# Missões da História (v12): diálogo do capítulo, antes ou
+		# depois da batalha.
+		var info := Jogo.missao_info(Jogo.missao_capitulo)
+		titulo.text = "CAPÍTULO %d — %s" % [Jogo.missao_capitulo, String(info.get("nome", "")).to_upper()]
+		_falas = Dados.historia_missao(Jogo.missao_capitulo, "antes" if Jogo.historia_modo == "missao_antes" else "depois")
 	else:
 		titulo.text = "A HISTÓRIA CONTINUA"
 		_falas = Dados.historia_mapa(Jogo.historia_mapa)
@@ -133,7 +139,7 @@ func _mostrar_fala(i: int) -> void:
 	_rotulo_fala.text = "%s:\n“%s”" % [String(f["quem"]), String(f["texto"])]
 	_retrato_azul.modulate = Color(1, 1, 1, 1) if String(f["quem"]) == "Comandante Azul" else Color(1, 1, 1, 0.35)
 	_retrato_vermelha.modulate = Color(1, 1, 1, 1) if String(f["quem"]) == "General Vermelha" else Color(1, 1, 1, 0.35)
-	_botao_proximo.text = "VER RESULTADO ▸" if (Jogo.historia_modo == "final" and i >= _falas.size() - 1) else ("COMEÇAR A BATALHA ▸" if i >= _falas.size() - 1 else "CONTINUAR ▸")
+	_botao_proximo.text = "VER RESULTADO ▸" if ((Jogo.historia_modo == "final" or Jogo.historia_modo == "missao_depois") and i >= _falas.size() - 1) else ("COMEÇAR A BATALHA ▸" if i >= _falas.size() - 1 else "CONTINUAR ▸")
 
 func _ao_proximo() -> void:
 	Sons.tocar("clique")
@@ -147,7 +153,7 @@ func _ao_pular() -> void:
 	_avancar()
 
 func _avancar() -> void:
-	if Jogo.historia_modo == "final":
+	if Jogo.historia_modo == "final" or Jogo.historia_modo == "missao_depois":
 		get_tree().change_scene_to_file("res://fim.tscn")
 	else:
 		get_tree().change_scene_to_file("res://batalha.tscn")
