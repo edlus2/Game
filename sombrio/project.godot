@@ -1,6 +1,10 @@
 ; Engine configuration file.
-; SOMBRIO — RPG de fantasia sombria em pixel art desenhado por código, Godot 4.6.
-; Jogo ORIGINAL inspirado no estilo do NOSTRA (sem copiar nomes, textos ou assets).
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
 config_version=5
 
@@ -18,8 +22,6 @@ Sons="*res://sons.gd"
 
 [display]
 
-window/size/viewport_width=1152
-window/size/viewport_height=648
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
