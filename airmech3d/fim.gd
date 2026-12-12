@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_child(fundo)
 	var vitoria_inicial := Jogo.ultimo_resultado == "vitoria"
 	_celebrando = vitoria_inicial or (Jogo.versus and Jogo.versus_vencedor > 0) or (Jogo.modo == "torneio_versus" and Jogo.torneio_versus_campeao > 0)
-	if Jogo.modo == "defesa":
+	if Jogo.modo == "defesa" or Jogo.modo == "onda":
 		_celebrando = false # A base caiu: tratamento dramático.
 	if not _celebrando and Jogo.ultimo_resultado != "empate":
 		_overlay_derrota = ColorRect.new()
@@ -81,11 +81,15 @@ func _ready() -> void:
 		# Versus (v7): o título é o vencedor, não "vitória/derrota".
 		titulo.text = "JOGADOR 1 VENCEU!" if Jogo.versus_vencedor == 1 else "JOGADOR 2 VENCEU!"
 		titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if Jogo.versus_vencedor == 1 else Color(1.0, 0.35, 0.25))
-	elif Jogo.modo == "defesa":
-		# Defesa da Base (v12): sempre termina com a base caindo —
-		# o título celebra as ondas sobrevividas e o recorde.
+	elif Jogo.modo == "defesa" or Jogo.modo == "onda":
+		# Defesa (v12) / Onda (v23): sempre termina com a base
+		# caindo — o título celebra as ondas e o recorde.
 		titulo.text = "BASE CAIU!"
 		titulo.add_theme_color_override("font_color", Color(1.0, 0.35, 0.25))
+	elif Jogo.modo == "labirinto":
+		var numero_fase := Dados.ORDEM_MAPAS.find(Jogo.mapa_id) + 1
+		titulo.text = "FASE %d VENCIDA!" % numero_fase if vitoria else "FASE %d — DERROTA" % numero_fase
+		titulo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if vitoria else Color(1.0, 0.35, 0.25))
 	elif Jogo.modo == "missao":
 		# Missões da História (v12): capítulo cumprido ou falhado.
 		titulo.text = "CAPÍTULO %d CUMPRIDO!" % Jogo.missao_capitulo if vitoria else "CAPÍTULO %d FALHOU" % Jogo.missao_capitulo
@@ -124,6 +128,18 @@ func _ready() -> void:
 			subt.text = "Vocês sobreviveram a %d ondas." % Jogo.ondas_sobrevividas if vitoria else "A base de vocês foi destruída na onda %d." % maxi(1, Jogo.ondas_sobrevividas + 1)
 		else:
 			subt.text = "Você sobreviveu a %d ondas." % Jogo.ondas_sobrevividas if vitoria else "Sua base foi destruída na onda %d." % maxi(1, Jogo.ondas_sobrevividas + 1)
+	elif Jogo.modo == "onda":
+		# Onda (v23): ondas vencidas, chefes e recorde salvo.
+		subt.text = "Você venceu %d onda(s) e derrotou %d chefe(s). Recorde: %d ondas." % [Jogo.ondas_sobrevividas, Jogo.chefes_derrotados_partida, Jogo.onda_recorde]
+	elif Jogo.modo == "labirinto":
+		if vitoria and Jogo.mapa_id == "mapa9":
+			subt.text = "Você completou o Labirinto inteiro: as 9 fases vencidas!"
+		elif vitoria and Jogo.desbloqueou_mapa != "":
+			subt.text = "Nova fase liberada no Labirinto: %s!" % String(Dados.MAPAS[Jogo.desbloqueou_mapa]["nome"])
+		elif vitoria:
+			subt.text = "Fase vencida de novo. O caminho do Labirinto continua aberto."
+		else:
+			subt.text = "A fase continua aberta no Labirinto: tente de novo."
 	elif Jogo.modo == "defesa":
 		# Defesa da Base (v12; 2P na v15): ondas e recorde do formato.
 		if Jogo.defesa_2p:
@@ -146,7 +162,7 @@ func _ready() -> void:
 	conteudo.add_child(subt)
 	var minutos := int(Jogo.tempo_partida) / 60
 	var segundos := int(Jogo.tempo_partida) % 60
-	var modo_txt := "Bandeira Versus 2P" if Jogo.modo == "bandeira" and Jogo.bandeira_versus else ("Torneio Versus 2P" if Jogo.modo == "torneio_versus" else ("Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência 2P" if Jogo.modo == "sobrevivencia" and Jogo.dois_jogadores else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else ("Torneio" if Jogo.modo == "torneio" else ("Boss Rush" if Jogo.modo == "boss_rush" else ("Defesa da Base 2P" if Jogo.modo == "defesa" and Jogo.defesa_2p else ("Defesa da Base" if Jogo.modo == "defesa" else ("Missão da História" if Jogo.modo == "missao" else ("Bandeira 2P" if Jogo.modo == "bandeira" and Jogo.bandeira_2p else ("Captura a Bandeira" if Jogo.modo == "bandeira" else ("Personalizado" if Jogo.modo == "personalizado" else "Batalha Rápida"))))))))))))))))
+	var modo_txt := "Livre" if Jogo.modo == "livre" else ("Labirinto" if Jogo.modo == "labirinto" else ("Onda" if Jogo.modo == "onda" else ("Bandeira Versus 2P" if Jogo.modo == "bandeira" and Jogo.bandeira_versus else ("Torneio Versus 2P" if Jogo.modo == "torneio_versus" else ("Versus" if Jogo.versus else ("Campanha" if Jogo.modo == "campanha" else ("Sobrevivência 2P" if Jogo.modo == "sobrevivencia" and Jogo.dois_jogadores else ("Sobrevivência" if Jogo.modo == "sobrevivencia" else ("Cooperativo" if Jogo.modo == "cooperativo" else ("Rei da Colina" if Jogo.modo == "colina" else ("Treino" if Jogo.modo == "treino" else ("Torneio" if Jogo.modo == "torneio" else ("Boss Rush" if Jogo.modo == "boss_rush" else ("Defesa da Base 2P" if Jogo.modo == "defesa" and Jogo.defesa_2p else ("Defesa da Base" if Jogo.modo == "defesa" else ("Missão da História" if Jogo.modo == "missao" else ("Bandeira 2P" if Jogo.modo == "bandeira" and Jogo.bandeira_2p else ("Captura a Bandeira" if Jogo.modo == "bandeira" else ("Personalizado" if Jogo.modo == "personalizado" else "Batalha Rápida")))))))))))))))))))
 	var linhas: Array = [
 		"Modo: %s  •  Mapa: %s  •  Dificuldade: %s" % [modo_txt, Jogo.mapa, String(Dados.DIFICULDADES[Jogo.dificuldade_ultima]["nome"]) if Jogo.dificuldade_ultima != "" and Dados.DIFICULDADES.has(Jogo.dificuldade_ultima) else Jogo.nome_dificuldade()],
 		"Tempo de partida: %02d:%02d" % [minutos, segundos],
@@ -165,6 +181,12 @@ func _ready() -> void:
 		linhas.append("Prêmio do campeão: +%d moedas  (saldo: %d)" % [Dados.TORNEIO_VERSUS_PREMIO, Jogo.moedas])
 	if Jogo.modo == "sobrevivencia":
 		linhas.append("Ondas sobrevividas: %d" % Jogo.ondas_sobrevividas)
+	# Onda (v23): ondas, chefes e recorde.
+	if Jogo.modo == "onda":
+		linhas.append("Ondas vencidas: %d  •  Chefes derrotados: %d  •  Recorde: %d ondas" % [Jogo.ondas_sobrevividas, Jogo.chefes_derrotados_partida, Jogo.onda_recorde])
+	# Labirinto (v23): progresso das fases.
+	if Jogo.modo == "labirinto":
+		linhas.append("Labirinto: %d de 9 fases vencidas" % Jogo.fases_labirinto_vencidas_qtd())
 	# Defesa da Base (v12): ondas, moedas e recorde.
 	if Jogo.modo == "defesa":
 		linhas.append("Ondas sobrevividas: %d  •  Recorde%s: %d ondas" % [Jogo.ondas_sobrevividas, " 2P" if Jogo.defesa_2p else "", Jogo.defesa_recorde_atual()])
@@ -230,9 +252,9 @@ func _ready() -> void:
 	var partidas := int(e.get("partidas", 0))
 	var vitorias := int(e.get("vitorias", 0))
 	linhas.append("Partidas: %d  •  Vitórias: %d  •  Derrotas: %d" % [partidas, vitorias, int(e.get("derrotas", 0))])
-	linhas.append("Recorde: melhor onda %d  •  sequência de %d vitórias" % [int(e.get("melhor_onda", 0)), int(e.get("melhor_sequencia", 0))])
+	linhas.append("Recorde do Onda: %d ondas  •  sequência de %d vitórias" % [Jogo.onda_recorde, int(e.get("melhor_sequencia", 0))])
 	if Jogo.desbloqueou_mapa != "":
-		linhas.append("Novo mapa desbloqueado: %s!" % String(Dados.MAPAS[Jogo.desbloqueou_mapa]["nome"]))
+		linhas.append("Nova fase do Labirinto liberada: %s!" % String(Dados.MAPAS[Jogo.desbloqueou_mapa]["nome"]))
 	# Missões diárias cumpridas nesta partida (recompensa já entrou).
 	for id in Jogo.missoes_cumpridas_partida:
 		var d: Dictionary = Dados.MISSOES[id]
@@ -266,7 +288,7 @@ func _ready() -> void:
 		l.text = String(linha)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 14 if (String(linha).begins_with("•") or String(linha).begins_with("XP:")) else 16)
-		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas") or String(linha).begins_with("Capítulo") or String(linha).begins_with("Recompensa") or String(linha).begins_with("Novo capítulo") or String(linha).begins_with("Você completou") or String(linha).begins_with("Missão") or String(linha).begins_with("🏆") or String(linha).begins_with("Destaque") or String(linha).begins_with("XP ganho") or String(linha).begins_with("•") or String(linha).begins_with("XP:") or String(linha).begins_with("⭐"):
+		if String(linha).begins_with("Moedas") or String(linha).begins_with("Nova fase") or String(linha).begins_with("Labirinto:") or String(linha).begins_with("Ondas") or String(linha).begins_with("Capítulo") or String(linha).begins_with("Recompensa") or String(linha).begins_with("Novo capítulo") or String(linha).begins_with("Você completou") or String(linha).begins_with("Missão") or String(linha).begins_with("🏆") or String(linha).begins_with("Destaque") or String(linha).begins_with("XP ganho") or String(linha).begins_with("•") or String(linha).begins_with("XP:") or String(linha).begins_with("⭐"):
 			l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		l.modulate.a = 0.0
 		caixa_stats.add_child(l)
@@ -300,8 +322,20 @@ func _ready() -> void:
 		b_inf.add_theme_font_size_override("font_size", 19)
 		b_inf.pressed.connect(_ao_continuar_infinito)
 		botoes.add_child(b_inf)
+	# Labirinto (v23): vitória com próxima fase ganha o botão direto.
+	if Jogo.modo == "labirinto" and vitoria and String(Dados.MAPAS[Jogo.mapa_id]["proximo"]) != "":
+		var b_proxima := Button.new()
+		b_proxima.name = "BotaoProximaFase"
+		b_proxima.text = "PRÓXIMA FASE"
+		EstiloVisual.aplicar_icone(b_proxima, "avancar", 20)
+		b_proxima.custom_minimum_size = Vector2(380, 44)
+		EstiloVisual.aplicar_variante(b_proxima, "dourado")
+		b_proxima.add_theme_font_size_override("font_size", 20)
+		b_proxima.pressed.connect(_ao_proxima_fase)
+		botoes.add_child(b_proxima)
 	var b_novo := Button.new()
-	b_novo.text = "TENTAR DE NOVO" if (Jogo.modo == "missao" and not vitoria) else "JOGAR NOVAMENTE"
+	b_novo.name = "BotaoJogarNovamente"
+	b_novo.text = "TENTAR DE NOVO" if ((Jogo.modo == "missao" or Jogo.modo == "labirinto") and not vitoria) else "JOGAR NOVAMENTE"
 	EstiloVisual.aplicar_icone(b_novo, "jogar", 20)
 	b_novo.custom_minimum_size = Vector2(380, 40)
 	EstiloVisual.aplicar_variante(b_novo, "primario")
@@ -318,6 +352,7 @@ func _ready() -> void:
 		b_missoes.pressed.connect(_ao_lista_missoes)
 		botoes.add_child(b_missoes)
 	var b_loja := Button.new()
+	b_loja.name = "BotaoLojaFim"
 	b_loja.text = "LOJA"
 	EstiloVisual.aplicar_icone(b_loja, "loja", 20)
 	b_loja.custom_minimum_size = Vector2(380, 38)
@@ -325,6 +360,7 @@ func _ready() -> void:
 	b_loja.pressed.connect(_ao_loja)
 	botoes.add_child(b_loja)
 	var b_menu := Button.new()
+	b_menu.name = "BotaoMenuFim"
 	b_menu.text = "MENU PRINCIPAL"
 	EstiloVisual.aplicar_icone(b_menu, "voltar", 20)
 	b_menu.custom_minimum_size = Vector2(380, 38)
@@ -394,8 +430,31 @@ func _unhandled_input(evento: InputEvent) -> void:
 			KEY_ESCAPE:
 				_ao_menu()
 
+func _ao_proxima_fase() -> void:
+	Sons.tocar("clique")
+	# Labirinto (v23): direto para a próxima fase, com a história.
+	var proxima := String(Dados.MAPAS[Jogo.mapa_id]["proximo"])
+	if proxima == "":
+		return
+	Jogo.iniciar_labirinto(proxima)
+	get_tree().change_scene_to_file("res://historia.tscn")
+
 func _ao_jogar_novamente() -> void:
 	Sons.tocar("clique")
+	# Os 3 modos da v23 rejogam no mesmo modo/mapa (o Labirinto
+	# repete a fase com a história de novo).
+	if Jogo.modo == "livre":
+		Jogo.iniciar_livre(Jogo.mapa_id)
+		get_tree().change_scene_to_file("res://batalha.tscn")
+		return
+	if Jogo.modo == "onda":
+		Jogo.iniciar_onda(Jogo.mapa_id)
+		get_tree().change_scene_to_file("res://batalha.tscn")
+		return
+	if Jogo.modo == "labirinto":
+		Jogo.iniciar_labirinto(Jogo.mapa_id)
+		get_tree().change_scene_to_file("res://historia.tscn")
+		return
 	# Torneio (v9): recomeça do zero, na rodada 1. Mapa
 	# personalizado (v9): joga de novo no mesmo mapa salvo.
 	if Jogo.modo == "torneio":

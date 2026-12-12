@@ -35,7 +35,8 @@ func _ready() -> void:
 	var linhas: Array = [
 		"Partidas jogadas: %d" % partidas,
 		"Vitórias: %d  •  Derrotas: %d  (%.0f%% de vitórias)" % [vitorias, derrotas, pct],
-		"Melhor onda (Sobrevivência): %d" % int(e.get("melhor_onda", 0)),
+		"Recorde do modo Onda: %d ondas" % Jogo.onda_recorde,
+		"Vitórias no Livre: %d  •  Fases do Labirinto: %d/9" % [int(e.get("vitorias_livre", 0)), Jogo.fases_labirinto_vencidas_qtd()],
 		"Moedas totais ganhas: %d" % int(e.get("moedas_totais", 0)),
 		"Bases neutras capturadas: %d" % int(e.get("bases_capturadas", 0)),
 	]
@@ -48,7 +49,7 @@ func _ready() -> void:
 		cartao.add_child(l)
 	var recorde := Label.new()
 	recorde.name = "Recorde"
-	recorde.text = "★ RECORDE: melhor onda %d  •  sequência de %d vitórias" % [int(e.get("melhor_onda", 0)), int(e.get("melhor_sequencia", 0))]
+	recorde.text = "★ RECORDE DO ONDA: %d ondas  •  sequência de %d vitórias" % [Jogo.onda_recorde, int(e.get("melhor_sequencia", 0))]
 	recorde.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	recorde.add_theme_font_size_override("font_size", 20)
 	recorde.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))

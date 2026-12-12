@@ -1,5 +1,5 @@
 class_name Dados
-## Definições do AirMech 3D (v19: equilíbrio revisado, sem conteúdo novo). Tudo em código, sem binários.
+## Definições do AirMech 3D (v23: somente Livre, Labirinto e Onda). Tudo em código, sem binários.
 ## dono: 0 = jogador (azul), 1 = inimigo (vermelho), 2 = neutro (cinza).
 ## preco_moedas: 0 = já é sua; maior que 0 = precisa comprar na loja.
 ## Mapa de lado (v3): 160 de largura em X por 60 em Z; bases ao
@@ -101,7 +101,7 @@ const ORDEM_SKINS := ["padrao", "dourada", "carmesim", "esmeralda", "sombra", "o
 const SKINS_CONQUISTA := {
 	"cacador": {"tipo": "conquista", "id": "cacador_chefes", "requisito": "Derrote o Destruidor"},
 	"lenda": {"tipo": "patente", "id": "Lenda", "requisito": "Chegue à patente Lenda"},
-	"campeao": {"tipo": "conquista", "id": "campeao_torneio", "requisito": "Vença o Torneio"},
+	"campeao": {"tipo": "conquista", "id": "sobrevivente", "requisito": "Chegue à onda 10 no modo Onda"},
 }
 
 ## Poderes especiais da nave (v5): teclas Q/E/F + botões no HUD.
@@ -217,6 +217,13 @@ const SOBREVIVENCIA_ONDAS_VITORIA := 10
 const SOBREVIVENCIA_PREPARO := 10.0
 const MOEDAS_POR_ONDA := 20
 const MOEDAS_VITORIA_SOBREVIVENCIA := 100
+
+## Modo Onda (v23): ondas infinitas no mapa escolhido, chefe a
+## cada 5 ondas no ciclo dos 7 chefes. +20 moedas por onda
+## vencida e +50 por chefe derrotado; recorde salvo no config.
+const ONDA_PREPARO := 10.0
+const ONDA_MOEDAS_POR_ONDA := 20
+const ONDA_MOEDAS_POR_CHEFE := 50
 
 ## Boss Rush (v10; 7 chefes na v16): só chefes, um atrás do
 ## outro — Destruidor, Rainha da Colmeia, Titã de Aço, Leviatã
@@ -400,9 +407,9 @@ const MISSOES_HISTORIA := [
 # v19: vitória comum paga 100 + bônus, então a missão do dia
 # vale um empurrão de verdade, sem virar fonte infinita).
 const MISSOES := {
-	"vencer_batalha": {"nome": "Vença 1 batalha", "descricao": "Vença qualquer partida (campanha, rápida, torneio...).", "meta": 1, "recompensa": 60, "tipo": "soma"},
+	"vencer_batalha": {"nome": "Vença 1 batalha", "descricao": "Vença uma partida no modo Livre ou uma fase do Labirinto.", "meta": 1, "recompensa": 60, "tipo": "soma"},
 	"capturar_neutras": {"nome": "Capture 2 bases neutras numa partida", "descricao": "Vire mech e capture 2 bases neutras no mesmo jogo.", "meta": 2, "recompensa": 90, "tipo": "max"},
-	"onda5": {"nome": "Sobreviva até a onda 5 no Sobrevivência", "descricao": "Chegue à onda 5 sem perder a sua base.", "meta": 5, "recompensa": 90, "tipo": "max"},
+	"onda5": {"nome": "Sobreviva até a onda 5 no modo Onda", "descricao": "Chegue à onda 5 sem perder a sua base.", "meta": 5, "recompensa": 90, "tipo": "max"},
 }
 
 const ORDEM_MISSOES := ["vencer_batalha", "capturar_neutras", "onda5"]
@@ -416,9 +423,9 @@ const CONQUISTAS := {
 	"primeira_vitoria": {"nome": "Primeira Vitória", "descricao": "Vença a sua primeira batalha.", "recompensa": 50, "tipo": "estat", "chave": "vitorias", "meta": 1},
 	"veterano": {"nome": "Veterano", "descricao": "Vença 10 batalhas.", "recompensa": 50, "tipo": "estat", "chave": "vitorias", "meta": 10},
 	"imparavel": {"nome": "Imparável", "descricao": "Vença 5 batalhas seguidas.", "recompensa": 50, "tipo": "estat", "chave": "melhor_sequencia", "meta": 5},
-	"cacador_chefes": {"nome": "Caçador de Chefes", "descricao": "Derrote o Destruidor no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "chefes_derrotados", "meta": 1},
-	"sobrevivente": {"nome": "Sobrevivente", "descricao": "Vença a onda 10 do Sobrevivência.", "recompensa": 50, "tipo": "estat", "chave": "melhor_onda", "meta": 10},
-	"dificil_e_facil": {"nome": "Difícil é Fácil", "descricao": "Vença um mapa no modo Difícil.", "recompensa": 50, "tipo": "progresso", "chave": "vitorias_dificil", "meta": 1},
+	"cacador_chefes": {"nome": "Caçador de Chefes", "descricao": "Derrote o Destruidor na onda 5 do modo Onda.", "recompensa": 50, "tipo": "progresso", "chave": "chefes_derrotados", "meta": 1},
+	"sobrevivente": {"nome": "Sobrevivente", "descricao": "Chegue à onda 10 no modo Onda.", "recompensa": 50, "tipo": "estat", "chave": "melhor_onda", "meta": 10},
+	"dificil_e_facil": {"nome": "Difícil é Fácil", "descricao": "Vença no Livre ou no Labirinto na dificuldade Difícil.", "recompensa": 50, "tipo": "progresso", "chave": "vitorias_dificil", "meta": 1},
 	# A conquista antiga de 3 naves (v6) virou "Colecionador
 	# Iniciante" na v11, para a nova "Colecionador" (5 naves) não
 	# repetir o nome na tela. Quem já desbloqueou mantém (o id é o
@@ -428,9 +435,9 @@ const CONQUISTAS := {
 	"conquistador": {"nome": "Conquistador", "descricao": "Capture 10 bases neutras no total.", "recompensa": 50, "tipo": "estat", "chave": "bases_capturadas", "meta": 10},
 	# Na v17 o Explorador passou a pedir os 9 mapas; quem já tinha
 	# desbloqueado com 7 mantém a conquista (o id é o mesmo).
-	"explorador": {"nome": "Explorador", "descricao": "Desbloqueie os 9 mapas.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 9},
-	"cacador_rainha": {"nome": "Caçador da Rainha", "descricao": "Derrote a Rainha da Colmeia no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "rainha_derrotados", "meta": 1},
-	"destruidor_titas": {"nome": "Destruidor de Titãs", "descricao": "Derrote o Titã de Aço no Sobrevivência.", "recompensa": 50, "tipo": "progresso", "chave": "tita_derrotados", "meta": 1},
+	"explorador": {"nome": "Explorador", "descricao": "Libere as 9 fases do Labirinto.", "recompensa": 50, "tipo": "progresso", "chave": "mapas", "meta": 9},
+	"cacador_rainha": {"nome": "Caçador da Rainha", "descricao": "Derrote a Rainha da Colmeia na onda 10 do modo Onda.", "recompensa": 50, "tipo": "progresso", "chave": "rainha_derrotados", "meta": 1},
+	"destruidor_titas": {"nome": "Destruidor de Titãs", "descricao": "Derrote o Titã de Aço na onda 15 do modo Onda.", "recompensa": 50, "tipo": "progresso", "chave": "tita_derrotados", "meta": 1},
 	"campeao_torneio": {"nome": "Campeão do Torneio", "descricao": "Vença as 5 rodadas do Torneio.", "recompensa": 50, "tipo": "progresso", "chave": "torneios_vencidos", "meta": 1},
 	# Conquista da v10, atualizada na v16: vencer o Boss Rush (os
 	# 7 chefes em sequência) dá a conquista "Caçador de Chefes
@@ -443,16 +450,22 @@ const CONQUISTAS := {
 	"colecionador_5": {"nome": "Colecionador", "descricao": "Tenha 5 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 5},
 	"guardiao": {"nome": "Guardião", "descricao": "Vença a Sobrevivência 2P cooperativo.", "recompensa": 50, "tipo": "progresso", "chave": "sobrevivencia_2p_vencidas", "meta": 1},
 	"rei_torneio_2p": {"nome": "Rei do Torneio 2P", "descricao": "Vença o Torneio Versus 2P (melhor de 3).", "recompensa": 50, "tipo": "progresso", "chave": "torneios_versus_vencidos", "meta": 1},
-	"exterminador_chefes": {"nome": "Exterminador de Chefes", "descricao": "Derrote os 7 chefes diferentes (em qualquer modo).", "recompensa": 50, "tipo": "progresso", "chave": "chefes_tipos", "meta": 7},
+	"exterminador_chefes": {"nome": "Exterminador de Chefes", "descricao": "Derrote os 7 chefes diferentes no modo Onda.", "recompensa": 50, "tipo": "progresso", "chave": "chefes_tipos", "meta": 7},
 	# Conquistas novas da v15 (+50 moedas cada): total passa a 22.
 	# "Colecionador Supremo" é retroativa (verificar_conquistas no load).
-	"defensor_lendario": {"nome": "Defensor Lendário", "descricao": "Chegue à onda 15 na Defesa da Base (1P ou 2P).", "recompensa": 50, "tipo": "progresso", "chave": "defesa_maior_onda", "meta": 15},
+	"defensor_lendario": {"nome": "Defensor Lendário", "descricao": "Chegue à onda 15 no modo Onda.", "recompensa": 50, "tipo": "progresso", "chave": "defesa_maior_onda", "meta": 15},
 	"historiador": {"nome": "Historiador", "descricao": "Complete os 10 capítulos das Missões da História.", "recompensa": 50, "tipo": "progresso", "chave": "capitulos_historia", "meta": 10},
 	"colecionador_supremo": {"nome": "Colecionador Supremo", "descricao": "Tenha as 13 naves na coleção.", "recompensa": 50, "tipo": "progresso", "chave": "naves", "meta": 13},
-	"guardiao_cidade": {"nome": "Guardião da Cidade", "descricao": "Vença o Mapa 8 - Cidade em Ruínas.", "recompensa": 50, "tipo": "progresso", "chave": "mapa8_vencidos", "meta": 1},
+	"guardiao_cidade": {"nome": "Guardião da Cidade", "descricao": "Vença a Cidade em Ruínas no Livre ou no Labirinto.", "recompensa": 50, "tipo": "progresso", "chave": "mapa8_vencidos", "meta": 1},
 }
 
 const ORDEM_CONQUISTAS := ["primeira_vitoria", "veterano", "imparavel", "cacador_chefes", "sobrevivente", "dificil_e_facil", "colecionador", "magnata", "conquistador", "explorador", "cacador_rainha", "destruidor_titas", "campeao_torneio", "cacador_lendario", "colecionador_5", "guardiao", "rei_torneio_2p", "exterminador_chefes", "defensor_lendario", "historiador", "colecionador_supremo", "guardiao_cidade"]
+
+## Conquistas legadas (v23): ligadas a modos removidos da seleção
+## (torneio, Boss Rush, 2P e capítulos). Quem já desbloqueou
+## mantém e continua vendo na tela; quem não tem não vê meta
+## inalcançável nem entra nas "quase prontas".
+const CONQUISTAS_LEGADAS_V23 := ["campeao_torneio", "cacador_lendario", "guardiao", "rei_torneio_2p", "historiador"]
 
 ## Torneio / liga (v9): 5 rodadas contra a IA com dificuldade
 ## crescente (rodada 1 Fácil no Mapa 1 ... rodada 5 Difícil no Mapa 5).
@@ -589,10 +602,10 @@ const NOMES_DONO := {0: "Jogador", 1: "Inimigo", 2: "Neutro"}
 # Recompensas revisadas na v22: uma semana de esforço vale
 # perto de uma nave média da loja.
 const DESAFIOS_SEMANAIS := {
-	"vencer_dificil": {"nome": "Vença 5 batalhas no Difícil", "descricao": "Vença 5 partidas contra a IA no Difícil (vale campanha, rápida e torneio).", "meta": 5, "recompensa": 350, "tipo": "soma"},
-	"derrotar_destruidor": {"nome": "Derrote o Destruidor 2 vezes", "descricao": "Derrote o Destruidor (onda 10 do Sobrevivência, Boss Rush ou Cap. 4) 2 vezes.", "meta": 2, "recompensa": 300, "tipo": "soma"},
-	"capturar_neutras_total": {"nome": "Capture 15 bases neutras", "descricao": "Capture 15 bases neutras no total, em qualquer modo.", "meta": 15, "recompensa": 250, "tipo": "soma"},
-	"vencer_seguidas": {"nome": "Vença 3 batalhas seguidas", "descricao": "Ganhe 3 partidas em sequência, sem perder nenhuma no meio.", "meta": 3, "recompensa": 300, "tipo": "max"},
+	"vencer_dificil": {"nome": "Vença 5 batalhas no Difícil", "descricao": "Vença 5 partidas no Livre ou no Labirinto na dificuldade Difícil.", "meta": 5, "recompensa": 350, "tipo": "soma"},
+	"derrotar_destruidor": {"nome": "Derrote o Destruidor 2 vezes", "descricao": "Derrote o Destruidor da onda 5 do modo Onda 2 vezes.", "meta": 2, "recompensa": 300, "tipo": "soma"},
+	"capturar_neutras_total": {"nome": "Capture 15 bases neutras", "descricao": "Capture 15 bases neutras no total, em qualquer um dos 3 modos.", "meta": 15, "recompensa": 250, "tipo": "soma"},
+	"vencer_seguidas": {"nome": "Vença 3 batalhas seguidas", "descricao": "Ganhe 3 partidas do Livre/Labirinto em sequência, sem perder nenhuma no meio.", "meta": 3, "recompensa": 300, "tipo": "max"},
 }
 
 const ORDEM_DESAFIOS := ["vencer_dificil", "derrotar_destruidor", "capturar_neutras_total", "vencer_seguidas"]

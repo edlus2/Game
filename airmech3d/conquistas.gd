@@ -1,9 +1,9 @@
 extends Control
 const EstiloVisual := preload("res://estilo_visual.gd")
-## Tela de conquistas (v6; 22 conquistas compactas na v15),
-## descrição, requisito e recompensa. Desbloqueadas em dourado com ✓;
-## trancadas em cinza, com o que falta. Tudo lido de
-## Dados.CONQUISTAS + Jogo.conquistas_desbloqueadas (persistido).
+## Tela de conquistas (v6; 3 modos na v23), descrição, requisito
+## e recompensa. Desbloqueadas em dourado com ✓; trancadas em
+## cinza. Conquistas legadas de modos removidos só aparecem para
+## quem já as desbloqueou (sem meta inalcançável na lista).
 
 func _ready() -> void:
 	var fundo := EstiloVisual.criar_fundo()
@@ -19,7 +19,7 @@ func _ready() -> void:
 	v.add_child(EstiloVisual.linha_decorativa(420.0))
 	var total := Label.new()
 	total.name = "TotalConquistas"
-	total.text = "Desbloqueadas: %d / %d" % [Jogo.conquistas_desbloqueadas.size(), Dados.ORDEM_CONQUISTAS.size()]
+	total.text = "Desbloqueadas: %d / %d" % [Jogo.conquistas_desbloqueadas.size(), Jogo.conquistas_visiveis().size()]
 	total.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	total.add_theme_font_size_override("font_size", 16)
 	total.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
@@ -34,9 +34,9 @@ func _ready() -> void:
 	barra.cor_inicio = Color(0.72, 0.48, 0.10)
 	barra.cor_meio = Color(1.0, 0.78, 0.18)
 	barra.cor_fim = Color(1.0, 0.92, 0.48)
-	barra.definir(float(Jogo.conquistas_desbloqueadas.size()), float(maxi(1, Dados.ORDEM_CONQUISTAS.size())))
+	barra.definir(float(Jogo.conquistas_desbloqueadas.size()), float(maxi(1, Jogo.conquistas_visiveis().size())))
 	centro_barra.add_child(barra)
-	for id in Dados.ORDEM_CONQUISTAS:
+	for id in Jogo.conquistas_visiveis():
 		var d: Dictionary = Dados.CONQUISTAS[id]
 		var desbloqueada := Jogo.conquistas_desbloqueadas.has(id)
 		var l := Label.new()

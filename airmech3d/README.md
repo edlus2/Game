@@ -1,11 +1,63 @@
-# AirMech 3D — v22 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v23 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v22 (local — ainda não enviado)
+## Novidades da v23 (local — ainda não enviado)
+
+**Redução de modos** pedida pelo Edlu depois de testar jogando:
+o jogo passa a ter **somente 3 modos**, grandes e claros na tela
+de modos. Conteúdo todo preservado (9 mapas, 13 naves, 19
+tropas, 17 skins, 7 chefes, loja, melhorias, moedas, patente) e
+progresso salvo compatível.
+
+1. **LIVRE** — batalha direta contra a IA em qualquer um dos 9
+   mapas (todos liberados aqui), na dificuldade escolhida.
+   Vitória paga moedas + bônus do mapa e da dificuldade.
+2. **LABIRINTO** — os 9 mapas viram fases em sequência num
+   caminho que serpenteia na tela: fase vencida com ✓, fase
+   atual destacada, fases trancadas com cadeado. Vencer libera a
+   próxima; a história (Comandante Azul × General Vermelha) abre
+   antes de cada fase e o final ao vencer a última. Repetir uma
+   fase já vencida paga menos (60 em vez de 100). Quem já tinha
+   mapas liberados na campanha encontra as fases liberadas.
+3. **ONDA** — ondas de inimigos cada vez mais fortes no mapa
+   escolhido, defendendo a base (neutras capturáveis para
+   energia extra), **chefe a cada 5 ondas** no ciclo dos 7
+   chefes (o primeiro na onda 5) e **recorde salvo**. Paga
+   +20 moedas por onda vencida e +50 por chefe derrotado.
+
+Os outros modos (versus, cooperativo, torneio, torneio versus,
+captura a bandeira, rei da colina, sobrevivência e defesa como
+modos separados, boss rush, missões da história, batalha
+rápida/campanha como itens separados, treino e editor) **saíram
+da seleção**: nenhum caminho da interface leva a eles. O código
+deles fica dormente no projeto (sem apagar nada), então nada do
+progresso se perde. Loja, hangar, progresso e recordes,
+conquistas, estatísticas, opções e como jogar continuam.
+
+- **Conquistas**: as ligadas a modos removidos (Campeão do
+  Torneio, Caçador Lendário, Guardião, Rei do Torneio 2P,
+  Historiador) só aparecem para quem já as desbloqueou — sem
+  meta inalcançável na lista nem nas "quase prontas". As demais
+  foram remapeadas para os 3 modos (chefes e ondas no Onda,
+  Explorador liberando as 9 fases, Guardião da Cidade vencendo
+  a Cidade em Ruínas no Livre/Labirinto). A skin Campeão agora
+  pede chegar à onda 10 no Onda.
+- **Missões diárias e desafio semanal** continuam, com objetivos
+  nos 3 modos (vencer no Livre/Labirinto, capturar neutras em
+  qualquer modo, chegar à onda 5 / derrotar o Destruidor no
+  Onda).
+- **Progresso e recordes** mostram os 3 modos: vitórias no
+  Livre, fases vencidas no Labirinto e recorde do Onda.
+- Renascimento com contagem de 5s (v22), alertas,
+  acessibilidade e salvamento seguro valem nos 3 modos.
+- Menu com subtítulo e rodapé da v23; tela de fim com título da
+  fase, botão PRÓXIMA FASE e recorde do Onda.
+
+## Novidades da v22
 
 Quarta passada de **melhoria do que já existe** (Edlu: "Bora
 fazer todos"), sem conteúdo novo e sem versão web: mesmos 9

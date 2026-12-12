@@ -1,9 +1,9 @@
 extends Control
 const EstiloVisual := preload("res://estilo_visual.gd")
-## Progresso e recordes (v21): patente/XP, totais, recordes de
-## cada modo e as conquistas mais perto de completar — tudo num
-## lugar só, lido do progresso salvo. As telas de Estatísticas e
-## Conquistas continuam existindo (botões embaixo levam a elas).
+## Progresso e recordes (v21; 3 modos na v23): patente/XP,
+## totais, recordes do Livre/Labirinto/Onda e as conquistas mais
+## perto de completar — tudo num lugar só, lido do progresso
+## salvo. Estatísticas e Conquistas continuam (botões embaixo).
 
 func _ready() -> void:
 	var fundo := EstiloVisual.criar_fundo()
@@ -104,23 +104,23 @@ func _coluna_esquerda() -> VBoxContainer:
 	_linha(caixa_tot, "Moedas ganhas no total: %d" % int(e.get("moedas_totais", 0)))
 	_linha(caixa_tot, "Bases neutras capturadas: %d" % int(e.get("bases_capturadas", 0)))
 	_linha(caixa_tot, "Maior sequência de vitórias: %d" % int(e.get("melhor_sequencia", 0)))
-	_linha(caixa_tot, "Mapas desbloqueados: %d/%d  •  Capítulos da história: %d/%d" % [Jogo.mapas_desbloqueados.size(), Dados.ORDEM_MAPAS.size(), Jogo.missoes_concluidas.size(), Dados.MISSOES_HISTORIA.size()])
+	_linha(caixa_tot, "Labirinto: %d/%d fases vencidas  •  Fases liberadas: %d/%d" % [Jogo.fases_labirinto_vencidas_qtd(), Dados.ORDEM_MAPAS.size(), Jogo.mapas_desbloqueados.size(), Dados.ORDEM_MAPAS.size()])
 	_linha(caixa_tot, "Coleção: %d naves  •  %d tropas  •  %d skins" % [Jogo.naves_possuidas.size(), Jogo.tropas_possuidas.size(), Jogo.skins_possuidas.size()])
-	_linha(caixa_tot, "Conquistas: %d/%d desbloqueadas" % [Jogo.conquistas_desbloqueadas.size(), Dados.ORDEM_CONQUISTAS.size()], "RotuloConquistasProgresso", true)
+	_linha(caixa_tot, "Conquistas: %d/%d desbloqueadas" % [Jogo.conquistas_desbloqueadas.size(), Jogo.conquistas_visiveis().size()], "RotuloConquistasProgresso", true)
 	return coluna
 
 func _coluna_direita() -> VBoxContainer:
 	var coluna := VBoxContainer.new()
 	coluna.add_theme_constant_override("separation", 14)
-	# Recordes de cada modo.
-	var caixa_rec := _cartao("RECORDES POR MODO", 500)
+	# Recordes dos 3 modos (v23).
+	var caixa_rec := _cartao("RECORDES — LIVRE • LABIRINTO • ONDA", 500)
 	coluna.add_child(caixa_rec.get_parent())
 	var e: Dictionary = Jogo.estatisticas
-	_linha(caixa_rec, "Sobrevivência: melhor onda %d" % int(e.get("melhor_onda", 0)), "RecordeSobrevivencia")
-	_linha(caixa_rec, "Defesa da Base: recorde %d ondas (2P: %d)" % [Jogo.defesa_recorde, Jogo.defesa_recorde_2p], "RecordeDefesa")
-	_linha(caixa_rec, "Boss Rush vencidos: %d  •  Chefes diferentes: %d/%d" % [Jogo.boss_rush_vencidos, Jogo.chefes_tipos.size(), Dados.ORDEM_CHEFES.size()], "RecordeBossRush")
-	_linha(caixa_rec, "Torneios vencidos: %d  •  Torneio Versus 2P: %d" % [Jogo.torneios_vencidos, Jogo.torneios_versus_vencidos])
-	_linha(caixa_rec, "Sobrevivência 2P vencidas: %d  •  Vitórias no Difícil: %d" % [Jogo.sobrevivencia_2p_vencidas, Jogo.vitorias_dificil])
+	_linha(caixa_rec, "Livre: %d vitória(s)" % int(e.get("vitorias_livre", 0)), "RecordeLivre")
+	var fase_atual := Jogo.fase_labirinto_atual()
+	_linha(caixa_rec, "Labirinto: %d/%d fases vencidas (atual: Fase %d — %s)" % [Jogo.fases_labirinto_vencidas_qtd(), Dados.ORDEM_MAPAS.size(), Dados.ORDEM_MAPAS.find(fase_atual) + 1, String(Dados.MAPAS[fase_atual]["nome"])], "RecordeLabirinto")
+	_linha(caixa_rec, "Onda: recorde de %d ondas (maior alcançada: %d)" % [Jogo.onda_recorde, Jogo.onda_maior_alcancada], "RecordeOnda")
+	_linha(caixa_rec, "Chefes diferentes derrotados: %d/%d  •  Vitórias no Difícil: %d" % [Jogo.chefes_tipos.size(), Dados.ORDEM_CHEFES.size(), Jogo.vitorias_dificil], "RecordeChefes")
 	# Conquistas quase prontas.
 	var caixa_quase := _cartao("CONQUISTAS QUASE PRONTAS", 500)
 	coluna.add_child(caixa_quase.get_parent())

@@ -35,7 +35,7 @@ var estado: int = Estado.MENU
 var energia: float = ENERGIA_INICIAL
 var deck: Array[String] = ["soldado", "tanque", "artilharia"]
 var cooldowns: Dictionary = {}
-var modo: String = "rapida" # "campanha" | "rapida"
+var modo: String = "livre" # v23: "livre" | "labirinto" | "onda" (código antigo dormente).
 var mapa_id: String = "mapa1"
 var mapa: String = "Planície"
 var volume: float = 0.8
@@ -49,6 +49,17 @@ var bases_inimigo: int = 1
 # Progresso persistente (v2).
 var moedas: int = 0
 var mapas_desbloqueados: Array[String] = ["mapa1"]
+# Labirinto (v23): fases já vencidas. Saves antigos inferem as
+# fases anteriores à maior desbloqueada (ver _carregar_config).
+var fases_labirinto_vencidas: Array[String] = []
+# Modo Onda (v23): recorde de ondas vencidas e maior onda já
+# alcançada (a segunda alimenta "Defensor Lendário").
+var onda_recorde: int = 0
+var onda_maior_alcancada: int = 0
+# Da partida atual (v23): chefes derrotados no Onda e se a fase
+# do Labirinto foi vencida pela primeira vez (recompensa cheia).
+var chefes_derrotados_partida: int = 0
+var fase_labirinto_primeira_vitoria: bool = false
 var naves_possuidas: Array[String] = ["falcao"]
 var nave_equipada: String = "falcao"
 var tropas_possuidas: Array[String] = ["soldado", "tanque", "artilharia"]
@@ -100,7 +111,7 @@ var data_forcada: String = ""
 # Estatísticas locais (v5): persistidas, nunca zeradas pela atualização.
 # partidas, vitorias, derrotas, melhor_onda, moedas_totais,
 # bases_capturadas, melhor_sequencia (vitórias seguidas), sequencia_atual.
-var estatisticas: Dictionary = {"partidas": 0, "vitorias": 0, "derrotas": 0, "melhor_onda": 0, "moedas_totais": 0, "bases_capturadas": 0, "melhor_sequencia": 0, "sequencia_atual": 0}
+var estatisticas: Dictionary = {"partidas": 0, "vitorias": 0, "derrotas": 0, "melhor_onda": 0, "moedas_totais": 0, "bases_capturadas": 0, "melhor_sequencia": 0, "sequencia_atual": 0, "vitorias_livre": 0}
 # Conquistas e troféus (v6): ids desbloqueados (persistidos) e os
 # desbloqueados nesta partida (a tela de fim mostra o aviso).
 var conquistas_desbloqueadas: Array[String] = []
@@ -505,8 +516,8 @@ func _carregar_config() -> void:
 		missoes_data = String(cfg.get_value("missoes", "data", ""))
 		missoes_progresso = Dictionary(cfg.get_value("missoes", "progresso", {}))
 		missoes_resgatadas = Array(cfg.get_value("missoes", "resgatadas", []), TYPE_STRING, "", null)
-		estatisticas = Dictionary(cfg.get_value("estatisticas", "dados", {"partidas": 0, "vitorias": 0, "derrotas": 0, "melhor_onda": 0, "moedas_totais": 0, "bases_capturadas": 0, "melhor_sequencia": 0, "sequencia_atual": 0}))
-		for chave in ["partidas", "vitorias", "derrotas", "melhor_onda", "moedas_totais", "bases_capturadas", "melhor_sequencia", "sequencia_atual"]:
+		estatisticas = Dictionary(cfg.get_value("estatisticas", "dados", {"partidas": 0, "vitorias": 0, "derrotas": 0, "melhor_onda": 0, "moedas_totais": 0, "bases_capturadas": 0, "melhor_sequencia": 0, "sequencia_atual": 0, "vitorias_livre": 0}))
+		for chave in ["partidas", "vitorias", "derrotas", "melhor_onda", "moedas_totais", "bases_capturadas", "melhor_sequencia", "sequencia_atual", "vitorias_livre"]:
 			if not estatisticas.has(chave):
 				estatisticas[chave] = 0
 		conquistas_desbloqueadas = Array(cfg.get_value("conquistas", "desbloqueadas", []), TYPE_STRING, "", null)
@@ -565,6 +576,24 @@ func _carregar_config() -> void:
 		mapa8_vencidos = maxi(0, int(cfg.get_value("conquistas", "mapa8_vencidos", 0)))
 		missao_desbloqueado = clampi(int(cfg.get_value("progresso", "missao_desbloqueado", 1)), 1, Dados.MISSOES_HISTORIA.size())
 		missoes_concluidas = Array(cfg.get_value("progresso", "missoes_concluidas", []), TYPE_INT, "", null)
+		# Labirinto/Onda (v23) com migração do save antigo: fases
+		# anteriores à maior desbloqueada contam como vencidas, e o
+		# recorde do Onda nasce do melhor recorde de ondas antigo.
+		fases_labirinto_vencidas = Array(cfg.get_value("progresso", "fases_labirinto_vencidas", []), TYPE_STRING, "", null)
+		if fases_labirinto_vencidas.is_empty():
+			var maior_idx := 0
+			for i in range(Dados.ORDEM_MAPAS.size()):
+				if mapas_desbloqueados.has(Dados.ORDEM_MAPAS[i]):
+					maior_idx = i
+			for i in range(maior_idx):
+				fases_labirinto_vencidas.append(Dados.ORDEM_MAPAS[i])
+			if mapa8_vencidos > 0 and not fases_labirinto_vencidas.has("mapa8"):
+				fases_labirinto_vencidas.append("mapa8")
+		var recorde_antigo := maxi(defesa_recorde, int(estatisticas.get("melhor_onda", 0)))
+		onda_recorde = maxi(0, int(cfg.get_value("progresso", "onda_recorde", recorde_antigo)))
+		onda_maior_alcancada = maxi(onda_recorde, maxi(0, int(cfg.get_value("progresso", "onda_maior_alcancada", defesa_maior_onda))))
+		# "Sobrevivente" (onda 10) lê melhor_onda: sincroniza com o recorde migrado.
+		estatisticas["melhor_onda"] = maxi(int(estatisticas.get("melhor_onda", 0)), onda_recorde)
 	if slots_personalizados.size() != Dados.EDITOR_SLOTS:
 		slots_personalizados = []
 		for i in range(Dados.EDITOR_SLOTS):
@@ -590,6 +619,19 @@ func _carregar_config() -> void:
 func _validar_progresso() -> void:
 	if mapas_desbloqueados.is_empty() or not mapas_desbloqueados.has("mapa1"):
 		mapas_desbloqueados = ["mapa1"]
+	# Fases do Labirinto válidas e sem repetição; vencer uma fase
+	# também garante a próxima desbloqueada no save.
+	var fases_ok: Array[String] = []
+	for id in fases_labirinto_vencidas:
+		if Dados.ORDEM_MAPAS.has(id) and not fases_ok.has(id):
+			fases_ok.append(id)
+	fases_labirinto_vencidas = fases_ok
+	for id in fases_labirinto_vencidas:
+		var prox := String(Dados.MAPAS[id]["proximo"])
+		if prox != "" and not mapas_desbloqueados.has(prox):
+			mapas_desbloqueados.append(prox)
+	onda_recorde = maxi(0, onda_recorde)
+	onda_maior_alcancada = maxi(onda_recorde, onda_maior_alcancada)
 	if naves_possuidas.is_empty() or not naves_possuidas.has("falcao"):
 		naves_possuidas = ["falcao"]
 	if not Dados.NAVES.has(nave_equipada) or not naves_possuidas.has(nave_equipada):
@@ -688,6 +730,9 @@ func salvar_config() -> void:
 	cfg.set_value("acessibilidade", "alto_contraste", acess_alto_contraste)
 	cfg.set_value("progresso", "moedas", moedas)
 	cfg.set_value("progresso", "mapas", mapas_desbloqueados)
+	cfg.set_value("progresso", "fases_labirinto_vencidas", fases_labirinto_vencidas)
+	cfg.set_value("progresso", "onda_recorde", onda_recorde)
+	cfg.set_value("progresso", "onda_maior_alcancada", onda_maior_alcancada)
 	cfg.set_value("progresso", "naves", naves_possuidas)
 	cfg.set_value("progresso", "nave_equipada", nave_equipada)
 	cfg.set_value("progresso", "tropas", tropas_possuidas)
@@ -854,6 +899,10 @@ func verificar_conquistas() -> void:
 		for id in Dados.ORDEM_CONQUISTAS:
 			if conquistas_desbloqueadas.has(id):
 				continue
+			# v23: conquista de modo removido não desbloqueia mais;
+			# quem já tinha mantém (está em conquistas_desbloqueadas).
+			if Dados.CONQUISTAS_LEGADAS_V23.has(id):
+				continue
 			var d: Dictionary = Dados.CONQUISTAS[id]
 			if _valor_conquista(String(d["tipo"]), String(d["chave"])) >= int(d["meta"]):
 				_desbloquear_conquista(id)
@@ -891,7 +940,9 @@ func _valor_conquista(tipo: String, chave: String) -> int:
 		"mapas":
 			return mapas_desbloqueados.size()
 		"defesa_maior_onda":
-			return defesa_maior_onda
+			# v23: "Defensor Lendário" agora é chegar à onda 15 no
+			# modo Onda (o recorde antigo entra na migração).
+			return maxi(onda_maior_alcancada, defesa_maior_onda)
 		"capitulos_historia":
 			return missoes_concluidas.size()
 		"mapa8_vencidos":
@@ -1220,7 +1271,7 @@ func hp_mult_mapa() -> float:
 
 ## Intervalo base de spawn da IA (o da campanha, ou 6 s nos outros).
 func intervalo_ia_mapa() -> float:
-	if modo == "campanha" or modo == "missao":
+	if modo == "campanha" or modo == "missao" or modo == "labirinto":
 		return float(Dados.MAPAS.get(mapa_id, Dados.MAPAS["mapa1"])["intervalo_ia"])
 	return 6.0
 
@@ -1495,6 +1546,11 @@ func redefinir_progresso() -> void:
 	moedas = 0
 	bonus_v2_recebido = false
 	mapas_desbloqueados = ["mapa1"]
+	fases_labirinto_vencidas = []
+	onda_recorde = 0
+	onda_maior_alcancada = 0
+	chefes_derrotados_partida = 0
+	fase_labirinto_primeira_vitoria = false
 	naves_possuidas = ["falcao"]
 	nave_equipada = "falcao"
 	tropas_possuidas = ["soldado", "tanque", "artilharia"]
@@ -1509,7 +1565,7 @@ func redefinir_progresso() -> void:
 	missoes_progresso = {}
 	missoes_resgatadas = []
 	missoes_cumpridas_partida = []
-	estatisticas = {"partidas": 0, "vitorias": 0, "derrotas": 0, "melhor_onda": 0, "moedas_totais": 0, "bases_capturadas": 0, "melhor_sequencia": 0, "sequencia_atual": 0}
+	estatisticas = {"partidas": 0, "vitorias": 0, "derrotas": 0, "melhor_onda": 0, "moedas_totais": 0, "bases_capturadas": 0, "melhor_sequencia": 0, "sequencia_atual": 0, "vitorias_livre": 0}
 	conquistas_desbloqueadas = []
 	conquistas_novas_partida = []
 	chefes_derrotados = 0
@@ -1649,6 +1705,72 @@ func equipar_skin(id: String) -> bool:
 func mapa_desbloqueado(id: String) -> bool:
 	return mapas_desbloqueados.has(id)
 
+## --- Os 3 modos da v23: Livre, Labirinto e Onda ---
+
+## Fase do Labirinto vencida (persistido).
+func fase_labirinto_vencida(id: String) -> bool:
+	return fases_labirinto_vencidas.has(id)
+
+## Fase liberada: a primeira sempre; as outras, vencendo a
+## anterior (ou pelo desbloqueio salvo da campanha antiga).
+func fase_labirinto_desbloqueada(id: String) -> bool:
+	var idx := Dados.ORDEM_MAPAS.find(id)
+	if idx <= 0:
+		return idx == 0
+	return mapas_desbloqueados.has(id) or fases_labirinto_vencidas.has(Dados.ORDEM_MAPAS[idx - 1])
+
+## Fase atual do Labirinto: primeira liberada ainda não vencida;
+## com todas vencidas, a última (para rejogar o final).
+func fase_labirinto_atual() -> String:
+	for id in Dados.ORDEM_MAPAS:
+		if fase_labirinto_desbloqueada(id) and not fase_labirinto_vencida(id):
+			return id
+	return Dados.ORDEM_MAPAS[Dados.ORDEM_MAPAS.size() - 1]
+
+func fases_labirinto_vencidas_qtd() -> int:
+	var qtd := 0
+	for id in Dados.ORDEM_MAPAS:
+		if fases_labirinto_vencidas.has(id):
+			qtd += 1
+	return qtd
+
+## Onda alcançada no modo Onda: guarda a maior (conquista
+## "Defensor Lendário" na onda 15) sem salvar a cada onda igual.
+func registrar_onda_alcancada(onda: int) -> void:
+	if onda > onda_maior_alcancada:
+		onda_maior_alcancada = onda
+		verificar_conquistas()
+		salvar_config()
+
+## Conquista visível na v23: alcançável nos 3 modos ou legada já
+## desbloqueada. Legada trancada some da interface.
+func conquista_visivel(id: String) -> bool:
+	return conquistas_desbloqueadas.has(id) or not Dados.CONQUISTAS_LEGADAS_V23.has(id)
+
+func conquistas_visiveis() -> Array[String]:
+	var lista: Array[String] = []
+	for id in Dados.ORDEM_CONQUISTAS:
+		if conquista_visivel(id):
+			lista.append(id)
+	return lista
+
+## Livre: batalha direta contra a IA em qualquer um dos 9 mapas
+## (todos liberados aqui, sem mexer na progressão do Labirinto).
+func iniciar_livre(novo_mapa_id: String) -> void:
+	iniciar_partida("livre", novo_mapa_id if Dados.MAPAS.has(novo_mapa_id) else "mapa1")
+
+## Labirinto: fase em sequência com a história antes da batalha
+## (a tela de história é aberta por quem chama).
+func iniciar_labirinto(novo_mapa_id: String) -> void:
+	var fase := novo_mapa_id if fase_labirinto_desbloqueada(novo_mapa_id) else fase_labirinto_atual()
+	iniciar_partida("labirinto", fase)
+	historia_modo = "intro"
+	historia_mapa = fase
+
+## Onda: ondas infinitas no mapa escolhido, chefe a cada 5.
+func iniciar_onda(novo_mapa_id: String) -> void:
+	iniciar_partida("onda", novo_mapa_id if Dados.MAPAS.has(novo_mapa_id) else "mapa1")
+
 # --- Partida ---
 
 func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = false) -> void:
@@ -1703,6 +1825,8 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = f
 	bases_inimigo = 1
 	ultimo_resultado = ""
 	neutras_capturadas = 0
+	chefes_derrotados_partida = 0
+	fase_labirinto_primeira_vitoria = false
 	bandeiras_jogador = 0
 	bandeiras_inimigo = 0
 	tropas_inimigas_derrotadas = 0
@@ -1805,7 +1929,17 @@ func terminar(resultado: String) -> void:
 	# Guarda a dificuldade real da partida (v9): encerrar_torneio()
 	# abaixo limpa o override, e a tela de fim lê daqui.
 	dificuldade_ultima = dificuldade_efetiva()
-	if modo == "sobrevivencia":
+	if modo == "onda":
+		# Onda (v23): +20 por onda vencida e +50 por chefe
+		# derrotado; recorde salvo. Termina quando a base cai
+		# (resultado "derrota", sem quebrar sequência de vitórias).
+		moedas_ganhas = Dados.ONDA_MOEDAS_POR_ONDA * ondas_sobrevividas + Dados.ONDA_MOEDAS_POR_CHEFE * chefes_derrotados_partida
+		detalhe_recompensa.append("%d onda(s) × %d moedas = +%d" % [ondas_sobrevividas, Dados.ONDA_MOEDAS_POR_ONDA, Dados.ONDA_MOEDAS_POR_ONDA * ondas_sobrevividas])
+		if chefes_derrotados_partida > 0:
+			detalhe_recompensa.append("%d chefe(s) × %d moedas = +%d" % [chefes_derrotados_partida, Dados.ONDA_MOEDAS_POR_CHEFE, Dados.ONDA_MOEDAS_POR_CHEFE * chefes_derrotados_partida])
+		onda_recorde = maxi(onda_recorde, ondas_sobrevividas)
+		onda_maior_alcancada = maxi(onda_maior_alcancada, ondas_sobrevividas)
+	elif modo == "sobrevivencia":
 		# Sobrevivência: +20 por onda sobrevivida; +100 ao vencer a 10ª.
 		moedas_ganhas = Dados.MOEDAS_POR_ONDA * ondas_sobrevividas
 		detalhe_recompensa.append("%d ondas × %d moedas = +%d" % [ondas_sobrevividas, Dados.MOEDAS_POR_ONDA, moedas_ganhas])
@@ -1852,15 +1986,23 @@ func terminar(resultado: String) -> void:
 			detalhe_recompensa.append("Consolo da derrota: +%d" % MOEDAS_DERROTA)
 	else:
 		# Recompensa em moedas: vitória 100 / derrota 25 + 15 por base
-		# neutra capturada na partida.
-		moedas_ganhas = (MOEDAS_VITORIA if vitoria else MOEDAS_DERROTA) + MOEDAS_POR_NEUTRA * neutras_capturadas
-		detalhe_recompensa.append("%s: +%d" % ["Vitória" if vitoria else "Derrota", MOEDAS_VITORIA if vitoria else MOEDAS_DERROTA])
+		# neutra capturada. No Labirinto (v23), repetir uma fase já
+		# vencida paga 60 em vez de 100 (a primeira vitória é cheia).
+		fase_labirinto_primeira_vitoria = modo == "labirinto" and vitoria and not fases_labirinto_vencidas.has(mapa_id)
+		var base_moedas := MOEDAS_VITORIA if vitoria else MOEDAS_DERROTA
+		if modo == "labirinto" and vitoria and not fase_labirinto_primeira_vitoria:
+			base_moedas = 60
+		moedas_ganhas = base_moedas + MOEDAS_POR_NEUTRA * neutras_capturadas
+		var rotulo_base := "Vitória" if vitoria else "Derrota"
+		if modo == "labirinto" and vitoria:
+			rotulo_base = "Fase vencida pela 1ª vez" if fase_labirinto_primeira_vitoria else "Fase repetida"
+		detalhe_recompensa.append("%s: +%d" % [rotulo_base, base_moedas])
 		if neutras_capturadas > 0:
 			detalhe_recompensa.append("%d base(s) neutra(s) × %d moedas = +%d" % [neutras_capturadas, MOEDAS_POR_NEUTRA, MOEDAS_POR_NEUTRA * neutras_capturadas])
 		# v19 (equilíbrio): mapa mais avançado e dificuldade maior
 		# pagam mais — antes o Mapa 9 no Difícil pagava igual ao
 		# Mapa 1 no Fácil. Só contra a IA (versus entre humanos não).
-		if vitoria and not versus and modo in ["campanha", "rapida", "cooperativo", "colina", "torneio"]:
+		if vitoria and not versus and modo in ["livre", "labirinto", "campanha", "rapida", "cooperativo", "colina", "torneio"]:
 			var bonus_mapa := maxi(0, Dados.ORDEM_MAPAS.find(mapa_id)) * 10
 			if bonus_mapa > 0:
 				moedas_ganhas += bonus_mapa
@@ -1916,41 +2058,50 @@ func terminar(resultado: String) -> void:
 	ganhar_xp(xp_partida)
 	# Estatísticas locais (v5): contam toda partida terminada.
 	estatisticas["partidas"] = int(estatisticas.get("partidas", 0)) + 1
-	if vitoria:
-		estatisticas["vitorias"] = int(estatisticas.get("vitorias", 0)) + 1
-		estatisticas["sequencia_atual"] = int(estatisticas.get("sequencia_atual", 0)) + 1
-		estatisticas["melhor_sequencia"] = maxi(int(estatisticas.get("melhor_sequencia", 0)), int(estatisticas.get("sequencia_atual", 0)))
-	else:
-		estatisticas["derrotas"] = int(estatisticas.get("derrotas", 0)) + 1
-		estatisticas["sequencia_atual"] = 0
-	# melhor_onda é o recorde do Sobrevivência (conquista
-	# "Sobrevivente"): a Defesa tem recorde próprio (defesa_recorde).
-	if modo == "sobrevivencia":
+	# v23: vitória/derrota e sequência são do Livre/Labirinto. O
+	# Onda conta partida e recorde, sem vitória nem derrota (ele
+	# sempre termina com a base caindo — não quebra sequência).
+	if modo != "onda":
+		if vitoria:
+			estatisticas["vitorias"] = int(estatisticas.get("vitorias", 0)) + 1
+			estatisticas["sequencia_atual"] = int(estatisticas.get("sequencia_atual", 0)) + 1
+			estatisticas["melhor_sequencia"] = maxi(int(estatisticas.get("melhor_sequencia", 0)), int(estatisticas.get("sequencia_atual", 0)))
+			if modo == "livre":
+				estatisticas["vitorias_livre"] = int(estatisticas.get("vitorias_livre", 0)) + 1
+		else:
+			estatisticas["derrotas"] = int(estatisticas.get("derrotas", 0)) + 1
+			estatisticas["sequencia_atual"] = 0
+	# melhor_onda é o recorde de ondas (conquista "Sobrevivente"),
+	# agora alimentado pelo modo Onda.
+	if modo == "sobrevivencia" or modo == "onda":
 		estatisticas["melhor_onda"] = maxi(int(estatisticas.get("melhor_onda", 0)), ondas_sobrevividas)
 	estatisticas["moedas_totais"] = int(estatisticas.get("moedas_totais", 0)) + moedas_ganhas
 	estatisticas["bases_capturadas"] = int(estatisticas.get("bases_capturadas", 0)) + neutras_capturadas
 	# Missões diárias: vitória conta em qualquer modo; neutras contam
 	# o melhor de uma só partida; onda conta a maior onda da partida.
-	if vitoria:
+	if vitoria and modo in ["livre", "labirinto"]:
 		_progredir_missao("vencer_batalha", 1)
 	_progredir_missao("capturar_neutras", neutras_capturadas)
-	if modo == "sobrevivencia":
+	if modo == "onda":
 		_progredir_missao("onda5", ondas_sobrevividas)
-	# Desbloqueio sequencial da campanha.
+	# Desbloqueio sequencial: só o Labirinto libera a próxima fase
+	# (vencer no Livre não pula a progressão).
 	desbloqueou_mapa = ""
-	if vitoria and modo == "campanha" and Dados.MAPAS.has(mapa_id):
+	if vitoria and modo == "labirinto" and Dados.MAPAS.has(mapa_id):
+		if not fases_labirinto_vencidas.has(mapa_id):
+			fases_labirinto_vencidas.append(mapa_id)
 		var proximo: String = String(Dados.MAPAS[mapa_id]["proximo"])
 		if proximo != "" and not mapas_desbloqueados.has(proximo):
 			mapas_desbloqueados.append(proximo)
 			desbloqueou_mapa = proximo
 	# Conquista "Guardião da Cidade" (v15): vencer o Mapa 8 em
 	# qualquer modo que jogue nele (campanha, rápida ou missão).
-	if vitoria and mapa_id == "mapa8" and modo in ["campanha", "rapida", "missao", "cooperativo"]:
+	if vitoria and mapa_id == "mapa8" and modo in ["livre", "labirinto", "campanha", "rapida", "missao", "cooperativo"]:
 		mapa8_vencidos += 1
 	# Conquista "Difícil é Fácil": vencer qualquer modo no Difícil
 	# (vale a dificuldade efetiva: a rodada do torneio ou o mapa
 	# personalizado podem ser Difícil sem mudar a salva).
-	if vitoria and dificuldade_efetiva() == "dificil":
+	if vitoria and modo in ["livre", "labirinto"] and dificuldade_efetiva() == "dificil":
 		vitorias_dificil += 1
 		_progredir_desafio("vencer_dificil", 1)
 	# Desafio semanal (v7): neutras da partida e melhor sequência.
@@ -2007,6 +2158,9 @@ func conquistas_quase_prontas(quantas: int = 5) -> Array:
 	var lista: Array = []
 	for id in Dados.ORDEM_CONQUISTAS:
 		if conquistas_desbloqueadas.has(id):
+			continue
+		# v23: meta de modo removido nunca aparece como alcançável.
+		if Dados.CONQUISTAS_LEGADAS_V23.has(id):
 			continue
 		var p := progresso_conquista(id)
 		lista.append({"id": id, "atual": int(p["atual"]), "meta": int(p["meta"]), "fracao": float(p["fracao"])})

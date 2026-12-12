@@ -150,9 +150,9 @@ func _ready() -> void:
 	if Jogo.modo == "sobrevivencia":
 		# Sobrevivência: só a base do jogador (esquerda); as ondas vêm da direita.
 		Terreno.definir_bases([Terreno.POS_BASE_JOGADOR])
-	elif Jogo.modo == "defesa":
-		# Defesa da Base (v12): base do jogador + neutras capturáveis
-		# (sem base inimiga); as ondas vêm da direita.
+	elif Jogo.modo == "defesa" or Jogo.modo == "onda":
+		# Defesa da Base (v12) / Onda (v23): base do jogador +
+		# neutras capturáveis (sem base inimiga); ondas da direita.
 		var bases_d: Array = [Terreno.POS_BASE_JOGADOR]
 		bases_d.append_array(neutras_bat)
 		Terreno.definir_bases(bases_d)
@@ -191,7 +191,7 @@ func _ready() -> void:
 	var musica_bat := tema_bat
 	if Jogo.modo == "torneio" or Jogo.modo == "torneio_versus":
 		musica_bat = "torneio"
-	elif Jogo.modo == "defesa":
+	elif Jogo.modo == "defesa" or Jogo.modo == "onda":
 		musica_bat = "defesa"
 	elif Jogo.modo == "bandeira":
 		musica_bat = "bandeira"
@@ -223,7 +223,7 @@ func _ready() -> void:
 	_criar_naves()
 	if Jogo.modo == "bandeira":
 		_criar_bandeiras()
-	Jogo.registrar_bases(1, 1 if (Jogo.modo != "sobrevivencia" and Jogo.modo != "treino" and Jogo.modo != "defesa") else 0)
+	Jogo.registrar_bases(1, 1 if (Jogo.modo != "sobrevivencia" and Jogo.modo != "treino" and Jogo.modo != "defesa" and Jogo.modo != "onda") else 0)
 	# Intervalo da IA: base do mapa x dificuldade (Fácil +50% tempo,
 	# Difícil -30%). Na Batalha Rápida o intervalo base é 6 s.
 	var base_intervalo := Jogo.intervalo_ia_mapa()
@@ -241,6 +241,11 @@ func _ready() -> void:
 		onda_atual = 0
 		em_preparo = true
 		tempo_preparo = Dados.DEFESA_PREPARO
+	if Jogo.modo == "onda":
+		# Onda (v23): 10 s de preparo antes da onda 1, no mapa escolhido.
+		onda_atual = 0
+		em_preparo = true
+		tempo_preparo = Dados.ONDA_PREPARO
 	if Jogo.modo == "missao" and String(Jogo.missao_info(Jogo.missao_capitulo).get("tipo", "")) == "derrotar_chefe":
 		# Cap. 4 (Destruidor) e Cap. 9 (Rainha da Colmeia, v15): o
 		# chefe do capítulo já entra na arena; derrotá-lo cumpre.
@@ -258,7 +263,13 @@ func _ready() -> void:
 		"Capture as bases neutras (cinzas): mais bases = energia regenerando mais rápido",
 		"Na sua base, o botão TORRETA constrói uma defesa automática (40 de energia)",
 	]
-	if Jogo.modo == "bandeira":
+	if Jogo.modo == "onda":
+		_dicas_textos.insert(0, "ONDA: defenda sua base das ondas — a cada 5 ondas vem um chefe, o primeiro na onda 5")
+	elif Jogo.modo == "labirinto":
+		_dicas_textos.insert(0, "LABIRINTO: vença esta fase para liberar a próxima — destrua a base inimiga")
+	elif Jogo.modo == "livre":
+		_dicas_textos.insert(0, "LIVRE: batalha direta contra a IA — destrua a base inimiga")
+	elif Jogo.modo == "bandeira":
 		_dicas_textos.insert(0, "CAPTURA A BANDEIRA: vire mech, pegue a bandeira inimiga e traga para a sua base — primeiro a 3 pontos vence")
 	elif Jogo.modo == "defesa":
 		_dicas_textos.insert(0, "DEFESA DA BASE: as ondas vêm da direita — capture as neutras e monte torretas antes que aperte")
@@ -306,10 +317,9 @@ func _criar_bases() -> void:
 	if Jogo.modo == "sobrevivencia":
 		_adicionar_base(0, true, Terreno.POS_BASE_JOGADOR)
 		return
-	if Jogo.modo == "defesa":
-		# Defesa da Base (v12): base principal do jogador + neutras
-		# com guardas (capturáveis para energia extra); sem base
-		# inimiga — as ondas marcham direto para a sua base.
+	if Jogo.modo == "defesa" or Jogo.modo == "onda":
+		# Defesa (v12) / Onda (v23): base principal + neutras com
+		# guardas (energia extra); sem base inimiga.
 		_adicionar_base(0, true, Terreno.POS_BASE_JOGADOR)
 		for pos_d in Jogo.neutras_batalha():
 			_adicionar_base(2, false, pos_d)
@@ -412,8 +422,8 @@ func _criar_naves() -> void:
 		return
 	if Jogo.modo == "sobrevivencia":
 		return # Sobrevivência: sem nave inimiga; só as ondas.
-	if Jogo.modo == "defesa":
-		return # Defesa da Base (v12): sem nave inimiga; só as ondas.
+	if Jogo.modo == "defesa" or Jogo.modo == "onda":
+		return # Defesa (v12) / Onda (v23): sem nave inimiga; só ondas.
 	if Jogo.modo == "treino":
 		return # Treino (v8): sem nave inimiga; só o jogador e os testes.
 	if Jogo.modo == "boss_rush":
@@ -699,8 +709,8 @@ func _process(delta: float) -> void:
 	_atualizar_dicas(delta)
 	if Jogo.modo == "sobrevivencia":
 		_atualizar_sobrevivencia(delta)
-	elif Jogo.modo == "defesa":
-		# Defesa da Base (v12): ondas + captura das neutras.
+	elif Jogo.modo == "defesa" or Jogo.modo == "onda":
+		# Defesa (v12) / Onda (v23): ondas + captura das neutras.
 		_atualizar_defesa(delta)
 		_atualizar_capturas()
 	elif Jogo.modo == "boss_rush":
@@ -1207,7 +1217,7 @@ func _ir_para_fim() -> void:
 	# Final da campanha (v7; na v17 ao vencer o Mapa 9 - Ilha
 	# Tropical): a tela de história do final aparece antes da tela
 	# de fim de partida. Antes era ao vencer o Mapa 8.
-	if Jogo.modo == "campanha" and Jogo.mapa_id == "mapa9" and Jogo.ultimo_resultado == "vitoria":
+	if (Jogo.modo == "labirinto" or Jogo.modo == "campanha") and Jogo.mapa_id == "mapa9" and Jogo.ultimo_resultado == "vitoria":
 		Jogo.historia_modo = "final"
 		Jogo.historia_mapa = "mapa9"
 		get_tree().change_scene_to_file("res://historia.tscn")
@@ -1275,13 +1285,16 @@ func _iniciar_onda(n: int) -> void:
 	if Jogo.modo == "defesa":
 		# Conquista "Defensor Lendário" (v15): conta ao ABRIR a onda.
 		Jogo.registrar_onda_defesa(n)
+	if Jogo.modo == "onda":
+		# Onda (v23): maior onda alcançada (recorde/conquista).
+		Jogo.registrar_onda_alcancada(n)
 	# Defesa da Base (v12): chefe a cada 5 ondas (5, 10, 15...),
 	# alternando o ciclo dos 7 chefes. Sobrevivência: chefe na
 	# onda 10 e a cada 5 depois dela.
-	var onda_chefe := _e_onda_chefe_defesa(n) if Jogo.modo == "defesa" else _e_onda_chefe(n)
+	var onda_chefe := _e_onda_chefe_defesa(n) if (Jogo.modo == "defesa" or Jogo.modo == "onda") else _e_onda_chefe(n)
 	if onda_chefe:
 		# Onda do chefe: tipo pela onda + escolta do tipo.
-		_chefe_tipo_atual = _tipo_chefe_defesa(n) if Jogo.modo == "defesa" else _tipo_chefe_onda(n)
+		_chefe_tipo_atual = _tipo_chefe_defesa(n) if (Jogo.modo == "defesa" or Jogo.modo == "onda") else _tipo_chefe_onda(n)
 		_criar_chefe(_chefe_tipo_atual)
 		_fila_onda = []
 		for id in (Dados.CHEFES[_chefe_tipo_atual]["escolta"] as Array):
@@ -1358,7 +1371,7 @@ func _criar_chefe(tipo: String) -> void:
 	var ciclos := 0
 	if Jogo.modo == "sobrevivencia" and onda_atual > 40:
 		ciclos = (onda_atual - 40) / 5
-	elif Jogo.modo == "defesa" and onda_atual > 35:
+	elif (Jogo.modo == "defesa" or Jogo.modo == "onda") and onda_atual > 35:
 		ciclos = (onda_atual - 35) / 5
 	chefe.hp_max = float(def["hp"]) * Jogo.dif_hp_mult() * (1.0 + 0.07 * float(ciclos))
 	chefe.hp = chefe.hp_max
@@ -1471,10 +1484,11 @@ func _atualizar_defesa(delta: float) -> void:
 	if _inimigos_onda_vivos() == 0:
 		if _e_onda_chefe_defesa(onda_atual) and not _chefe_contado:
 			_chefe_contado = true
+			Jogo.chefes_derrotados_partida += 1 # v23: +50 moedas/chefe no Onda.
 			Jogo.registrar_chefe_derrotado(_chefe_tipo_atual)
 		Jogo.ondas_sobrevividas = onda_atual
 		em_preparo = true
-		tempo_preparo = Dados.DEFESA_PREPARO
+		tempo_preparo = Dados.ONDA_PREPARO if Jogo.modo == "onda" else Dados.DEFESA_PREPARO
 
 ## --- Missões da História (v12): objetivo de cada capítulo ---
 
@@ -1896,7 +1910,7 @@ func _base_spawn(dono: int) -> Base:
 
 func objetivo_para(dono: int, de_pos: Vector3) -> Node3D:
 	# Sobrevivência e Defesa: tudo do inimigo mira a base do jogador.
-	if (Jogo.modo == "sobrevivencia" or Jogo.modo == "defesa") and dono == 1:
+	if (Jogo.modo == "sobrevivencia" or Jogo.modo == "defesa" or Jogo.modo == "onda") and dono == 1:
 		return base_principal(0)
 	# IA (v19): defende a própria base sob ataque; senão pontua o
 	# alvo — base neutra e base fraca valem o desvio, distância

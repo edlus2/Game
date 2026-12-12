@@ -94,7 +94,7 @@ func _construir_ui() -> void:
 	titulo.add_theme_constant_override("shadow_offset_y", 3)
 	v.add_child(titulo)
 	var subt := Label.new()
-	subt.text = "Domine as bases. Comande a nave."
+	subt.text = "Três modos: Livre, Labirinto e Onda."
 	subt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subt.add_theme_font_override("font", EstiloVisual.fonte_espacada(1))
 	subt.add_theme_font_size_override("font_size", 19)
@@ -139,7 +139,7 @@ func _construir_ui() -> void:
 	_construir_perfil(ui)
 	# Rodapé discreto no centro inferior, entre os painéis dos cantos.
 	var rodape := Label.new()
-	rodape.text = "v22  •  Godot 4.6  •  RTS / Tower Offense 3D"
+	rodape.text = "v23  •  LIVRE  •  LABIRINTO  •  ONDA  •  Godot 4.6"
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rodape.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	rodape.offset_left = -220

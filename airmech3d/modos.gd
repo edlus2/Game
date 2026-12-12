@@ -1,288 +1,333 @@
 extends Control
 const EstiloVisual := preload("res://estilo_visual.gd")
-## Seleção de modos (v3; duas colunas na v15, 9 mapas com
-## Campanha/Batalha Rápida lado a lado na v17): Campanha (desbloqueio
-## sequencial), Batalha Rápida em qualquer mapa desbloqueado,
-## Sobrevivência (10 ondas + infinito) e seletor de dificuldade
-## da IA (Fácil / Normal / Difícil).
+## Escolha de modo (v23): SOMENTE 3 modos, grandes e claros.
+## 1) LIVRE — batalha direta contra a IA em qualquer um dos 9
+##    mapas (todos liberados aqui), na dificuldade escolhida.
+## 2) LABIRINTO — os 9 mapas viram fases em sequência num caminho
+##    que serpenteia: vencer uma fase libera a próxima, com a
+##    história do Comandante Azul × General Vermelha antes de cada
+##    fase e o final ao vencer a última.
+## 3) ONDA — ondas de inimigos cada vez mais fortes no mapa
+##    escolhido, chefe a cada 5 ondas (ciclo dos 7 chefes) e
+##    recorde salvo.
+## Os modos antigos (versus, torneio, bandeira, colina, defesa,
+## boss rush, missões, treino, editor...) saíram da seleção; o
+## código deles fica dormente, sem caminho pela interface.
+
+var _modo_selecionado := "livre"
+var _mapa_livre := "mapa1"
+var _mapa_onda := "mapa1"
+var _fase_selecionada := "mapa1"
+var _cartoes: Dictionary = {} # modo -> Button
+var _paineis: Dictionary = {} # modo -> Control
+var _botoes_mapa_livre: Dictionary = {}
+var _botoes_mapa_onda: Dictionary = {}
+var _botoes_fase: Dictionary = {}
+var _botoes_dificuldade: Dictionary = {}
+var _rotulo_detalhe: Label
+var _botao_jogar: Button
 
 func _ready() -> void:
-	var fundo := EstiloVisual.criar_fundo()
-	add_child(fundo)
-	# Duas colunas (v15): mapas à esquerda, modos especiais à
-	# direita. Na v17 cada mapa virou uma linha com Campanha e
-	# Batalha Rápida lado a lado: 9 mapas + Bandeira 2P/versus
-	# cabem em 1152x648 com botões legíveis e clicáveis.
+	add_child(EstiloVisual.criar_fundo())
+	# Último modo jogado volta selecionado (saves antigos com
+	# chaves de modos removidos caem no Livre).
+	if Jogo.ultimo_modo_chave in ["livre", "labirinto", "onda"]:
+		_modo_selecionado = Jogo.ultimo_modo_chave
+	if Dados.MAPAS.has(Jogo.mapa_id):
+		_mapa_livre = Jogo.mapa_id
+		_mapa_onda = Jogo.mapa_id
+	_fase_selecionada = Jogo.fase_labirinto_atual()
 	var margem := MarginContainer.new()
 	margem.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for lado in ["margin_left", "margin_right"]:
-		margem.add_theme_constant_override(lado, 16)
-	for lado in ["margin_top", "margin_bottom"]:
-		margem.add_theme_constant_override(lado, 12)
+	margem.add_theme_constant_override("margin_left", 28)
+	margem.add_theme_constant_override("margin_right", 28)
+	margem.add_theme_constant_override("margin_top", 14)
+	margem.add_theme_constant_override("margin_bottom", 14)
 	add_child(margem)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 5)
+	v.add_theme_constant_override("separation", 8)
 	margem.add_child(v)
-	v.add_child(EstiloVisual.titulo_tela("ESCOLHER MODO", 26))
-	v.add_child(EstiloVisual.linha_decorativa(520.0))
-	# Seletor de dificuldade da IA, numa linha só.
-	var linha_dif := HBoxContainer.new()
-	linha_dif.alignment = BoxContainer.ALIGNMENT_CENTER
-	linha_dif.add_theme_constant_override("separation", 10)
-	v.add_child(linha_dif)
-	var rot_dif := Label.new()
-	rot_dif.text = "DIFICULDADE DA IA:"
-	rot_dif.add_theme_font_size_override("font_size", 14)
-	rot_dif.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	linha_dif.add_child(rot_dif)
-	var grupo := ButtonGroup.new()
-	for id in Dados.ORDEM_DIFICULDADES:
-		var b := Button.new()
-		b.text = String(Dados.DIFICULDADES[id]["nome"]).to_upper()
-		b.toggle_mode = true
-		b.button_group = grupo
-		b.button_pressed = Jogo.dificuldade == id
-		b.custom_minimum_size = Vector2(150, 24)
-		b.add_theme_font_size_override("font_size", 13)
-		var did: String = id
-		b.pressed.connect(func() -> void: _ao_dificuldade(did))
-		linha_dif.add_child(b)
-	var colunas := HBoxContainer.new()
-	colunas.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	colunas.add_theme_constant_override("separation", 16)
-	v.add_child(colunas)
-	var col_mapas := VBoxContainer.new()
-	col_mapas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col_mapas.add_theme_constant_override("separation", 3)
-	colunas.add_child(col_mapas)
-	col_mapas.add_child(_titulo_coluna("CAMPANHA E BATALHA RÁPIDA — 9 MAPAS"))
-	for id in Dados.ORDEM_MAPAS:
-		var d: Dictionary = Dados.MAPAS[id]
-		var nome: String = String(d["nome"]).to_upper()
-		var numero := int(id.trim_prefix("mapa"))
-		if Jogo.mapa_desbloqueado(id):
-			# Uma linha por mapa (v17): Campanha | Batalha Rápida.
-			var linha_mapa := HBoxContainer.new()
-			linha_mapa.add_theme_constant_override("separation", 6)
-			var mapa_id: String = id
-			var b_camp := _botao("CAMPANHA %d — %s" % [numero, nome], true, func() -> void: _ao_campanha(mapa_id), "campanha_" + mapa_id)
-			b_camp.custom_minimum_size = Vector2(0, 30)
-			linha_mapa.add_child(b_camp)
-			var b_rap := _botao("BATALHA RÁPIDA  —  MAPA %d" % numero, true, func() -> void: _ao_rapida(mapa_id), "rapida_" + mapa_id)
-			b_rap.custom_minimum_size = Vector2(0, 30)
-			linha_mapa.add_child(b_rap)
-			col_mapas.add_child(linha_mapa)
-		else:
-			var anterior: String = Dados.ORDEM_MAPAS[numero - 2]
-			var nome_ant: String = String(Dados.MAPAS[anterior]["nome"])
-			var b_trancado := _botao("🔒  MAPA %d: %s  —  Vença %s" % [numero, nome, nome_ant], false, Callable())
-			b_trancado.custom_minimum_size = Vector2(0, 30)
-			col_mapas.add_child(b_trancado)
-	# Painel de novidades (v17): preenche a coluna dos mapas e
-	# avisa o que chegou sem esconder nenhum botão.
+	v.add_child(EstiloVisual.titulo_tela("ESCOLHER MODO", 30))
+	v.add_child(EstiloVisual.subtitulo_tela("Três modos: batalha livre, fases do Labirinto ou ondas sem fim.", 15))
+	# Os 3 cartões grandes lado a lado.
+	var linha_cartoes := HBoxContainer.new()
+	linha_cartoes.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha_cartoes.add_theme_constant_override("separation", 14)
+	v.add_child(linha_cartoes)
+	linha_cartoes.add_child(_criar_cartao("livre", "1 • LIVRE",
+		"Batalha direta contra a IA\nnos 9 mapas, todos liberados.", "mapa"))
+	linha_cartoes.add_child(_criar_cartao("labirinto", "2 • LABIRINTO",
+		"Fases em sequência com história:\nvença uma e libere a próxima.\n%d de 9 fases vencidas." % Jogo.fases_labirinto_vencidas_qtd(), "trofeu"))
+	linha_cartoes.add_child(_criar_cartao("onda", "3 • ONDA",
+		"Ondas cada vez mais fortes,\nchefe a cada 5 ondas.\nRecorde: %d onda(s)." % Jogo.onda_recorde, "onda"))
+	# Painel de contexto do modo selecionado.
 	var painel := PanelContainer.new()
+	EstiloVisual.aplicar_moldura(painel)
 	painel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	EstiloVisual.aplicar_cartao(painel)
-	var rot_novo := Label.new()
-	rot_novo.text = "V22 — CORREÇÕES + MELHORIAS, SEM CONTEÚDO NOVO
-• Nave voa de frente (não mais de costas!)
-• Morreu? Contagem de 5s e você volta na base
-• Impacto com mais peso, história mais rica
-• Editor mais fácil e treino mais completo"
-	rot_novo.add_theme_font_size_override("font_size", 13)
-	rot_novo.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
-	rot_novo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	painel.add_child(rot_novo)
-	col_mapas.add_child(painel)
-	var col_modos := VBoxContainer.new()
-	col_modos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col_modos.add_theme_constant_override("separation", 3)
-	colunas.add_child(col_modos)
-	col_modos.add_child(_titulo_coluna("MODOS ESPECIAIS"))
-	col_modos.add_child(_botao("SOBREVIVÊNCIA  —  10 ONDAS + INFINITO", true, _ao_sobrevivencia, "sobrevivencia"))
-	col_modos.add_child(_botao("SOBREVIVÊNCIA  —  2 JOGADORES (P1: WASD  •  P2: SETAS)", true, _ao_sobrevivencia_2p, "sobrevivencia_2p"))
-	col_modos.add_child(_botao("2 JOGADORES  —  CO-OP (P1: WASD  •  P2: SETAS)", true, _ao_cooperativo, "cooperativo"))
-	col_modos.add_child(_botao("VERSUS  —  2 JOGADORES (P1: WASD  •  P2: SETAS)", true, _ao_versus, "versus"))
-	col_modos.add_child(_botao("REI DA COLINA  —  SEGURE A BASE CENTRAL 60s", true, _ao_colina, "colina"))
-	col_modos.add_child(_botao("REI DA COLINA  —  VERSUS 2 JOGADORES", true, _ao_colina_versus, "colina_versus"))
-	col_modos.add_child(_botao("TREINO  —  SANDBOX SEM INIMIGO", true, _ao_treino, "treino"))
-	col_modos.add_child(_botao("TORNEIO  —  5 BATALHAS, DIFICULDADE CRESCENTE", true, _ao_torneio, "torneio"))
-	col_modos.add_child(_botao("TORNEIO VERSUS 2P  —  MELHOR DE 3", true, _ao_torneio_versus, "torneio_versus"))
-	col_modos.add_child(_botao("BOSS RUSH  —  7 CHEFES EM SEQUÊNCIA", true, _ao_boss_rush, "boss_rush"))
-	# Defesa da Base 1P e 2P cooperativo (v15), recordes separados.
-	col_modos.add_child(_botao("DEFESA DA BASE  —  ONDAS INFINITAS, RECORDE %d" % Jogo.defesa_recorde, true, _ao_defesa, "defesa"))
-	col_modos.add_child(_botao("DEFESA DA BASE — 2 JOGADORES  •  RECORDE %d" % Jogo.defesa_recorde_2p, true, _ao_defesa_2p, "defesa_2p"))
-	col_modos.add_child(_botao("MISSÕES DA HISTÓRIA  —  10 CAPÍTULOS COM OBJETIVO", true, _ao_missoes, "missoes"))
-	col_modos.add_child(_botao("CAPTURA A BANDEIRA  —  PEGUE E ENTREGUE 3 VEZES", true, _ao_bandeira, "bandeira"))
-	# Bandeira 2P cooperativo e versus (v17), mesmas regras.
-	col_modos.add_child(_botao("BANDEIRA — 2 JOGADORES  •  CO-OP CONTRA A IA", true, _ao_bandeira_2p, "bandeira_2p"))
-	col_modos.add_child(_botao("BANDEIRA VERSUS 2P  —  P1 × P2, PRIMEIRO A 3", true, _ao_bandeira_versus, "bandeira_versus"))
-	col_modos.add_child(_botao("EDITOR DE MAPA  —  MONTE SEU MAPA E JOGUE", true, _ao_editor, "editor"))
-	var voltar := _botao("VOLTAR", true, _ao_voltar)
-	voltar.custom_minimum_size = Vector2(0, 32)
-	voltar.add_theme_font_size_override("font_size", 15)
-	v.add_child(voltar)
+	v.add_child(painel)
+	var margem_painel := MarginContainer.new()
+	margem_painel.add_theme_constant_override("margin_left", 18)
+	margem_painel.add_theme_constant_override("margin_right", 18)
+	margem_painel.add_theme_constant_override("margin_top", 10)
+	margem_painel.add_theme_constant_override("margin_bottom", 10)
+	painel.add_child(margem_painel)
+	var pilha := VBoxContainer.new()
+	pilha.alignment = BoxContainer.ALIGNMENT_CENTER
+	pilha.add_theme_constant_override("separation", 6)
+	margem_painel.add_child(pilha)
+	_paineis["livre"] = _criar_painel_mapas("livre", _botoes_mapa_livre,
+		"ESCOLHA O MAPA — todos os 9 liberados no Livre")
+	_paineis["labirinto"] = _criar_painel_labirinto()
+	_paineis["onda"] = _criar_painel_mapas("onda", _botoes_mapa_onda,
+		"ESCOLHA O MAPA DAS ONDAS — chefe na onda 5, 10, 15... (7 chefes em ciclo)")
+	for modo in ["livre", "labirinto", "onda"]:
+		pilha.add_child(_paineis[modo])
+	_rotulo_detalhe = Label.new()
+	_rotulo_detalhe.name = "DetalheModo"
+	_rotulo_detalhe.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_detalhe.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(15))
+	_rotulo_detalhe.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
+	pilha.add_child(_rotulo_detalhe)
+	# Dificuldade + jogar + voltar numa linha só.
+	var linha_acoes := HBoxContainer.new()
+	linha_acoes.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha_acoes.add_theme_constant_override("separation", 10)
+	v.add_child(linha_acoes)
+	var rotulo_dif := Label.new()
+	rotulo_dif.text = "Dificuldade:"
+	rotulo_dif.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(16))
+	linha_acoes.add_child(rotulo_dif)
+	for par in [["facil", "FÁCIL", "DifFacil"], ["normal", "NORMAL", "DifNormal"], ["dificil", "DIFÍCIL", "DifDificil"]]:
+		var b := Button.new()
+		b.name = String(par[2])
+		b.text = String(par[1])
+		b.custom_minimum_size = Vector2(104, 44)
+		b.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(16))
+		b.pressed.connect(_ao_dificuldade.bind(String(par[0])))
+		linha_acoes.add_child(b)
+		_botoes_dificuldade[String(par[0])] = b
+	_botao_jogar = Button.new()
+	_botao_jogar.name = "BotaoJogarModo"
+	_botao_jogar.custom_minimum_size = Vector2(300, 52)
+	_botao_jogar.add_theme_font_override("font", EstiloVisual.fonte_espacada(1))
+	_botao_jogar.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(21))
+	EstiloVisual.aplicar_icone(_botao_jogar, "jogar", 28)
+	EstiloVisual.aplicar_variante(_botao_jogar, "primario")
+	_botao_jogar.pressed.connect(_ao_jogar)
+	linha_acoes.add_child(_botao_jogar)
+	var voltar := Button.new()
+	voltar.name = "BotaoVoltarModos"
+	voltar.text = "VOLTAR"
+	voltar.custom_minimum_size = Vector2(140, 44)
+	voltar.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(16))
+	EstiloVisual.aplicar_icone(voltar, "voltar", 22)
+	EstiloVisual.aplicar_variante(voltar, "secundario")
+	voltar.pressed.connect(_ao_voltar)
+	linha_acoes.add_child(voltar)
+	_atualizar_tudo()
 
-func _titulo_coluna(texto: String) -> HBoxContainer:
-	return EstiloVisual.cabecalho_secao(texto, 14)
-
-func _botao(texto: String, habilitado: bool, acao: Callable, chave: String = "") -> Button:
+## Cartão grande de um dos 3 modos.
+func _criar_cartao(modo: String, titulo: String, descricao: String, icone: String) -> Button:
 	var b := Button.new()
-	# v19: o último modo jogado ganha ★ e destaque.
-	var ultimo := chave != "" and chave == Jogo.ultimo_modo_chave
-	b.text = ("★ " + texto) if ultimo else texto
-	if chave != "":
-		b.set_meta("chave_modo", chave)
-	b.custom_minimum_size = Vector2(500, 24)
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.add_theme_font_size_override("font_size", 12)
-	b.clip_text = true
-	var icone_modo := "jogar"
-	if texto.begins_with("CAMPANHA") or texto.contains("MAPA"):
-		icone_modo = "mapa"
-	elif texto.begins_with("SOBREVIVÊNCIA"):
-		icone_modo = "onda"
-	elif texto.begins_with("BOSS RUSH"):
-		icone_modo = "chefe"
-	elif texto.begins_with("DEFESA"):
-		icone_modo = "escudo"
-	elif texto.begins_with("MISSÕES"):
-		icone_modo = "tutorial"
-	elif texto.begins_with("CAPTURA") or texto.begins_with("BANDEIRA"):
-		icone_modo = "conquistas"
-	elif texto.begins_with("EDITOR"):
-		icone_modo = "editor"
-	elif texto.begins_with("TORNEIO"):
-		icone_modo = "conquistas"
-	elif texto.begins_with("VOLTAR"):
-		icone_modo = "voltar"
-	EstiloVisual.aplicar_icone(b, icone_modo, 16)
-	if ultimo:
-		EstiloVisual.aplicar_variante(b, "primario")
-	b.disabled = not habilitado
-	if habilitado and acao.is_valid():
-		b.pressed.connect(acao)
+	b.name = "Modo" + modo.capitalize()
+	b.text = titulo + "\n" + descricao
+	b.custom_minimum_size = Vector2(348, 96)
+	b.add_theme_font_override("font", EstiloVisual.fonte_espacada(1))
+	b.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(17))
+	EstiloVisual.aplicar_icone(b, icone, 34)
+	b.pressed.connect(_ao_selecionar_modo.bind(modo))
+	_cartoes[modo] = b
 	return b
 
-func _ao_dificuldade(id: String) -> void:
+## Grade 3x3 dos 9 mapas (Livre e Onda): todos clicáveis.
+func _criar_painel_mapas(modo: String, botoes: Dictionary, cabecalho: String) -> VBoxContainer:
+	var caixa := VBoxContainer.new()
+	caixa.name = "Painel" + modo.capitalize()
+	caixa.add_theme_constant_override("separation", 6)
+	caixa.add_child(EstiloVisual.cabecalho_secao(cabecalho, 14))
+	var grade := GridContainer.new()
+	grade.columns = 3
+	grade.add_theme_constant_override("h_separation", 10)
+	grade.add_theme_constant_override("v_separation", 8)
+	caixa.add_child(grade)
+	for i in range(Dados.ORDEM_MAPAS.size()):
+		var id: String = Dados.ORDEM_MAPAS[i]
+		var b := Button.new()
+		b.name = ("MapaLivre_" if modo == "livre" else "MapaOnda_") + id
+		b.text = "%d • %s" % [i + 1, String(Dados.MAPAS[id]["nome"])]
+		b.custom_minimum_size = Vector2(0, 40)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(16))
+		EstiloVisual.aplicar_icone(b, "mapa", 22)
+		b.pressed.connect(_ao_selecionar_mapa.bind(modo, id))
+		grade.add_child(b)
+		botoes[id] = b
+	return caixa
+
+## Caminho do Labirinto: 9 fases serpenteando (5 na ida, 4 na
+## volta), ligadas por setas; vencida com ✓, atual destacada e
+## trancada com cadeado (desativada).
+func _criar_painel_labirinto() -> VBoxContainer:
+	var caixa := VBoxContainer.new()
+	caixa.name = "PainelLabirinto"
+	caixa.add_theme_constant_override("separation", 4)
+	caixa.add_child(EstiloVisual.cabecalho_secao("CAMINHO DO LABIRINTO — vença a fase para liberar a próxima", 14))
+	var atual := Jogo.fase_labirinto_atual()
+	# Ida: fases 1 a 5 da esquerda para a direita.
+	var ida := HBoxContainer.new()
+	ida.alignment = BoxContainer.ALIGNMENT_CENTER
+	ida.add_theme_constant_override("separation", 4)
+	caixa.add_child(ida)
+	for i in range(5):
+		if i > 0:
+			ida.add_child(_conector("──▶"))
+		ida.add_child(_criar_no_fase(i, atual))
+	# Descida na ponta direita, alinhada com a fase 5.
+	var descida := HBoxContainer.new()
+	descida.alignment = BoxContainer.ALIGNMENT_CENTER
+	descida.add_theme_constant_override("separation", 4)
+	caixa.add_child(descida)
+	for i in range(4):
+		descida.add_child(_espacador_no())
+		descida.add_child(_conector(" "))
+	descida.add_child(_conector("│\n▼"))
+	# Volta: fases 9 a 6 da esquerda para a direita (a 6 fica sob
+	# a 5, fechando o serpenteio) e o troféu no fim do caminho,
+	# à esquerda da fase 9. O espaçador alinha a fase 6 com a 5.
+	var volta := HBoxContainer.new()
+	volta.alignment = BoxContainer.ALIGNMENT_CENTER
+	volta.add_theme_constant_override("separation", 4)
+	caixa.add_child(volta)
+	var alinhamento := Control.new()
+	alinhamento.custom_minimum_size = Vector2(46, 4)
+	alinhamento.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	volta.add_child(alinhamento)
+	var trofeu := Label.new()
+	trofeu.text = "🏆\nFINAL"
+	trofeu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	trofeu.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	trofeu.custom_minimum_size = Vector2(64, 62)
+	trofeu.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(14))
+	trofeu.add_theme_color_override("font_color", Color(1.0, 0.85, 0.32))
+	volta.add_child(trofeu)
+	volta.add_child(_conector("◀──"))
+	for i in range(8, 4, -1):
+		if i < 8:
+			volta.add_child(_conector("◀──"))
+		volta.add_child(_criar_no_fase(i, atual))
+	return caixa
+
+func _conector(texto: String) -> Label:
+	var l := Label.new()
+	l.text = texto
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.custom_minimum_size = Vector2(40, 20)
+	l.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(15))
+	l.add_theme_color_override("font_color", Color(1.0, 0.82, 0.35))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+func _espacador_no() -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(118, 4)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+## Nó de uma fase do Labirinto.
+func _criar_no_fase(indice: int, atual: String) -> Button:
+	var id: String = Dados.ORDEM_MAPAS[indice]
+	var nome := String(Dados.MAPAS[id]["nome"])
+	var b := Button.new()
+	b.name = "FaseLabirinto_" + id
+	b.custom_minimum_size = Vector2(118, 62)
+	b.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(14))
+	if Jogo.fase_labirinto_vencida(id):
+		b.text = "✓ FASE %d\n%s" % [indice + 1, nome]
+	elif id == atual:
+		b.text = "▶ FASE %d\n%s" % [indice + 1, nome]
+	elif Jogo.fase_labirinto_desbloqueada(id):
+		b.text = "FASE %d\n%s" % [indice + 1, nome]
+	else:
+		b.text = "🔒 FASE %d\n%s" % [indice + 1, nome]
+		b.disabled = true
+	b.pressed.connect(_ao_selecionar_fase.bind(id))
+	_botoes_fase[id] = b
+	return b
+
+func _ao_selecionar_modo(modo: String) -> void:
 	Sons.tocar("clique")
-	Jogo.dificuldade = id
+	_modo_selecionado = modo
+	_atualizar_tudo()
+
+func _ao_selecionar_mapa(modo: String, id: String) -> void:
+	Sons.tocar("clique")
+	if modo == "livre":
+		_mapa_livre = id
+	else:
+		_mapa_onda = id
+	_atualizar_tudo()
+
+func _ao_selecionar_fase(id: String) -> void:
+	if not Jogo.fase_labirinto_desbloqueada(id):
+		return
+	Sons.tocar("clique")
+	_fase_selecionada = id
+	_atualizar_tudo()
+
+func _ao_dificuldade(dificuldade: String) -> void:
+	Sons.tocar("clique")
+	Jogo.dificuldade = dificuldade
 	Jogo.salvar_config()
+	_atualizar_tudo()
 
-func _ao_campanha(id: String) -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("campanha_" + id)
-	Jogo.iniciar_partida("campanha", id)
-	# História (v7): a introdução do mapa aparece antes da batalha.
-	Jogo.historia_modo = "intro"
-	Jogo.historia_mapa = id
-	get_tree().change_scene_to_file("res://historia.tscn")
+## Reaplica seleção visual: cartão, painel, mapas/fases,
+## dificuldade, detalhe e texto do botão de jogar.
+func _atualizar_tudo() -> void:
+	for modo in _cartoes:
+		EstiloVisual.aplicar_variante(_cartoes[modo], "dourado" if modo == _modo_selecionado else "secundario")
+	for modo in _paineis:
+		(_paineis[modo] as Control).visible = modo == _modo_selecionado
+	for id in _botoes_mapa_livre:
+		EstiloVisual.aplicar_variante(_botoes_mapa_livre[id], "dourado" if id == _mapa_livre else "secundario")
+	for id in _botoes_mapa_onda:
+		EstiloVisual.aplicar_variante(_botoes_mapa_onda[id], "dourado" if id == _mapa_onda else "secundario")
+	var atual := Jogo.fase_labirinto_atual()
+	for id in _botoes_fase:
+		var variante := "secundario"
+		if id == _fase_selecionada:
+			variante = "dourado"
+		elif id == atual:
+			variante = "primario"
+		EstiloVisual.aplicar_variante(_botoes_fase[id], variante)
+	for dif in _botoes_dificuldade:
+		EstiloVisual.aplicar_variante(_botoes_dificuldade[dif], "dourado" if dif == Jogo.dificuldade else "secundario")
+	match _modo_selecionado:
+		"livre":
+			_rotulo_detalhe.text = "LIVRE no mapa %s: destrua a base inimiga. Vitória paga moedas + bônus do mapa e da dificuldade." % String(Dados.MAPAS[_mapa_livre]["nome"])
+			_botao_jogar.text = "JOGAR NO LIVRE"
+		"labirinto":
+			var numero := Dados.ORDEM_MAPAS.find(_fase_selecionada) + 1
+			var estado_fase := "já vencida (repetir paga menos moedas)" if Jogo.fase_labirinto_vencida(_fase_selecionada) else "vença para liberar a próxima fase"
+			_rotulo_detalhe.text = "Fase %d de 9 — %s: %s. A história abre antes da batalha." % [numero, String(Dados.MAPAS[_fase_selecionada]["nome"]), estado_fase]
+			_botao_jogar.text = "JOGAR FASE %d" % numero
+		"onda":
+			_rotulo_detalhe.text = "ONDA no mapa %s: defenda sua base; +20 moedas por onda vencida e +50 por chefe. Recorde: %d onda(s)." % [String(Dados.MAPAS[_mapa_onda]["nome"]), Jogo.onda_recorde]
+			_botao_jogar.text = "JOGAR NO ONDA"
 
-func _ao_rapida(id: String) -> void:
+func _ao_jogar() -> void:
 	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("rapida_" + id)
-	Jogo.iniciar_partida("rapida", id)
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_sobrevivencia() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("sobrevivencia")
-	Jogo.iniciar_partida("sobrevivencia", "mapa1")
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_sobrevivencia_2p() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("sobrevivencia_2p")
-	Jogo.iniciar_sobrevivencia_2p()
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_cooperativo() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("cooperativo")
-	Jogo.iniciar_partida("cooperativo", "mapa1")
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_versus() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("versus")
-	Jogo.iniciar_partida("versus", "mapa1")
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_colina() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("colina")
-	Jogo.iniciar_partida("colina", "mapa1")
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_colina_versus() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("colina_versus")
-	Jogo.iniciar_partida("colina_versus", "mapa1")
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_treino() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("treino")
-	Jogo.iniciar_partida("treino", "mapa1")
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_torneio() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("torneio")
-	Jogo.iniciar_torneio()
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_torneio_versus() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("torneio_versus")
-	Jogo.iniciar_torneio_versus()
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_boss_rush() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("boss_rush")
-	Jogo.iniciar_boss_rush()
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_defesa() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("defesa")
-	Jogo.iniciar_defesa()
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_defesa_2p() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("defesa_2p")
-	Jogo.iniciar_defesa_2p()
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_missoes() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("missoes")
-	get_tree().change_scene_to_file("res://missoes.tscn")
-
-func _ao_bandeira() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("bandeira")
-	Jogo.iniciar_bandeira()
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_bandeira_2p() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("bandeira_2p")
-	Jogo.iniciar_bandeira_2p()
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_bandeira_versus() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("bandeira_versus")
-	Jogo.iniciar_bandeira_versus()
-	get_tree().change_scene_to_file("res://batalha.tscn")
-
-func _ao_editor() -> void:
-	Sons.tocar("clique")
-	Jogo.registrar_ultimo_modo("editor")
-	get_tree().change_scene_to_file("res://editor.tscn")
+	Jogo.registrar_ultimo_modo(_modo_selecionado)
+	match _modo_selecionado:
+		"livre":
+			Jogo.iniciar_livre(_mapa_livre)
+			get_tree().change_scene_to_file("res://batalha.tscn")
+		"labirinto":
+			Jogo.iniciar_labirinto(_fase_selecionada)
+			get_tree().change_scene_to_file("res://historia.tscn")
+		"onda":
+			Jogo.iniciar_onda(_mapa_onda)
+			get_tree().change_scene_to_file("res://batalha.tscn")
 
 func _ao_voltar() -> void:
 	Sons.tocar("clique")
