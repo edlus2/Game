@@ -139,7 +139,7 @@ func _construir_ui() -> void:
 	_construir_perfil(ui)
 	# Rodapé discreto no centro inferior, entre os painéis dos cantos.
 	var rodape := Label.new()
-	rodape.text = "v21  •  Godot 4.6  •  RTS / Tower Offense 3D"
+	rodape.text = "v22  •  Godot 4.6  •  RTS / Tower Offense 3D"
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rodape.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	rodape.offset_left = -220
@@ -220,9 +220,9 @@ func _construir_perfil(ui: CanvasLayer) -> void:
 		barra_xp.definir(float(prog_pat["xp_atual"]), float(maxi(1, int(prog_pat["xp_proximo"]))))
 	v.add_child(barra_xp)
 
-## Painel de missões diárias (v4), no canto inferior esquerdo: as 3
-## missões do dia com progresso (ex.: 1/2), recompensa e o que já
-## foi resgatado (✓).
+## Painel de missões diárias (v4; barras de progresso na v22), no
+## canto inferior esquerdo: as 3 missões do dia com progresso
+## (ex.: 1/2), recompensa e o que já foi resgatado (✓).
 func _construir_missoes(ui: CanvasLayer) -> void:
 	Jogo.verificar_missoes_dia()
 	var painel := PanelContainer.new()
@@ -230,8 +230,8 @@ func _construir_missoes(ui: CanvasLayer) -> void:
 	EstiloVisual.aplicar_moldura(painel)
 	painel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	painel.offset_left = 12
-	painel.offset_top = -188
-	painel.offset_right = 384
+	painel.offset_top = -236
+	painel.offset_right = 366
 	painel.offset_bottom = -12
 	ui.add_child(painel)
 	var margem := MarginContainer.new()
@@ -243,7 +243,7 @@ func _construir_missoes(ui: CanvasLayer) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	margem.add_child(v)
-	var titulo := EstiloVisual.cabecalho_secao("MISSÕES DIÁRIAS", 15)
+	var titulo := EstiloVisual.cabecalho_secao("MISSÕES DIÁRIAS — RENOVAM AMANHÃ", 15)
 	titulo.name = "TituloMissoes"
 	v.add_child(titulo)
 	for id in Dados.ORDEM_MISSOES:
@@ -256,13 +256,24 @@ func _construir_missoes(ui: CanvasLayer) -> void:
 		l.text = "%s — %d/%d  (+%d)%s" % [String(d["nome"]), mini(prog, meta), meta, int(d["recompensa"]), "  ✓" if feita else ""]
 		l.add_theme_font_size_override("font_size", 14)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.tooltip_text = String(d["descricao"])
 		if feita:
 			l.add_theme_color_override("font_color", Color(0.5, 0.95, 0.5))
 		v.add_child(l)
+		# Barra de progresso da missão (v22).
+		var barra := EstiloVisual.BarraGradiente.new()
+		barra.name = "BarraMissao_" + id
+		barra.custom_minimum_size = Vector2(0, 8)
+		barra.cor_inicio = Color(0.20, 0.55, 1.0)
+		barra.cor_meio = Color(0.35, 0.85, 1.0)
+		barra.cor_fim = Color(0.45, 1.0, 0.45)
+		barra.definir(float(mini(prog, meta)), float(maxi(1, meta)))
+		v.add_child(barra)
 
-## Desafio semanal (v7), no canto inferior direito: o desafio da
-## semana com progresso (ex.: 2/5), recompensa e o que já foi
-## resgatado (✓). Fica do lado oposto ao painel de missões.
+## Desafio semanal (v7; barra de progresso na v22), no canto
+## inferior direito: o desafio da semana com progresso (ex.: 2/5),
+## recompensa e o que já foi resgatado (✓). Fica do lado oposto
+## ao painel de missões.
 func _construir_desafio(ui: CanvasLayer) -> void:
 	var info := Jogo.desafio_info()
 	if info.is_empty():
@@ -271,9 +282,9 @@ func _construir_desafio(ui: CanvasLayer) -> void:
 	painel.name = "PainelDesafioSemanal"
 	EstiloVisual.aplicar_moldura(painel)
 	painel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	painel.offset_left = -396
+	painel.offset_left = -378
 	painel.offset_right = -12
-	painel.offset_top = -108
+	painel.offset_top = -148
 	painel.offset_bottom = -12
 	ui.add_child(painel)
 	var margem := MarginContainer.new()
@@ -285,7 +296,7 @@ func _construir_desafio(ui: CanvasLayer) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	margem.add_child(v)
-	var titulo := EstiloVisual.cabecalho_secao("DESAFIO SEMANAL", 15)
+	var titulo := EstiloVisual.cabecalho_secao("DESAFIO SEMANAL — TROCA NA SEGUNDA", 15)
 	titulo.name = "TituloDesafio"
 	v.add_child(titulo)
 	var l := Label.new()
@@ -294,9 +305,26 @@ func _construir_desafio(ui: CanvasLayer) -> void:
 	l.text = "%s — %d/%d  (+%d)%s" % [String(info["nome"]), mini(Jogo.desafio_progresso, meta), meta, int(info["recompensa"]), "  ✓" if Jogo.desafio_resgatado else ""]
 	l.add_theme_font_size_override("font_size", 14)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.tooltip_text = String(info.get("descricao", ""))
 	if Jogo.desafio_resgatado:
 		l.add_theme_color_override("font_color", Color(0.5, 0.95, 0.5))
 	v.add_child(l)
+	# Barra de progresso do desafio (v22) + descrição visível.
+	var barra_d := EstiloVisual.BarraGradiente.new()
+	barra_d.name = "BarraDesafioSemanalV22"
+	barra_d.custom_minimum_size = Vector2(0, 9)
+	barra_d.cor_inicio = Color(1.0, 0.55, 0.15)
+	barra_d.cor_meio = Color(1.0, 0.80, 0.20)
+	barra_d.cor_fim = Color(0.45, 1.0, 0.45)
+	barra_d.definir(float(mini(Jogo.desafio_progresso, meta)), float(maxi(1, meta)))
+	v.add_child(barra_d)
+	var desc := Label.new()
+	desc.name = "DescricaoDesafioV22"
+	desc.text = String(info.get("descricao", ""))
+	desc.add_theme_font_size_override("font_size", 12)
+	desc.add_theme_color_override("font_color", EstiloVisual.COR_TEXTO_SEC)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(desc)
 
 func _ao_jogar() -> void:
 	Sons.tocar("clique")

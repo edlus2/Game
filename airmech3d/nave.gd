@@ -64,6 +64,9 @@ var _alvo_captura: Base = null
 var estado_ia: String = "patrulha"
 var _recuo_ia := false
 var _tempo_desde_dano := 99.0
+var _tempo_baque := 0.0 # v22: respiro entre baques de dano (jogador).
+var invulneravel_treino := false # Treino (v22): chave do painel.
+var nave_id_forcado := "" # Treino (v22): nave testada no painel.
 var _quadro_visual := 0
 var _tempo_mech := 0.0
 # Chefe do Sobrevivência (v5): nave grande que invoca tropas.
@@ -217,6 +220,8 @@ func esta_morto() -> bool:
 func _nave_id() -> String:
 	if vitrine and Dados.NAVES.has(vitrine_nave_id):
 		return vitrine_nave_id
+	if nave_id_forcado != "" and Dados.NAVES.has(nave_id_forcado):
+		return nave_id_forcado
 	if jogador_num == 2:
 		return Jogo.nave_p2_id()
 	return Jogo.nave_equipada
@@ -237,6 +242,17 @@ func atualizar_vitrine(delta: float) -> void:
 
 func e_mech() -> bool:
 	return modo == "mech"
+
+## Aponta o visual (nave e mech) para +X (sinal > 0) ou -X
+## (sinal < 0) na hora, sem girar devagar (v22): usado ao nascer
+## e ao renascer, para já entrar olhando para o inimigo.
+func apontar_para_x(sinal: float) -> void:
+	var yaw := -PI * 0.5 if sinal >= 0.0 else PI * 0.5
+	if _visual != null:
+		_visual.rotation.y = yaw
+	if _visual_mech != null:
+		_visual_mech.rotation.y = yaw
+	_yaw_anterior = yaw
 
 ## Congelamento da Rainha do Gelo (v16): para movimento e ataque
 ## pelo tempo dado e mostra um bloco de gelo translúcido.
@@ -380,6 +396,16 @@ func _poder_missil() -> void:
 
 func _poder_escudo() -> void:
 	_escudo_ativo = float(Dados.PODERES["escudo"]["duracao"])
+	_mostrar_bolha_escudo()
+	Sons.tocar("escudo")
+
+## Escudo temporário sem custo (v22): proteção ao renascer, para
+## não morrer de novo no mesmo segundo em que volta à base.
+func ativar_escudo_temporario(tempo: float) -> void:
+	_escudo_ativo = maxf(_escudo_ativo, tempo)
+	_mostrar_bolha_escudo()
+
+func _mostrar_bolha_escudo() -> void:
 	if _escudo_bolha == null or not is_instance_valid(_escudo_bolha):
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(0.4, 0.8, 1.0, 0.28)
@@ -395,7 +421,6 @@ func _poder_escudo() -> void:
 		_escudo_bolha.material_override = mat
 		add_child(_escudo_bolha)
 	_escudo_bolha.visible = true
-	Sons.tocar("escudo")
 
 func _poder_reparo() -> void:
 	hp = minf(hp_max, hp + float(Dados.PODERES["reparo"]["cura"]))
@@ -1195,6 +1220,7 @@ func _physics_process(delta: float) -> void:
 	_atualizar_skin(delta)
 	# IA usa poderes de vez em quando (Normal e Difícil).
 	_tempo_desde_dano += delta
+	_tempo_baque = maxf(0.0, _tempo_baque - delta)
 	if not e_jogador and not e_chefe:
 		_tempo_poder -= delta
 		if _tempo_poder <= 0.0:
@@ -1266,7 +1292,13 @@ func _physics_process(delta: float) -> void:
 	var alvo_vel := Vector3.ZERO
 	if dir.length() > 0.05:
 		alvo_vel = Vector3(dir.x, 0, dir.z) * vel_max
-		var alvo_yaw := atan2(dir.x, dir.z)
+		# v22 (correção relatada jogando: "a nave está andando de
+		# costa"): o modelo tem o nariz para -Z (cabine em z=-0,4,
+		# motores/cauda em z=+1,5), então o yaw certo é
+		# atan2(-x, -z). A fórmula antiga atan2(x, z) é para nariz
+		# em +Z e fazia a nave/mech andar de costas nos dois
+		# sentidos (P1, P2 e IA).
+		var alvo_yaw := atan2(-dir.x, -dir.z)
 		var alvo_vis := _visual_mech if modo == "mech" else _visual
 		alvo_vis.rotation.y = lerp_angle(alvo_vis.rotation.y, alvo_yaw, minf(1.0, delta * 7.5))
 	var aceleracao := velocidade * (6.5 if modo == "mech" else 4.2)
@@ -1817,13 +1849,13 @@ func _atirar() -> void:
 	# Clarão + recuo visual (v13); projétil e dano iguais.
 	var frente := -_visual.global_transform.basis.z if modo == "nave" else -_visual_mech.global_transform.basis.z
 	Efeitos.clarao_cano(get_parent(), global_position + frente * 1.9 + Vector3(0, -0.15 if modo == "nave" else 1.9, 0), Color(1.0, 0.72, 0.22), chefe_escala if e_chefe else 1.0)
-	_recuo_visual = 0.18
+	_recuo_visual = clampf(0.14 + dano * 0.006, 0.14, 0.34) * (1.5 if e_chefe else 1.0) # v22: recuo pelo peso do tiro.
 	Sons.tocar("tiro")
 
 ## Dano recebido. "silencioso" (veneno do Leviatã, v11): sem número
 ## de dano nem faísca a cada tick — só a barra de HP mostra.
 func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> void:
-	if vitrine or _morto:
+	if vitrine or _morto or invulneravel_treino:
 		return
 	# Escudo ativo (poder E): bloqueia o dano por inteiro.
 	if _escudo_ativo > 0.0:
@@ -1846,17 +1878,30 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 			Efeitos.impacto(get_parent(), global_position + Vector3(0, 1, 0), Color(0.7, 0.4, 1.0))
 	hp -= dano_hp
 	Jogo.registrar_dano(fonte, qtd)
+	# Sensação de impacto (v22): tomar dano na nave do jogador
+	# pisca a tela e dá um baque grave (com respiro entre baques
+	# para não virar metralhadora de som em batalha cheia).
+	if e_jogador and not silencioso and dano_hp > 0.0:
+		var pai_hud := get_parent()
+		if pai_hud != null and "hud" in pai_hud and pai_hud.hud != null:
+			pai_hud.hud.piscar_dano()
+		if _tempo_baque <= 0.0:
+			_tempo_baque = 0.4
+			Sons.tocar("baque")
+			if pai_hud != null and pai_hud.has_method("tremer_camera"):
+				pai_hud.tremer_camera(0.10, 0.16)
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 	# Feedback de acerto (v5): número de dano + faísca no impacto.
+	# v22: o impacto cresce com o dano (acerto pesado pesa mais).
 	var pai := get_parent()
 	if not silencioso and pai != null and is_instance_valid(pai):
 		var cor_num := Color(1.0, 0.85, 0.3) if dono == 1 else (Color(1.0, 0.45, 0.35) if dono == 0 else Color.WHITE)
 		Efeitos.numero_dano(pai, global_position + Vector3(0, 2, 0), qtd, cor_num)
-		Efeitos.impacto(pai, global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono])
+		Efeitos.impacto(pai, global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono], clampf(0.75 + qtd * 0.03, 0.75, 1.9))
 	if hp <= 0.0:
 		_morto = true
 		Efeitos.explosao(get_parent(), global_position, Dados.CORES_DONO[dono], 2.05 if e_chefe else 1.15)
-		Sons.tocar("explosao")
+		Sons.tocar("explosao_grande" if e_chefe else "explosao") # v22.
 		if e_chefe:
 			var pai_chefe := get_parent()
 			if pai_chefe != null and pai_chefe.has_method("tremer_camera"):

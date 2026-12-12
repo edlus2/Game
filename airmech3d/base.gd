@@ -419,14 +419,14 @@ func sofrer_dano(qtd: float, fonte: Node3D = null) -> void:
 	if pai != null and is_instance_valid(pai):
 		var cor_num := Color(1.0, 0.85, 0.3) if dono == 1 else (Color(1.0, 0.45, 0.35) if dono == 0 else Color.WHITE)
 		Efeitos.numero_dano(pai, global_position + Vector3(0, 4, 0), qtd, cor_num)
-		Efeitos.impacto(pai, global_position + Vector3(0, 2.6, 0), Dados.CORES_DONO[dono])
+		Efeitos.impacto(pai, global_position + Vector3(0, 2.6, 0), Dados.CORES_DONO[dono], clampf(0.9 + qtd * 0.03, 0.9, 2.1))
 	if hp <= 0.0:
 		hp = 0.0
 		_morta = true
 		# Explosão grande + estrutura apagada/torta (v13). A regra é a
 		# mesma: sinal destruida e fim de jogo pelo caminho de sempre.
 		Efeitos.explosao(get_parent(), global_position + Vector3(0, 3.4, 0), Dados.CORES_DONO[dono], 2.35)
-		Sons.tocar("explosao")
+		Sons.tocar("explosao_grande") # v22: base caindo é o maior estrondo.
 		if _nucleo != null:
 			_nucleo.visible = false
 		if _bandeira != null:

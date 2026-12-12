@@ -56,6 +56,8 @@ func _ready() -> void:
 	area.body_exited.connect(_ao_sair)
 	add_child(area)
 	_construir_visual()
+	# v22: canhão já apontado para o lado do inimigo ao construir.
+	_visual.rotation.y = -PI * 0.5 if dono == 0 else PI * 0.5
 	_barra = Efeitos.criar_barra_hp(self, 4.6, 2.6)
 	global_position.y = Terreno.altura(global_position.x, global_position.z)
 
@@ -286,7 +288,9 @@ func _process(delta: float) -> void:
 	var dir := _alvo.global_position - global_position
 	dir.y = 0.0
 	if dir.length() > 0.1:
-		_visual.rotation.y = lerp_angle(_visual.rotation.y, atan2(dir.x, dir.z), minf(1.0, delta * 8.0))
+		# v22 (correção): o canhão aponta para -Z (boca em z=-0,7),
+		# então o yaw certo é atan2(-x, -z).
+		_visual.rotation.y = lerp_angle(_visual.rotation.y, atan2(-dir.x, -dir.z), minf(1.0, delta * 8.0))
 	if _cooldown <= 0.0:
 		_cooldown = Dados.TORRETA_CD
 		_atirar()
@@ -334,7 +338,7 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 	if not silencioso and pai != null and is_instance_valid(pai):
 		var cor_num := Color(1.0, 0.85, 0.3) if dono == 1 else (Color(1.0, 0.45, 0.35) if dono == 0 else Color.WHITE)
 		Efeitos.numero_dano(pai, global_position + Vector3(0, 3, 0), qtd, cor_num)
-		Efeitos.impacto(pai, global_position + Vector3(0, 2, 0), Dados.CORES_DONO[dono])
+		Efeitos.impacto(pai, global_position + Vector3(0, 2, 0), Dados.CORES_DONO[dono], clampf(0.75 + qtd * 0.03, 0.75, 1.9))
 	if hp <= 0.0:
 		_morta = true
 		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1.5, 0), Dados.CORES_DONO[dono], 1.2)

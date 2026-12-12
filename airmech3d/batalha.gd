@@ -29,9 +29,16 @@ var _decoracoes_editor: Node3D = null # Decorações do editor (v16).
 # Captura a Bandeira (v16): {dono: {no, estado, carregador, pos}}.
 var bandeiras: Dictionary = {}
 var _tempo_bandeira_visual := 0.0
+# Renascimento (v16 bandeira; v22 em TODOS os modos, a pedido do
+# Edlu jogando: "quando morro tenho que retornar, não está
+# voltando" — fora da bandeira a nave morta nunca voltava).
+# Contagem visível de 5 s e volta na própria base com vida cheia.
+const TEMPO_RENASCIMENTO := 5.0
 var _renascimento_jogador := -1.0
 var _renascimento_inimigo := -1.0
 var _renascimento_jogador2 := -1.0 # Bandeira 2P/versus (v17).
+var _tem_nave_inimiga := false # Modo tem nave da IA (para renascer).
+var _ultimo_bipe_renascimento := -1 # Segundo do último bipe (P1/P2).
 var _tempo_luzes_noite := 0.0
 # v19 (desempenho): cache de "base sob ataque" (era varrido por
 # cada tropa/nave a cada quadro) e limpeza de listas espaçada.
@@ -76,6 +83,10 @@ var _tremida_duracao := 0.0
 var _tremida_forca := 0.0
 # Treino (v8): inimigos invocados para teste (para o reset limpar).
 var inimigos_teste: Array = []
+var aliados_teste: Array = [] # Treino (v22): tropas aliadas invocadas.
+var chefes_teste: Array = [] # Treino (v22): chefes invocados.
+var nave_treino_id: String = "" # Treino (v22): nave trocada no painel.
+var jogador_invulneravel_treino := false
 # Dicas das primeiras batalhas (v5/v20): textos curtos no topo.
 # Os nomes das teclas seguem o remapeamento do P1 (v7).
 var _dicas_ativas := false
@@ -372,6 +383,7 @@ func _criar_naves() -> void:
 	nave_jogador.velocidade = 20.0
 	add_child(nave_jogador)
 	nave_jogador.global_position = Vector3(-56, Terreno.altura(-56, 0) + 7.0, 0)
+	nave_jogador.apontar_para_x(1.0) # v22: nasce olhando p/ o inimigo.
 	naves.append(nave_jogador)
 	# Cooperativo (v6): jogador 2 com a segunda nave possuída (ou o
 	# Falcão), nascendo ao lado do P1, na cor verde.
@@ -383,6 +395,7 @@ func _criar_naves() -> void:
 		nave_jogador2.velocidade = 20.0
 		add_child(nave_jogador2)
 		nave_jogador2.global_position = Vector3(-48, Terreno.altura(-48, -8) + 7.0, -8)
+		nave_jogador2.apontar_para_x(1.0)
 		naves.append(nave_jogador2)
 	# Versus (v7): jogador 2 com a base da direita (dono 1, vermelho),
 	# usando a segunda nave possuída (ou o Falcão). Sem nave da IA.
@@ -394,6 +407,7 @@ func _criar_naves() -> void:
 		nave_jogador2.velocidade = 20.0
 		add_child(nave_jogador2)
 		nave_jogador2.global_position = Vector3(56, Terreno.altura(56, 0) + 7.0, 0)
+		nave_jogador2.apontar_para_x(-1.0)
 		naves.append(nave_jogador2)
 		return
 	if Jogo.modo == "sobrevivencia":
@@ -404,6 +418,7 @@ func _criar_naves() -> void:
 		return # Treino (v8): sem nave inimiga; só o jogador e os testes.
 	if Jogo.modo == "boss_rush":
 		return # Boss Rush (v10): sem nave da IA; só os chefes.
+	_tem_nave_inimiga = true
 	var mult_hp: float = Jogo.hp_mult_mapa() * Jogo.dif_hp_mult()
 	nave_inimiga = Nave.new()
 	nave_inimiga.dono = 1
@@ -414,6 +429,7 @@ func _criar_naves() -> void:
 	nave_inimiga.dano_mult = Jogo.dif_dano_mult()
 	add_child(nave_inimiga)
 	nave_inimiga.global_position = Vector3(56, Terreno.altura(56, 0) + 7.0, 0)
+	nave_inimiga.apontar_para_x(-1.0)
 	nave_inimiga.definir_patrulha([Vector3(40, 0, 0), Vector3(20, 0, 6), Vector3(48, 0, -6)])
 	naves.append(nave_inimiga)
 
@@ -674,6 +690,9 @@ func _process(delta: float) -> void:
 			_clima.global_position = Vector3(camera.global_position.x, 14.0, 0)
 		return
 	Jogo.tick(delta)
+	# Renascimento (v22): vale em todos os modos, com contagem de
+	# 5 s — morrer nunca deixa o jogador preso sem voltar.
+	_atualizar_renascimentos(delta)
 	# Treino (v8): energia infinita de verdade.
 	if Jogo.modo == "treino":
 		Jogo.energia = Jogo.energia_max()
@@ -810,7 +829,25 @@ func _atualizar_dicas(delta: float) -> void:
 	hud.mostrar_dica(String(_dicas_textos[_dica_idx]))
 
 func _atualizar_camera(delta: float) -> void:
-	if nave_jogador == null or not is_instance_valid(nave_jogador) or camera == null:
+	if camera == null:
+		return
+	# v22: com o P1 morto (contagem de renascimento), a câmera não
+	# congela onde ele caiu: volta para a base dele (ou segue o P2
+	# vivo no cooperativo/versus), pronta para o retorno.
+	var p1_vivo := nave_jogador != null and is_instance_valid(nave_jogador)
+	if not p1_vivo:
+		var centro_morto := -30.0
+		if (Jogo.dois_jogadores or Jogo.versus) and nave_jogador2 != null and is_instance_valid(nave_jogador2):
+			centro_morto = clampf(nave_jogador2.global_position.x, -30.0, 30.0)
+		if not _camera_centro_iniciado:
+			_camera_centro_suave = centro_morto
+			_camera_centro_iniciado = true
+		_camera_centro_suave = lerpf(_camera_centro_suave, centro_morto, 1.0 - exp(-delta * 3.0))
+		_zoom_atual = move_toward(_zoom_atual, 1.0, (1.0 - ZOOM_MECH) * delta / TEMPO_ZOOM)
+		var desejada_morto := Vector3(_camera_centro_suave, 3.0 + 35.0 * _zoom_atual, 66.0 * _zoom_atual)
+		camera.global_position = camera.global_position.lerp(desejada_morto, 1.0 - exp(-delta * 4.0))
+		camera.look_at(Vector3(_camera_centro_suave, 3.0, 0), Vector3.UP)
+		_aplicar_tremida(delta)
 		return
 	# Mini-mapa clicável (v8): mover a nave cancela o foco da câmera.
 	if _camera_foco_ativo and _jogador_movendo():
@@ -1330,6 +1367,7 @@ func _criar_chefe(tipo: String) -> void:
 	chefe.intervalo_ataque = 1.2
 	add_child(chefe)
 	chefe.global_position = Vector3(68, Terreno.altura(68, 0) + 7.0, 0)
+	chefe.apontar_para_x(-1.0) # v22: chefe entra olhando p/ o jogador.
 	chefe.definir_patrulha([Vector3(40, 0, 0), Vector3(-40, 0, 6), Vector3(-55, 0, -6)])
 	naves.append(chefe)
 	Sons.tocar("chefe")
@@ -1688,15 +1726,109 @@ func invocar_inimigo_teste(id: String) -> void:
 	inimigos_teste.append(t)
 	Sons.tocar("clique")
 
+## Treino (v22): invoca uma tropa ALIADA do tipo escolhido,
+## perto da base do jogador, para testar combinações.
+func invocar_aliado_teste(id: String) -> void:
+	if Jogo.modo != "treino" or not Dados.TROPAS.has(id):
+		return
+	var t := Tropa.new()
+	t.dono = 0
+	t.tipo = id
+	add_child(t)
+	var pos := Vector3(-50.0 + randf_range(-3.0, 3.0), 0, randf_range(-8.0, 8.0))
+	pos.y = Terreno.altura(pos.x, pos.z)
+	t.global_position = pos
+	tropas.append(t)
+	aliados_teste.append(t)
+	Sons.tocar("comprar")
+
+## Treino (v22): invoca qualquer um dos 7 chefes (antes só o
+## Destruidor), com as habilidades dele. A barra de chefe do
+## HUD mostra o último invocado.
+func invocar_chefe_teste(tipo: String) -> void:
+	if Jogo.modo != "treino" or not Dados.CHEFES.has(tipo):
+		return
+	_criar_chefe(tipo)
+	chefes_teste.append(chefe)
+	if hud != null:
+		hud.mostrar_aviso("Chefe invocado: %s" % String(Dados.CHEFES[tipo]["nome"]), Color(1.0, 0.55, 0.35))
+
+## Treino (v22): troca a nave do jogador na hora, rodando pelas
+## 13 naves, sem mexer na nave equipada do progresso. Mantém o
+## lugar e a forma (nave/mech); vida cheia da nave nova. Se
+## morrer com a nave trocada, renasce com ela.
+func trocar_nave_treino() -> String:
+	if Jogo.modo != "treino":
+		return ""
+	var atual := nave_treino_id if nave_treino_id != "" else Jogo.nave_equipada
+	var idx := Dados.ORDEM_NAVES.find(atual)
+	nave_treino_id = String(Dados.ORDEM_NAVES[(idx + 1) % Dados.ORDEM_NAVES.size()])
+	if nave_jogador != null and is_instance_valid(nave_jogador):
+		var pos := nave_jogador.global_position
+		var era_mech := nave_jogador.e_mech()
+		naves.erase(nave_jogador)
+		nave_jogador.queue_free()
+		nave_jogador = Nave.new()
+		nave_jogador.dono = 0
+		nave_jogador.e_jogador = true
+		nave_jogador.nave_id_forcado = nave_treino_id
+		nave_jogador.invulneravel_treino = jogador_invulneravel_treino
+		add_child(nave_jogador)
+		nave_jogador.global_position = pos
+		nave_jogador.apontar_para_x(1.0)
+		naves.append(nave_jogador)
+		if era_mech:
+			nave_jogador.alternar_modo()
+	Sons.tocar("transformar")
+	return String(Dados.NAVES[nave_treino_id]["nome"])
+
+## Treino (v22): cura a nave do jogador na hora.
+func curar_jogador_treino() -> void:
+	if Jogo.modo != "treino":
+		return
+	if nave_jogador != null and is_instance_valid(nave_jogador):
+		nave_jogador.hp = nave_jogador.hp_max
+		Efeitos.atualizar_barra_hp(nave_jogador._barra, 1.0)
+		Efeitos.anel_energia(self, nave_jogador.global_position, Color(0.35, 1.0, 0.45))
+		Sons.tocar("reparo")
+
+## Treino (v22): liga/desliga a invulnerabilidade do jogador.
+func definir_invulneravel_treino(ligado: bool) -> void:
+	jogador_invulneravel_treino = ligado
+	if nave_jogador != null and is_instance_valid(nave_jogador):
+		nave_jogador.invulneravel_treino = ligado
+	Sons.tocar("clique")
+
+## Treino (v22): limpa só o que foi invocado no painel
+## (inimigos, aliados e chefes), sem resetar o mapa inteiro.
+func limpar_testes_treino() -> void:
+	if Jogo.modo != "treino":
+		return
+	for lista in [inimigos_teste, aliados_teste, chefes_teste]:
+		for u in lista:
+			if is_instance_valid(u):
+				tropas.erase(u)
+				naves.erase(u)
+				u.queue_free()
+		lista.clear()
+	if chefe != null and not is_instance_valid(chefe):
+		chefe = null
+	Sons.tocar("clique")
+
 ## Reseta o mapa de treino: tira os inimigos de teste e as torretas,
 ## devolve as neutras, restaura a base e a nave do jogador.
 func resetar_treino() -> void:
 	if Jogo.modo != "treino":
 		return
-	for u in inimigos_teste:
-		if is_instance_valid(u):
-			u.queue_free()
-	inimigos_teste.clear()
+	for lista in [inimigos_teste, aliados_teste, chefes_teste]:
+		for u in lista:
+			if is_instance_valid(u):
+				tropas.erase(u)
+				naves.erase(u)
+				u.queue_free()
+		lista.clear()
+	if chefe != null and not is_instance_valid(chefe):
+		chefe = null
 	for t in tropas:
 		if is_instance_valid(t) and t.dono == 1:
 			t.queue_free()
@@ -1713,6 +1845,10 @@ func resetar_treino() -> void:
 	if nave_jogador != null and is_instance_valid(nave_jogador):
 		nave_jogador.hp = nave_jogador.hp_max
 		nave_jogador.global_position = Vector3(-56, Terreno.altura(-56, 0) + 7.0, 0)
+		nave_jogador.apontar_para_x(1.0)
+	elif _renascimento_jogador >= 0.0:
+		# v22: resetar com a nave morta acelera o renascimento.
+		_renascimento_jogador = minf(_renascimento_jogador, 0.05)
 	Jogo.energia = Jogo.energia_max()
 	Jogo.cooldowns.clear()
 	Jogo.tempo_partida = 0.0
@@ -1979,7 +2115,6 @@ func _atualizar_bandeiras(_delta: float) -> void:
 	if Jogo.modo != "bandeira" or _fim_agendado:
 		return
 	_tempo_bandeira_visual += _delta
-	_atualizar_renascimento_bandeira(_delta)
 	for dono in [0, 1]:
 		if not bandeiras.has(dono):
 			continue
@@ -2126,28 +2261,47 @@ func objetivo_bandeira_ia(ia: Nave) -> Dictionary:
 			return {"pos": nave_jogador.global_position, "forma": "nave", "parar": 5.0, "acao": "defender"}
 	return {"pos": Vector3(do_jogador["pos"]), "forma": "mech", "parar": 1.0, "acao": "capturar"}
 
-## Renascimento na Captura a Bandeira (v16; P2 na v17): se uma
-## nave morre (inclusive carregando, e a bandeira cai), ela volta
-## 3 s depois na própria base — a partida só acaba nos 3 pontos.
-## No versus não há nave da IA: quem renasce à direita é o P2.
-func _atualizar_renascimento_bandeira(delta: float) -> void:
+## Renascimento (v16 na bandeira; v22 em TODOS os modos, a pedido
+## do Edlu jogando): se uma nave comandante morre, ela volta após
+## uma contagem visível de 5 s, na própria base e com vida cheia
+## (e 2 s de escudo para não morrer de novo ao voltar). Vale para
+## P1, P2 (cooperativo e versus) e para a nave da IA nos modos em
+## que ela existe — matar o comandante inimigo dá 5 s de respiro,
+## não o resto da partida. Chefes NÃO renascem por aqui (têm o
+## fluxo próprio de cada modo). Com a partida já decidida
+## (_fim_agendado), ninguém renasce: a tela de fim vem aí.
+func _atualizar_renascimentos(delta: float) -> void:
+	if _fim_agendado:
+		return
+	var bipe := -1
+	# Jogador 1.
 	if nave_jogador == null or not is_instance_valid(nave_jogador):
 		if _renascimento_jogador < 0.0:
-			_renascimento_jogador = 3.0
+			_renascimento_jogador = TEMPO_RENASCIMENTO
 		_renascimento_jogador -= delta
+		bipe = maxi(bipe, int(ceil(maxf(0.0, _renascimento_jogador))))
 		if _renascimento_jogador <= 0.0:
 			_renascimento_jogador = -1.0
 			nave_jogador = Nave.new()
 			nave_jogador.dono = 0
 			nave_jogador.e_jogador = true
 			nave_jogador.velocidade = 20.0
+			if Jogo.modo == "treino":
+				nave_jogador.nave_id_forcado = nave_treino_id
+				nave_jogador.invulneravel_treino = jogador_invulneravel_treino
 			add_child(nave_jogador)
 			nave_jogador.global_position = Vector3(-56, Terreno.altura(-56, 0) + 7.0, 0)
+			nave_jogador.apontar_para_x(1.0)
+			nave_jogador.ativar_escudo_temporario(2.0)
 			naves.append(nave_jogador)
+			Efeitos.anel_energia(self, nave_jogador.global_position, Color(0.35, 0.75, 1.0))
+			Sons.tocar("renascer")
+	# Jogador 2 (cooperativo à esquerda, versus à direita).
 	if (Jogo.dois_jogadores or Jogo.versus) and (nave_jogador2 == null or not is_instance_valid(nave_jogador2)):
 		if _renascimento_jogador2 < 0.0:
-			_renascimento_jogador2 = 3.0
+			_renascimento_jogador2 = TEMPO_RENASCIMENTO
 		_renascimento_jogador2 -= delta
+		bipe = maxi(bipe, int(ceil(maxf(0.0, _renascimento_jogador2))))
 		if _renascimento_jogador2 <= 0.0:
 			_renascimento_jogador2 = -1.0
 			nave_jogador2 = Nave.new()
@@ -2158,12 +2312,19 @@ func _atualizar_renascimento_bandeira(delta: float) -> void:
 			add_child(nave_jogador2)
 			if Jogo.versus:
 				nave_jogador2.global_position = Vector3(56, Terreno.altura(56, 0) + 7.0, 0)
+				nave_jogador2.apontar_para_x(-1.0)
 			else:
 				nave_jogador2.global_position = Vector3(-48, Terreno.altura(-48, -8) + 7.0, -8)
+				nave_jogador2.apontar_para_x(1.0)
+			nave_jogador2.ativar_escudo_temporario(2.0)
 			naves.append(nave_jogador2)
-	if not Jogo.versus and (nave_inimiga == null or not is_instance_valid(nave_inimiga)):
+			Efeitos.anel_energia(self, nave_jogador2.global_position, Color(0.35, 0.95, 0.5) if not Jogo.versus else Color(1.0, 0.45, 0.35))
+			Sons.tocar("renascer")
+	# Nave da IA (só nos modos em que ela existe; no versus, quem
+	# renasce à direita é o P2, tratado acima).
+	if _tem_nave_inimiga and not Jogo.versus and (nave_inimiga == null or not is_instance_valid(nave_inimiga)):
 		if _renascimento_inimigo < 0.0:
-			_renascimento_inimigo = 3.0
+			_renascimento_inimigo = TEMPO_RENASCIMENTO
 		_renascimento_inimigo -= delta
 		if _renascimento_inimigo <= 0.0:
 			_renascimento_inimigo = -1.0
@@ -2177,5 +2338,20 @@ func _atualizar_renascimento_bandeira(delta: float) -> void:
 			nave_inimiga.dano_mult = Jogo.dif_dano_mult()
 			add_child(nave_inimiga)
 			nave_inimiga.global_position = Vector3(56, Terreno.altura(56, 0) + 7.0, 0)
+			nave_inimiga.apontar_para_x(-1.0)
 			nave_inimiga.definir_patrulha([Vector3(40, 0, 0), Vector3(20, 0, 6), Vector3(48, 0, -6)])
 			naves.append(nave_inimiga)
+			Efeitos.anel_energia(self, nave_inimiga.global_position, Color(1.0, 0.45, 0.35))
+	# Bipe a cada segundo da contagem de um jogador (5, 4, 3, 2, 1).
+	if bipe > 0 and bipe != _ultimo_bipe_renascimento:
+		_ultimo_bipe_renascimento = bipe
+		Sons.tocar("contagem")
+	elif bipe <= 0:
+		_ultimo_bipe_renascimento = -1
+
+## Segundos restantes para o jogador renascer (-1 = vivo). O HUD
+## usa para mostrar a contagem na tela (v22).
+func renascimento_restante(jogador: int) -> float:
+	if jogador == 2:
+		return _renascimento_jogador2 if (nave_jogador2 == null or not is_instance_valid(nave_jogador2)) else -1.0
+	return _renascimento_jogador if (nave_jogador == null or not is_instance_valid(nave_jogador)) else -1.0

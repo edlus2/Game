@@ -97,6 +97,9 @@ func _ready() -> void:
 	area.body_exited.connect(_ao_sair)
 	add_child(area)
 	_construir_visual()
+	# v22: nasce olhando para o lado do inimigo (jogador +X,
+	# inimigo -X) em vez de de frente para a câmera.
+	_visual.rotation.y = -PI * 0.5 if dono == 0 else PI * 0.5
 	_barra = Efeitos.criar_barra_hp(self, 2.6, 2.2)
 	global_position.y = Terreno.altura(global_position.x, global_position.z)
 
@@ -920,7 +923,10 @@ func _olhar_para(ponto: Vector3, delta: float) -> void:
 	dir.y = 0.0
 	if dir.length() < 0.1:
 		return
-	var alvo_yaw := atan2(dir.x, dir.z)
+	# v22 (correção): o modelo da tropa tem a frente para -Z
+	# (mochila em z=+0,42, faróis/nariz em z negativo), então o
+	# yaw certo é atan2(-x, -z) — atan2(x, z) fazia andar de costas.
+	var alvo_yaw := atan2(-dir.x, -dir.z)
 	_visual.rotation.y = lerp_angle(_visual.rotation.y, alvo_yaw, minf(1.0, delta * 8.0))
 
 func _escolher_alvo() -> void:
@@ -1010,7 +1016,7 @@ func _atacar() -> void:
 	else:
 		var cor_clarao := Color(1.0, 0.48, 0.10) if tipo == "lanca_chamas" else Color(1.0, 0.78, 0.28)
 		Efeitos.clarao_cano(get_parent(), global_position + frente * 1.55 + Vector3(0, 1.35, 0), cor_clarao, 1.15 if tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "artilharia", "muralha_movel"] else 0.8)
-		_recuo_visual = 0.16
+		_recuo_visual = 0.24 if tipo in ["tanque", "tanque_pesado", "cerco", "artilharia"] else 0.16 # v22: recuo do canhão pesado.
 	if float(def["alcance"]) <= 4.0:
 		if alvo.has_method("sofrer_dano"):
 			alvo.sofrer_dano(float(def["dano"]) * dano_mult * mult, self)
@@ -1104,14 +1110,15 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 	if not silencioso and pai != null and is_instance_valid(pai):
 		var cor_num := Color(1.0, 0.85, 0.3) if dono == 1 else (Color(1.0, 0.45, 0.35) if dono == 0 else Color.WHITE)
 		Efeitos.numero_dano(pai, global_position + Vector3(0, 2, 0), qtd, cor_num)
-		Efeitos.impacto(pai, global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono])
+		Efeitos.impacto(pai, global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono], clampf(0.75 + qtd * 0.03, 0.75, 1.9))
 	if hp <= 0.0:
 		_morto = true
 		# Missões da História (v12): o Cap. 2 conta as tropas
 		# inimigas destruídas na partida.
 		if dono == 1:
 			Jogo.tropas_inimigas_derrotadas += 1
-		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono], 1.25 if tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "bombardeiro", "caca", "robo_assalto", "muralha_movel"] else 0.92)
-		Sons.tocar("explosao")
+		var pesada := tipo in ["tanque", "cerco", "tanque_pesado", "antiaerea", "bombardeiro", "caca", "robo_assalto", "muralha_movel"]
+		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono], 1.25 if pesada else 0.92)
+		Sons.tocar("explosao_grande" if pesada else "explosao") # v22: peso do estrondo.
 		morreu.emit(self)
 		queue_free()

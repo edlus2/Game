@@ -261,7 +261,9 @@ func _olhar_para(ponto: Vector3, delta: float) -> void:
 	dir.y = 0.0
 	if dir.length() < 0.1:
 		return
-	var alvo_yaw := atan2(dir.x, dir.z)
+	# v22 (correção): frente do modelo é -Z (visor em z=-0,26,
+	# mochila em z=+0,42) — yaw certo é atan2(-x, -z).
+	var alvo_yaw := atan2(-dir.x, -dir.z)
 	_visual.rotation.y = lerp_angle(_visual.rotation.y, alvo_yaw, minf(1.0, delta * 8.0))
 
 func _escolher_alvo() -> void:
@@ -293,7 +295,7 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 	if not silencioso and pai != null and is_instance_valid(pai):
 		var cor_num := Color(1.0, 0.85, 0.3) if dono == 1 else (Color(1.0, 0.45, 0.35) if dono == 0 else Color.WHITE)
 		Efeitos.numero_dano(pai, global_position + Vector3(0, 2, 0), qtd, cor_num)
-		Efeitos.impacto(pai, global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono])
+		Efeitos.impacto(pai, global_position + Vector3(0, 1, 0), Dados.CORES_DONO[dono], clampf(0.75 + qtd * 0.03, 0.75, 1.9))
 	if hp <= 0.0:
 		_morto = true
 		Efeitos.explosao(get_parent(), global_position + Vector3(0, 1, 0), Color(0.6, 0.6, 0.65), 0.92)

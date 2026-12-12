@@ -2,8 +2,9 @@ extends Control
 const EstiloVisual := preload("res://estilo_visual.gd")
 ## Missões da História (v12; 10 capítulos em duas colunas na v15): lista dos capítulos jogáveis, cada
 ## um com objetivo próprio e diálogo antes/depois. Os capítulos
-## desbloqueiam em sequência; a primeira vitória paga +150 moedas,
-## repetir paga +50 (v19). Capítulo trancado mostra o que falta vencer.
+## desbloqueiam em sequência; a recompensa cresce com o capítulo
+## (v22: primeira vitória 130→220, repetir 45→90). Capítulo
+## trancado mostra o que falta vencer.
 
 func _ready() -> void:
 	var fundo := EstiloVisual.criar_fundo()
@@ -17,7 +18,7 @@ func _ready() -> void:
 	centro.add_child(v)
 	v.add_child(EstiloVisual.titulo_tela("MISSÕES DA HISTÓRIA", 28))
 	v.add_child(EstiloVisual.linha_decorativa(480.0))
-	v.add_child(EstiloVisual.subtitulo_tela("10 capítulos do Comandante Azul contra a General Vermelha.\nPrimeira vitória: +%d moedas  •  repetir: +%d moedas" % [Dados.MISSAO_RECOMPENSA_PRIMEIRA, Dados.MISSAO_RECOMPENSA_REPETIR], 14))
+	v.add_child(EstiloVisual.subtitulo_tela("10 capítulos do Comandante Azul contra a General Vermelha.\nCapítulo avançado paga mais: primeira vitória de +%d a +%d moedas." % [Dados.recompensa_missao(1, true), Dados.recompensa_missao(10, true)], 14))
 	var grade := GridContainer.new()
 	grade.columns = 2
 	grade.add_theme_constant_override("h_separation", 12)
@@ -34,7 +35,7 @@ func _ready() -> void:
 		b.add_theme_font_size_override("font_size", 13)
 		if Jogo.missao_capitulo_desbloqueado(capitulo):
 			var marca := "✓ " if Jogo.missao_capitulo_concluido(capitulo) else ""
-			var premio := Dados.MISSAO_RECOMPENSA_REPETIR if Jogo.missao_capitulo_concluido(capitulo) else Dados.MISSAO_RECOMPENSA_PRIMEIRA
+			var premio := Dados.recompensa_missao(capitulo, not Jogo.missao_capitulo_concluido(capitulo))
 			var objetivo_curto := String(info["objetivo"]).replace("Capture todas as bases neutras antes de destruir a base inimiga", "Capture todas as neutras antes da base inimiga")
 			b.text = "%sCAPÍTULO %d — %s  (%s)\nObjetivo: %s  •  +%d moedas" % [marca, capitulo, String(info["nome"]), nome_mapa, objetivo_curto, premio]
 			var cap: int = capitulo

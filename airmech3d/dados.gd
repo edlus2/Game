@@ -243,13 +243,22 @@ const DEFESA_MOEDAS_POR_ONDA := 20
 
 ## Missões da História (v12; capítulos 6 a 10 na v15): 10
 ## capítulos jogáveis com objetivo próprio e diálogo curto
-## antes/depois. Desbloqueiam em sequência; a primeira vitória
-## paga +150 moedas, repetir paga +50 (v19; era +30). O HUD mostra o objetivo
+## antes/depois. Desbloqueiam em sequência; a recompensa cresce
+## com o capítulo (v22: primeira vitória 130→220, repetir
+## 45→90 — capítulo difícil paga mais, como o bônus de mapa da
+## v19). O HUD mostra o objetivo
 ## e o progresso durante a missão. "neutras" (opcional) troca só
 ## as bases neutras daquela missão, sem mudar o mapa da campanha;
 ## "chefe" diz qual chefe entra nas missões de derrotar chefe.
-const MISSAO_RECOMPENSA_PRIMEIRA := 150
+const MISSAO_RECOMPENSA_PRIMEIRA := 150 # Base antiga (v22 usa a função abaixo).
 const MISSAO_RECOMPENSA_REPETIR := 50
+
+## Recompensa de um capítulo das Missões da História (v22):
+## cresce com o capítulo — primeira vitória de 130 (Cap. 1) a
+## 220 (Cap. 10); repetir, de 45 a 90.
+static func recompensa_missao(capitulo: int, primeira: bool) -> int:
+	var cap := clampi(capitulo, 1, 10)
+	return 120 + 10 * cap if primeira else 40 + 5 * cap
 const MISSOES_HISTORIA := [
 	{
 		"nome": "Primeiro Contato", "mapa": "mapa1", "tipo": "capturar", "meta": 2,
@@ -261,6 +270,7 @@ const MISSOES_HISTORIA := [
 		"depois": [
 			["azul", "As duas bases são nossas. A Planície tem um ponto de apoio agora."],
 			["vermelha", "Isso foi só o começo..."],
+			["azul", "Começo aceito, General. Que venha o próximo capítulo."],
 		],
 	},
 	{
@@ -281,9 +291,11 @@ const MISSOES_HISTORIA := [
 		"antes": [
 			["azul", "A Neve é o nosso escudo: segure a base por 3 minutos até os reforços chegarem."],
 			["vermelha", "Três minutos é tempo demais, Comandante. Minhas tropas vão derreter esse gelo."],
+			["azul", "Torretas no gelo e mech na base. Ninguém passa."],
 		],
 		"depois": [
 			["azul", "Três minutos segurando a base. Os reforços chegaram — a Neve é nossa."],
+			["vermelha", "O frio me traiu... mas o fogo do Vulcão não vai trair."],
 		],
 	},
 	{
@@ -292,6 +304,8 @@ const MISSOES_HISTORIA := [
 		"antes": [
 			["vermelha", "O Vulcão esconde a minha maior arma: o Destruidor. Ele vai esmagar a sua frota!"],
 			["azul", "Então o objetivo é um só: derrubar o Destruidor."],
+			["vermelha", "Ele invoca tropas sem parar. Você vai cair pelo cansaço."],
+			["azul", "Guardei os poderes para ele. Pode acordar o monstro."],
 		],
 		"depois": [
 			["azul", "O Destruidor caiu. O Vulcão não assusta mais ninguém."],
@@ -348,6 +362,7 @@ const MISSOES_HISTORIA := [
 		"depois": [
 			["azul", "Vinte e cinco tropas destruídas. A Estação Orbital está em silêncio."],
 			["vermelha", "Minha frota... eu ainda tenho a cidade."],
+			["azul", "E nós temos o céu. A cidade é a próxima."],
 		],
 	},
 	{
@@ -368,6 +383,7 @@ const MISSOES_HISTORIA := [
 		"antes": [
 			["azul", "Última batalha, na Cidade em Ruínas. Capture todas as bases neutras primeiro: a General não pode escapar de novo."],
 			["vermelha", "Se destruir a minha base antes de tomar a cidade, eu sumo entre as ruínas."],
+			["azul", "Desta vez não há para onde sumir. Todas as bases, depois a sua."],
 		],
 		"depois": [
 			["azul", "Todas as bases capturadas e a base inimiga destruída. A cidade está livre!"],
@@ -380,10 +396,13 @@ const MISSOES_HISTORIA := [
 ## resetadas à meia-noite (a data é a chave). tipo "soma" acumula
 ## (vitórias); tipo "max" guarda o melhor da partida (neutras num
 ## só jogo, maior onda sobrevivida).
+# Recompensas revisadas na v22 (coerentes com o equilíbrio da
+# v19: vitória comum paga 100 + bônus, então a missão do dia
+# vale um empurrão de verdade, sem virar fonte infinita).
 const MISSOES := {
-	"vencer_batalha": {"nome": "Vença 1 batalha", "descricao": "Vença qualquer partida.", "meta": 1, "recompensa": 50, "tipo": "soma"},
-	"capturar_neutras": {"nome": "Capture 2 bases neutras numa partida", "descricao": "Capture as 2 bases neutras no mesmo jogo.", "meta": 2, "recompensa": 75, "tipo": "max"},
-	"onda5": {"nome": "Sobreviva até a onda 5 no Sobrevivência", "descricao": "Chegue à onda 5 sem perder a base.", "meta": 5, "recompensa": 75, "tipo": "max"},
+	"vencer_batalha": {"nome": "Vença 1 batalha", "descricao": "Vença qualquer partida (campanha, rápida, torneio...).", "meta": 1, "recompensa": 60, "tipo": "soma"},
+	"capturar_neutras": {"nome": "Capture 2 bases neutras numa partida", "descricao": "Vire mech e capture 2 bases neutras no mesmo jogo.", "meta": 2, "recompensa": 90, "tipo": "max"},
+	"onda5": {"nome": "Sobreviva até a onda 5 no Sobrevivência", "descricao": "Chegue à onda 5 sem perder a sua base.", "meta": 5, "recompensa": 90, "tipo": "max"},
 }
 
 const ORDEM_MISSOES := ["vencer_batalha", "capturar_neutras", "onda5"]
@@ -567,11 +586,13 @@ const NOMES_DONO := {0: "Jogador", 1: "Inimigo", 2: "Neutro"}
 ## (o mesmo para todo mundo naquela semana, troca na segunda-feira).
 ## "tipo" igual ao das missões diárias: "soma" acumula, "max" guarda
 ## o melhor da semana (maior sequência de vitórias).
+# Recompensas revisadas na v22: uma semana de esforço vale
+# perto de uma nave média da loja.
 const DESAFIOS_SEMANAIS := {
-	"vencer_dificil": {"nome": "Vença 5 batalhas no Difícil", "descricao": "Vença 5 partidas no modo Difícil.", "meta": 5, "recompensa": 300, "tipo": "soma"},
-	"derrotar_destruidor": {"nome": "Derrote o Destruidor 2 vezes", "descricao": "Derrote o chefe do Sobrevivência 2 vezes.", "meta": 2, "recompensa": 250, "tipo": "soma"},
-	"capturar_neutras_total": {"nome": "Capture 15 bases neutras", "descricao": "Capture 15 bases neutras no total.", "meta": 15, "recompensa": 200, "tipo": "soma"},
-	"vencer_seguidas": {"nome": "Vença 3 batalhas seguidas", "descricao": "Ganhe 3 partidas em sequência.", "meta": 3, "recompensa": 250, "tipo": "max"},
+	"vencer_dificil": {"nome": "Vença 5 batalhas no Difícil", "descricao": "Vença 5 partidas contra a IA no Difícil (vale campanha, rápida e torneio).", "meta": 5, "recompensa": 350, "tipo": "soma"},
+	"derrotar_destruidor": {"nome": "Derrote o Destruidor 2 vezes", "descricao": "Derrote o Destruidor (onda 10 do Sobrevivência, Boss Rush ou Cap. 4) 2 vezes.", "meta": 2, "recompensa": 300, "tipo": "soma"},
+	"capturar_neutras_total": {"nome": "Capture 15 bases neutras", "descricao": "Capture 15 bases neutras no total, em qualquer modo.", "meta": 15, "recompensa": 250, "tipo": "soma"},
+	"vencer_seguidas": {"nome": "Vença 3 batalhas seguidas", "descricao": "Ganhe 3 partidas em sequência, sem perder nenhuma no meio.", "meta": 3, "recompensa": 300, "tipo": "max"},
 }
 
 const ORDEM_DESAFIOS := ["vencer_dificil", "derrotar_destruidor", "capturar_neutras_total", "vencer_seguidas"]
@@ -584,28 +605,37 @@ const HISTORIA := {
 		["azul", "A General Vermelha tomou as nove terras. Começamos aqui, na Planície — a primeira batalha da reconquista."],
 		["vermelha", "Você acha mesmo que vai me parar, Comandante? Minhas bases cobrem todo o mapa."],
 		["azul", "Cada base neutra que eu capturar me deixa mais forte. Vamos lá."],
+		["vermelha", "Venha, então. Meus guardas estão esperando por você."],
 	],
 	"mapa2": [
 		["vermelha", "O Deserto é meu. O calor e a areia vão engolir a sua nave."],
 		["azul", "Já venci a Planície. O Deserto é só o próximo passo."],
+		["vermelha", "A tempestade de areia cega quem ousa me enfrentar."],
+		["azul", "Então voamos baixo e lutamos no chão. Avançar!"],
 	],
 	"mapa3": [
 		["azul", "A Neve congela tudo, mas não congela a minha vontade."],
 		["vermelha", "Meus guardas não sentem frio. Boa sorte, Comandante."],
+		["azul", "Frio é só mais um terreno. O plano continua o mesmo: bases, energia e pressão."],
+		["vermelha", "Vamos ver se o seu plano sobrevive ao inverno..."],
 	],
 	"mapa4": [
 		["vermelha", "Você chegou longe demais... O Vulcão esconde o meu Destruidor. Ele vai esmagar a sua frota!"],
 		["azul", "Então é aqui que a guerra vira. Vou destruir o Destruidor."],
+		["vermelha", "Ele acorda com o cheiro de batalha, Comandante. Tarde demais para recuar."],
+		["azul", "Ninguém aqui vai recuar. Preparem os poderes!"],
 	],
 	"mapa5": [
 		["azul", "A Selva esconde a base da General. Estamos quase lá."],
 		["vermelha", "Tudo ou nada, Comandante. Mas mesmo vencendo aqui, você nunca vai me achar no Pântano."],
+		["azul", "Uma terra de cada vez, General. A Selva é a de hoje."],
 	],
 	# Mapa 6 - Pântano (v10): a General se esconde no pântano.
 	"mapa6": [
 		["azul", "O Pântano... a névoa esconde tudo. É aqui que a General se esconde."],
 		["vermelha", "Você me achou. Mas o Pântano é meu — e um dos mais fortes dos meus exércitos está aqui."],
 		["azul", "Então lutamos aqui. Pelas terras que faltam!"],
+		["vermelha", "A névoa engole os fracos, Comandante. Mostre que você não é um deles."],
 	],
 	# Mapa 7 - Estação Orbital (v12): a General fugiu para a
 	# estação orbital. Na v15, vencê-la só abre caminho para a cidade.
@@ -613,6 +643,7 @@ const HISTORIA := {
 		["vermelha", "Você tomou as terras lá embaixo, Comandante... mas o céu ainda é meu. A Estação Orbital é a minha fortaleza!"],
 		["azul", "Então subimos. Depois daqui, só resta o seu refúgio na cidade."],
 		["vermelha", "Venha, então. Meus canhões orbitais estão apontados para você."],
+		["azul", "Que atirem. A órbita também vai ficar livre."],
 	],
 	# Mapa 8 - Cidade em Ruínas (v15): a General se refugia na
 	# cidade; na v17, vencê-la só faz a General fugir para a ilha.
@@ -620,6 +651,7 @@ const HISTORIA := {
 		["vermelha", "A órbita caiu, mas a Cidade em Ruínas ainda é minha. Cada rua quebrada é uma armadilha, Comandante."],
 		["azul", "A cidade é o seu penúltimo refúgio, General. Depois daqui, só resta a sua ilha."],
 		["vermelha", "Venha, então. Não vou entregar a cidade sem lutar."],
+		["azul", "A cidade vai voltar a ser de quem mora nela. Avançar!"],
 	],
 	# Mapa 9 - Ilha Tropical (v17): a General fugiu para a ilha;
 	# o final da campanha é vencer este mapa.
@@ -627,6 +659,7 @@ const HISTORIA := {
 		["vermelha", "Você tomou a cidade, Comandante... mas a Ilha Tropical é o meu último refúgio. O mar inteiro me protege!"],
 		["azul", "Então atravessamos o mar. É aqui que a guerra termina: as nove terras vão ficar livres."],
 		["vermelha", "Venha para a última batalha, então. Não vou entregar a ilha sem lutar."],
+		["azul", "Por todas as terras que você tomou: esta é a última."],
 	],
 }
 
@@ -636,6 +669,7 @@ const HISTORIA_FINAL := [
 	["azul", "A guerra acabou. As nove terras estão livres!"],
 	["vermelha", "Você venceu, Comandante... desta vez. Mas eu voltarei."],
 	["azul", "Que venha. O AirMech 3D estará pronto."],
+	["vermelha", "Então até a próxima guerra, Comandante Azul."],
 ]
 
 ## Falas de um mapa da campanha como Array de {"quem", "texto"}

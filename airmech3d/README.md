@@ -1,11 +1,76 @@
-# AirMech 3D — v21 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v22 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v21 (local — ainda não enviado)
+## Novidades da v22 (local — ainda não enviado)
+
+Quarta passada de **melhoria do que já existe** (Edlu: "Bora
+fazer todos"), sem conteúdo novo e sem versão web: mesmos 9
+mapas, 13 naves, 19 tropas, 17 skins, 7 chefes e modos.
+Progresso salvo preservado e compatível. Inclui as duas
+correções pedidas pelo Edlu jogando de verdade:
+
+### Correções prioritárias
+- **"A nave está andando de costa"**: os modelos 3D têm o bico
+  para -Z, mas a fórmula de giro era para modelo com bico em
+  +Z — a nave voava de costas. Corrigido na nave/mech (P1, P2
+  e IA), nas tropas, nos guardas e nas torretas, nos dois
+  sentidos. Tropas e torretas já nascem viradas para o inimigo.
+- **"Quando morro tenho que retornar"**: antes, só a Captura a
+  Bandeira renascia o jogador; nos outros modos a nave sumia e
+  a partida travava. Agora, **toda morte mostra a contagem de
+  5 segundos na tela** ("VOCÊ CAIU! RENASCENDO EM 5...1", com
+  bipe a cada segundo) e o jogador **volta na própria base com
+  vida cheia** e 2s de escudo — P1 e P2, em todos os modos. O
+  comandante inimigo da IA também volta após 5s (matá-lo dá
+  respiro, não encerra a ameaça). Chefes não renascem por esse
+  sistema. A câmera acompanha a base enquanto você espera.
+
+### 1. Sensação de impacto
+- Tomar dano na nave do jogador **pisca as bordas da tela**,
+  dá um **baque grave** e treme um pouco a câmera (com respiro
+  entre baques; respeita reduzir clarões/tremida da v21).
+- Impacto, número de dano e recuo **crescem com o peso do
+  tiro**; explosão ganha clarão inicial; tiro pesado acende
+  luz no cano e deixa rastro; **explosão grande** (chefe, base,
+  tropa pesada) tem estrondo próprio e mais grave.
+
+### 2. História mais rica
+- Diálogos da campanha expandidos (4 falas por mapa), final e
+  capítulos com falas a mais — Comandante Azul e General
+  Vermelha com mais presença, mesma estrutura (9 mapas, 10
+  capítulos, final no Mapa 9).
+- Tela de história com **máquina de escrever** (clique completa
+  a fala, outro avança), placa com o nome de quem fala,
+  contador "Fala 2 de 4", retrato de quem fala em destaque e
+  boca animada enquanto digita.
+
+### 3. Editor mais fácil
+- **Arraste para pintar** decorações, **botão direito apaga**,
+  teclas **1-5/E** trocam a ferramenta, **Ctrl+Z** (ou botão
+  DESFAZER) desfaz, **ESPALHAR** semeia 12 da decoração pelo
+  mapa, **prévia fantasma** segue o mouse e a linha de resumo
+  mostra tema/neutras/IA/colina do mapa. Mesmos 3 slots.
+
+### 4. Missões e desafios
+- Recompensas revisadas e coerentes com o equilíbrio da v19:
+  diárias 60/90/90, semanais 250–350 e capítulos pagando por
+  dificuldade (primeira vitória 130→220, repetir 45→90).
+- Menu com **barras de progresso** nas missões diárias e no
+  desafio semanal, descrição do desafio visível e avisos de
+  renovação ("renovam amanhã" / "troca na segunda").
+
+### 5. Treino mais completo
+- Invocar **tropa aliada**, invocar **qualquer um dos 7
+  chefes** (antes só o Destruidor), **trocar de nave na hora**
+  (roda pelas 13, sem mexer na equipada), **curar a nave**,
+  chave **Invulnerável** e **limpar invocados** sem resetar o
+  mapa. Energia infinita e poderes sem espera continuam.
+
+## Novidades da v21
 
 Terceira passada de **melhoria do que já existe** (Edlu: "Faça
 tudo"), sem conteúdo novo e sem versão web: mesmos 9 mapas, 13

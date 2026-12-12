@@ -84,9 +84,11 @@ func _process(delta: float) -> void:
 		look_at(destino, Vector3.UP)
 	global_position += dir.normalized() * velocidade * delta
 	# Rastro: míssil sempre; projétil comum só na qualidade Alta
-	# (Baixa/Média economizam nós temporários).
+	# (Baixa/Média economizam nós temporários). v22: projétil
+	# pesado (granada/canhão) deixa rastro em qualquer qualidade
+	# acima da Baixa — o tiro pesado se lê de longe.
 	var qualidade := Efeitos.qualidade_visual()
-	if rastro or qualidade >= 2:
+	if rastro or qualidade >= 2 or (raio >= 0.32 and qualidade >= 1):
 		_tempo_rastro -= delta
 		if _tempo_rastro <= 0.0:
 			_tempo_rastro = 0.06 if rastro else 0.11

@@ -110,6 +110,10 @@ var _alerta_som_tempo := 0.0
 var _setas_objetivo: Array[Label] = []
 var _rotulo_chefe_hp: Label = null
 var _botao_sair_pausa: Button = null
+# Contagem de renascimento (v22): grande no centro da tela.
+var _rotulo_renascimento: Label = null
+var _vinheta_dano: ColorRect = null # Clarão vermelho ao tomar dano (v22).
+var _tempo_vinheta := 0.0
 
 func setup(ref: Batalha) -> void:
 	batalha = ref
@@ -125,6 +129,7 @@ func setup(ref: Batalha) -> void:
 	_construir_rotulo_captura()
 	_construir_rotulo_onda()
 	_construir_alerta()
+	_construir_renascimento()
 	_construir_pausa()
 	_aplicar_tema_v13(self)
 
@@ -416,8 +421,13 @@ func _construir_bandeira() -> void:
 	EstiloVisual.rotulo_pilula(_rotulo_bandeira)
 	add_child(_rotulo_bandeira)
 
-## Treino / sandbox (v8): painel no canto superior esquerdo com a
-## escolha do inimigo de teste, invocar, resetar e sair.
+## Treino / sandbox (v8; completo na v22): painel no canto
+## superior esquerdo para invocar tropa inimiga ou aliada,
+## qualquer um dos 7 chefes, trocar a nave na hora, curar,
+## ficar invulnerável, limpar os invocados, resetar e sair.
+var _combo_chefe_treino: OptionButton
+var _rotulo_nave_treino: Label
+
 func _construir_treino() -> void:
 	if Jogo.modo != "treino":
 		return
@@ -426,8 +436,7 @@ func _construir_treino() -> void:
 	painel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	painel.offset_left = 12
 	painel.offset_top = 92
-	painel.offset_right = 300
-	painel.offset_bottom = 340
+	painel.offset_right = 312
 	add_child(painel)
 	var margem := MarginContainer.new()
 	margem.add_theme_constant_override("margin_left", 10)
@@ -440,7 +449,7 @@ func _construir_treino() -> void:
 	margem.add_child(v)
 	v.add_child(EstiloVisual.cabecalho_secao("TREINO — SANDBOX", 15))
 	var dica := Label.new()
-	dica.text = "Sem inimigo, sem derrota.\nEnergia infinita, sem cooldown."
+	dica.text = "Sem derrota. Energia infinita, sem cooldown."
 	dica.add_theme_font_size_override("font_size", 13)
 	dica.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(dica)
@@ -448,24 +457,99 @@ func _construir_treino() -> void:
 	_combo_treino.name = "ComboTreino"
 	for id in Dados.ORDEM_TODAS_TROPAS:
 		_combo_treino.add_item(String(Dados.TROPAS[id]["nome"]))
-	_combo_treino.add_item("Destruidor (chefe)")
 	v.add_child(_combo_treino)
+	var linha_invocar := HBoxContainer.new()
+	linha_invocar.add_theme_constant_override("separation", 6)
+	v.add_child(linha_invocar)
 	var b_invocar := Button.new()
 	b_invocar.name = "BotaoInvocarTeste"
 	b_invocar.text = "INVOCAR INIMIGO"
-	EstiloVisual.aplicar_variante(b_invocar, "primario")
-	EstiloVisual.aplicar_icone(b_invocar, "chefe", 20)
+	b_invocar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_invocar.custom_minimum_size = Vector2(0, 34)
+	b_invocar.add_theme_font_size_override("font_size", 14)
+	EstiloVisual.aplicar_variante(b_invocar, "perigo")
 	b_invocar.pressed.connect(_ao_invocar_teste)
-	v.add_child(b_invocar)
+	linha_invocar.add_child(b_invocar)
+	var b_aliado := Button.new()
+	b_aliado.name = "BotaoInvocarAliadoTreinoV22"
+	b_aliado.text = "INVOCAR ALIADO"
+	b_aliado.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_aliado.custom_minimum_size = Vector2(0, 34)
+	b_aliado.add_theme_font_size_override("font_size", 14)
+	EstiloVisual.aplicar_variante(b_aliado, "primario")
+	b_aliado.pressed.connect(_ao_invocar_aliado_teste)
+	linha_invocar.add_child(b_aliado)
+	_combo_chefe_treino = OptionButton.new()
+	_combo_chefe_treino.name = "ComboChefeTreinoV22"
+	for id in Dados.ORDEM_CHEFES:
+		_combo_chefe_treino.add_item(String(Dados.CHEFES[id]["nome"]))
+	v.add_child(_combo_chefe_treino)
+	var b_chefe := Button.new()
+	b_chefe.name = "BotaoInvocarChefeTreinoV22"
+	b_chefe.text = "INVOCAR CHEFE"
+	b_chefe.custom_minimum_size = Vector2(0, 34)
+	b_chefe.add_theme_font_size_override("font_size", 15)
+	EstiloVisual.aplicar_variante(b_chefe, "perigo")
+	EstiloVisual.aplicar_icone(b_chefe, "chefe", 20)
+	b_chefe.pressed.connect(_ao_invocar_chefe_teste)
+	v.add_child(b_chefe)
+	_rotulo_nave_treino = Label.new()
+	_rotulo_nave_treino.name = "RotuloNaveTreinoV22"
+	_rotulo_nave_treino.text = "Sua nave: %s" % String(Dados.NAVES.get(Jogo.nave_equipada, {}).get("nome", Jogo.nave_equipada))
+	_rotulo_nave_treino.add_theme_font_size_override("font_size", 14)
+	_rotulo_nave_treino.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_rotulo_nave_treino)
+	var b_trocar := Button.new()
+	b_trocar.name = "BotaoTrocarNaveTreinoV22"
+	b_trocar.text = "TROCAR NAVE ▸"
+	b_trocar.custom_minimum_size = Vector2(0, 34)
+	b_trocar.add_theme_font_size_override("font_size", 15)
+	b_trocar.tooltip_text = "Testa a próxima das 13 naves (não muda a equipada)"
+	b_trocar.pressed.connect(_ao_trocar_nave_teste)
+	v.add_child(b_trocar)
+	var linha_vida := HBoxContainer.new()
+	linha_vida.add_theme_constant_override("separation", 6)
+	v.add_child(linha_vida)
+	var b_curar := Button.new()
+	b_curar.name = "BotaoCurarTreinoV22"
+	b_curar.text = "CURAR NAVE"
+	b_curar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_curar.custom_minimum_size = Vector2(0, 32)
+	b_curar.add_theme_font_size_override("font_size", 14)
+	b_curar.pressed.connect(func() -> void:
+		if batalha != null:
+			batalha.curar_jogador_treino())
+	linha_vida.add_child(b_curar)
+	var chk_inv := CheckButton.new()
+	chk_inv.name = "CheckInvulneravelTreinoV22"
+	chk_inv.text = "Invulnerável"
+	chk_inv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chk_inv.custom_minimum_size = Vector2(0, 32)
+	chk_inv.add_theme_font_size_override("font_size", 14)
+	chk_inv.toggled.connect(func(ligado: bool) -> void:
+		if batalha != null:
+			batalha.definir_invulneravel_treino(ligado))
+	linha_vida.add_child(chk_inv)
+	var b_limpar := Button.new()
+	b_limpar.name = "BotaoLimparTreinoV22"
+	b_limpar.text = "LIMPAR INVOCADOS"
+	b_limpar.custom_minimum_size = Vector2(0, 32)
+	b_limpar.add_theme_font_size_override("font_size", 14)
+	b_limpar.pressed.connect(func() -> void:
+		if batalha != null:
+			batalha.limpar_testes_treino())
+	v.add_child(b_limpar)
 	var b_reset := Button.new()
 	b_reset.name = "BotaoResetTreino"
 	b_reset.text = "RESETAR MAPA"
+	b_reset.custom_minimum_size = Vector2(0, 34)
 	EstiloVisual.aplicar_icone(b_reset, "opcoes", 20)
 	b_reset.pressed.connect(_ao_resetar_treino)
 	v.add_child(b_reset)
 	var b_sair := Button.new()
 	b_sair.name = "BotaoSairTreino"
 	b_sair.text = "SAIR"
+	b_sair.custom_minimum_size = Vector2(0, 34)
 	EstiloVisual.aplicar_icone(b_sair, "sair", 20)
 	EstiloVisual.aplicar_variante(b_sair, "perigo")
 	b_sair.pressed.connect(_ao_clicar_sair)
@@ -474,11 +558,24 @@ func _construir_treino() -> void:
 func _ao_invocar_teste() -> void:
 	if batalha == null or _combo_treino == null:
 		return
-	var idx := _combo_treino.selected
-	if idx >= Dados.ORDEM_TODAS_TROPAS.size():
-		batalha.invocar_inimigo_teste("destruidor")
-	else:
-		batalha.invocar_inimigo_teste(String(Dados.ORDEM_TODAS_TROPAS[idx]))
+	batalha.invocar_inimigo_teste(String(Dados.ORDEM_TODAS_TROPAS[_combo_treino.selected]))
+
+func _ao_invocar_aliado_teste() -> void:
+	if batalha == null or _combo_treino == null:
+		return
+	batalha.invocar_aliado_teste(String(Dados.ORDEM_TODAS_TROPAS[_combo_treino.selected]))
+
+func _ao_invocar_chefe_teste() -> void:
+	if batalha == null or _combo_chefe_treino == null:
+		return
+	batalha.invocar_chefe_teste(String(Dados.ORDEM_CHEFES[_combo_chefe_treino.selected]))
+
+func _ao_trocar_nave_teste() -> void:
+	if batalha == null:
+		return
+	var nome: String = batalha.trocar_nave_treino()
+	if nome != "" and _rotulo_nave_treino != null:
+		_rotulo_nave_treino.text = "Sua nave: %s" % nome
 
 func _ao_resetar_treino() -> void:
 	if batalha != null:
@@ -574,6 +671,7 @@ func _construir_pausa() -> void:
 func atualizar() -> void:
 	if batalha == null:
 		return
+	_atualizar_renascimento()
 	_barra_energia.definir(Jogo.energia, Jogo.energia_max())
 	_rotulo_energia.text = str(int(Jogo.energia))
 	# Retrato acompanha nave/skin; skins animadas atualizam ~3x/s.
@@ -769,6 +867,70 @@ func atualizar() -> void:
 			if _rotulo_bandeira != null:
 				_rotulo_bandeira.visible = false
 
+## Contagem de renascimento (v22): "VOCÊ CAIU! RENASCENDO EM 5"
+## grande no centro, com o número caindo a cada segundo. Com os
+## dois jogadores mortos, mostra as duas contagens.
+func _construir_renascimento() -> void:
+	# Vinheta de dano (v22): clarão vermelho nas bordas ao tomar
+	# dano na nave do jogador (respeita reduzir clarões).
+	_vinheta_dano = ColorRect.new()
+	_vinheta_dano.name = "VinhetaDanoV22"
+	_vinheta_dano.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vinheta_dano.color = Color(1.0, 0.12, 0.05, 0.0)
+	_vinheta_dano.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_vinheta_dano)
+	_rotulo_renascimento = Label.new()
+	_rotulo_renascimento.name = "RotuloRenascimentoV22"
+	_rotulo_renascimento.set_anchors_preset(Control.PRESET_CENTER)
+	_rotulo_renascimento.offset_left = -340
+	_rotulo_renascimento.offset_right = 340
+	_rotulo_renascimento.offset_top = -150
+	_rotulo_renascimento.offset_bottom = -40
+	_rotulo_renascimento.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_renascimento.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_rotulo_renascimento.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(34))
+	_rotulo_renascimento.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	_rotulo_renascimento.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	_rotulo_renascimento.add_theme_constant_override("shadow_offset_x", 3)
+	_rotulo_renascimento.add_theme_constant_override("shadow_offset_y", 3)
+	_rotulo_renascimento.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rotulo_renascimento.visible = false
+	EstiloVisual.rotulo_pilula(_rotulo_renascimento)
+	add_child(_rotulo_renascimento)
+
+## Clarão de dano na tela (v22), chamado pela nave do jogador ao
+## sofrer dano. Curto e com teto de frequência para não piscar
+## sem parar em batalha cheia.
+func piscar_dano() -> void:
+	if _vinheta_dano == null or _tempo_vinheta > 0.0:
+		return
+	_tempo_vinheta = 0.45
+	_vinheta_dano.color.a = 0.30 * Jogo.fator_clarao()
+
+func _atualizar_renascimento() -> void:
+	if _vinheta_dano != null and _vinheta_dano.color.a > 0.0:
+		_tempo_vinheta = maxf(0.0, _tempo_vinheta - get_process_delta_time())
+		_vinheta_dano.color.a = maxf(0.0, _vinheta_dano.color.a - get_process_delta_time() * 0.85)
+	if _rotulo_renascimento == null or batalha == null:
+		return
+	var resto1: float = batalha.renascimento_restante(1)
+	var resto2: float = batalha.renascimento_restante(2) if (Jogo.dois_jogadores or Jogo.versus) else -1.0
+	if resto1 < 0.0 and resto2 < 0.0:
+		_rotulo_renascimento.visible = false
+		return
+	var linhas: Array[String] = []
+	if resto1 >= 0.0:
+		var quem1 := "P1 CAIU!" if (Jogo.dois_jogadores or Jogo.versus) else "VOCÊ CAIU!"
+		linhas.append("%s  RENASCENDO EM %d" % [quem1, maxi(1, int(ceil(resto1)))])
+	if resto2 >= 0.0:
+		linhas.append("P2 CAIU!  RENASCENDO EM %d" % maxi(1, int(ceil(resto2))))
+	_rotulo_renascimento.text = "\n".join(linhas)
+	_rotulo_renascimento.visible = true
+	# Pulso suave no número (só visual).
+	var pulso := 1.0 + 0.05 * sin(Time.get_ticks_msec() / 130.0)
+	_rotulo_renascimento.scale = Vector2(pulso, pulso)
+	_rotulo_renascimento.pivot_offset = _rotulo_renascimento.size * 0.5
+
 ## Alerta de base sob ataque + setas de objetivo (v21): aviso
 ## vermelho pulsante no topo (com som discreto), e setas nas
 ## bordas apontando o que está fora da vista — base ameaçada,
@@ -803,7 +965,34 @@ func _construir_alerta() -> void:
 		add_child(seta)
 		_setas_objetivo.append(seta)
 
+var _rotulo_aviso: Label = null
+var _tempo_aviso := 0.0
+
+## Aviso temporário no topo da batalha (v22): usado pelo treino
+## ao invocar um chefe. Some sozinho em ~3 segundos.
+func mostrar_aviso(texto: String, cor: Color) -> void:
+	if _rotulo_aviso == null:
+		_rotulo_aviso = Label.new()
+		_rotulo_aviso.name = "RotuloAvisoV22"
+		_rotulo_aviso.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_rotulo_aviso.offset_top = 120
+		_rotulo_aviso.offset_left = -320
+		_rotulo_aviso.offset_right = 320
+		_rotulo_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_rotulo_aviso.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(22))
+		_rotulo_aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		EstiloVisual.rotulo_pilula(_rotulo_aviso)
+		add_child(_rotulo_aviso)
+	_rotulo_aviso.text = texto
+	_rotulo_aviso.add_theme_color_override("font_color", cor)
+	_rotulo_aviso.visible = true
+	_tempo_aviso = 3.0
+
 func _atualizar_alerta() -> void:
+	if _rotulo_aviso != null and _rotulo_aviso.visible:
+		_tempo_aviso -= 0.1
+		if _tempo_aviso <= 0.0:
+			_rotulo_aviso.visible = false
 	if batalha == null or _rotulo_alerta == null:
 		return
 	var ameacadas: Array = batalha.bases_jogador_ameacadas

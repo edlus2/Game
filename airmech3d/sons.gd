@@ -94,6 +94,14 @@ func _ready() -> void:
 	_streams["blindagem"] = _gerar_tom([1240.0, 830.0, 1240.0], 0.18, 0.48, true)
 	# Alerta de base sob ataque (v21): dois bipes curtos e discretos.
 	_streams["alerta"] = _gerar_tom([1046.0, 784.0, 1046.0], 0.32, 0.42, false)
+	# Renascimento (v22): bipe da contagem regressiva (5, 4, 3, 2, 1)
+	# e acorde subindo quando a nave volta à base.
+	_streams["contagem"] = _gerar_tom([784.0], 0.14, 0.5, false)
+	_streams["renascer"] = _gerar_tom([523.0, 784.0, 1046.0], 0.45, 0.55, false)
+	# Impacto com mais corpo (v22): baque grave ao tomar dano na
+	# nave do jogador e estrondo maior para explosões grandes.
+	_streams["baque"] = _gerar_tom([140.0, 90.0], 0.22, 0.7, true)
+	_streams["explosao_grande"] = _gerar_tom([64.0, 48.0, 36.0], 0.85, 0.95, true)
 	aplicar_volumes()
 
 ## Volumes separados (v7): música e efeitos com volume próprio

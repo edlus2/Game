@@ -1836,12 +1836,13 @@ func terminar(resultado: String) -> void:
 		moedas_ganhas = Dados.BANDEIRA_MOEDAS_VITORIA if vitoria else Dados.BANDEIRA_MOEDAS_DERROTA
 		detalhe_recompensa.append("Captura a Bandeira (%s): +%d" % ["vitória" if vitoria else "derrota", moedas_ganhas])
 	elif modo == "missao":
-		# Missões da História (v12): +150 na primeira vitória do
-		# capítulo, +30 ao repetir; derrota paga o consolo de sempre.
-		# Vencer desbloqueia o próximo capítulo.
+		# Missões da História (v12; recompensa por capítulo na
+		# v22): primeira vitória paga mais que repetir, e capítulo
+		# avançado paga mais que o inicial. Derrota paga o consolo
+		# de sempre. Vencer desbloqueia o próximo capítulo.
 		if vitoria:
 			missao_primeira_vitoria = not missoes_concluidas.has(missao_capitulo)
-			moedas_ganhas = Dados.MISSAO_RECOMPENSA_PRIMEIRA if missao_primeira_vitoria else Dados.MISSAO_RECOMPENSA_REPETIR
+			moedas_ganhas = Dados.recompensa_missao(missao_capitulo, missao_primeira_vitoria)
 			detalhe_recompensa.append("Capítulo %s: +%d" % ["cumprido pela 1ª vez" if missao_primeira_vitoria else "repetido", moedas_ganhas])
 			if missao_primeira_vitoria:
 				missoes_concluidas.append(missao_capitulo)

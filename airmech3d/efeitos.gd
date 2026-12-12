@@ -760,6 +760,25 @@ static func explosao(pai: Node, pos: Vector3, cor: Color, escala: float = 1.0) -
 	raiz.set_meta("qualidade", qualidade_visual())
 	pai.add_child(raiz)
 	raiz.global_position = pos
+	# v22: clarão inicial da explosão (esfera quente que encolhe
+	# rápido) — o primeiro instante ganha peso, respeitando a
+	# opção de reduzir clarões.
+	if qualidade_visual() > 0:
+		var clarao_ini := MeshInstance3D.new()
+		clarao_ini.name = "ClaraoInicialExplosao"
+		var esf_ini := SphereMesh.new()
+		esf_ini.radius = 1.15 * escala
+		esf_ini.height = 2.3 * escala
+		esf_ini.radial_segments = 14
+		esf_ini.rings = 7
+		clarao_ini.mesh = esf_ini
+		clarao_ini.material_override = _material_particula(Color(1.0, 0.78, 0.38), 3.2 * fator_clarao(), 0.92 * fator_clarao())
+		clarao_ini.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		raiz.add_child(clarao_ini)
+		var tw_ini := clarao_ini.create_tween()
+		tw_ini.set_parallel(true)
+		tw_ini.tween_property(clarao_ini, "scale", Vector3.ONE * 0.25, 0.22)
+		tw_ini.tween_property(clarao_ini, "transparency", 1.0, 0.22)
 	var fogo := _particulas_efeito("FogoExplosao", int(24.0 * escala), 0.62, Color(1.0, 0.48, 0.10), 2.4, 0.96, 3.5 * escala, 8.5 * escala, Vector3(0, 2.5, 0), 0.45 * escala, 1.05 * escala, Vector3.UP, 82.0)
 	raiz.add_child(fogo)
 	var fumaca := _particulas_efeito("FumacaExplosao", int(16.0 * escala), 1.25, Color(0.16, 0.16, 0.18), 0.0, 0.52, 1.2 * escala, 3.4 * escala, Vector3(0, 3.2, 0), 0.75 * escala, 1.55 * escala, Vector3.UP, 58.0)
@@ -836,7 +855,8 @@ static func numero_dano(pai: Node, pos: Vector3, qtd: float, cor: Color) -> void
 	var l := Label3D.new()
 	l.text = str(int(round(qtd)))
 	l.font_size = 96
-	l.pixel_size = 0.02
+	# v22: acerto pesado mostra número maior (leitura do impacto).
+	l.pixel_size = 0.02 * clampf(0.85 + qtd * 0.012, 0.85, 1.6)
 	l.modulate = cor
 	l.outline_size = 12
 	l.outline_modulate = Color(0, 0, 0, 0.9)
@@ -859,15 +879,17 @@ static func numero_dano(pai: Node, pos: Vector3, qtd: float, cor: Color) -> void
 	tw.chain().tween_callback(_ao_numero_dano_fim.bind(l))
 
 ## Impacto leve: faíscas curtas a cada acerto. A quantidade segue
-## a qualidade gráfica; o dano em si não muda.
-static func impacto(pai: Node, pos: Vector3, cor: Color) -> Node3D:
+## a qualidade gráfica; o dano em si não muda. v22: "escala"
+## acompanha o peso do acerto (tiro pesado = impacto maior).
+static func impacto(pai: Node, pos: Vector3, cor: Color, escala: float = 1.0) -> Node3D:
 	if pai == null or not pai.is_inside_tree():
 		return null
 	var raiz := Node3D.new()
 	raiz.name = "ImpactoVisual"
+	raiz.set_meta("escala", escala)
 	pai.add_child(raiz)
 	raiz.global_position = pos
-	var faiscas := _particulas_efeito("FaiscasImpacto", 9, 0.34, cor, 2.0, 1.0, 2.5, 6.0, Vector3(0, -7.0, 0), 0.08, 0.22, Vector3.UP, 78.0)
+	var faiscas := _particulas_efeito("FaiscasImpacto", int(9.0 * escala), 0.34, cor, 2.0, 1.0, 2.5 * escala, 6.0 * escala, Vector3(0, -7.0, 0), 0.08 * escala, 0.22 * escala, Vector3.UP, 78.0)
 	raiz.add_child(faiscas)
 	faiscas.emitting = true
 	# v20: clarão curto no ponto do acerto (esfera que encolhe).
@@ -875,8 +897,8 @@ static func impacto(pai: Node, pos: Vector3, cor: Color) -> Node3D:
 		var clarao := MeshInstance3D.new()
 		clarao.name = "ClaraoImpacto"
 		var esf := SphereMesh.new()
-		esf.radius = 0.42
-		esf.height = 0.84
+		esf.radius = 0.42 * escala
+		esf.height = 0.84 * escala
 		esf.radial_segments = 10
 		esf.rings = 5
 		clarao.mesh = esf
@@ -945,6 +967,18 @@ static func clarao_cano(pai: Node, pos: Vector3, cor: Color = Color(1.0, 0.72, 0
 	var faiscas := _particulas_efeito("FaiscasCano", 7, 0.24, cor, 2.2, 1.0, 3.0, 7.0, Vector3(0, -2.0, 0), 0.06 * escala, 0.16 * escala, Vector3(0, 0.25, -1), 42.0)
 	raiz.add_child(faiscas)
 	faiscas.emitting = true
+	# v22: tiro pesado (canhão) acende uma luz curta no cano —
+	# o clarão ilumina o entorno por um instante.
+	if escala >= 1.1 and qualidade_visual() > 0:
+		var luz_cano := OmniLight3D.new()
+		luz_cano.name = "LuzClaraoCano"
+		luz_cano.light_color = cor
+		luz_cano.light_energy = 1.6 * escala * fator_clarao()
+		luz_cano.omni_range = 7.0 * escala
+		luz_cano.shadow_enabled = false
+		raiz.add_child(luz_cano)
+		var tw_luz := luz_cano.create_tween()
+		tw_luz.tween_property(luz_cano, "light_energy", 0.0, 0.13)
 	var tw := raiz.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(nucleo, "scale", Vector3.ONE * 0.08, 0.13)

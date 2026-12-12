@@ -84,11 +84,11 @@ func _ready() -> void:
 	painel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	EstiloVisual.aplicar_cartao(painel)
 	var rot_novo := Label.new()
-	rot_novo.text = "V20 — MELHORIAS, SEM CONTEÚDO NOVO
-• Gráficos: nuvens, explosões com onda de choque, água viva
-• Sons e música refeitos, ambientes por mapa
-• Controles e câmera mais gostosos
-• Tutorial passo a passo + dicas nas primeiras batalhas"
+	rot_novo.text = "V22 — CORREÇÕES + MELHORIAS, SEM CONTEÚDO NOVO
+• Nave voa de frente (não mais de costas!)
+• Morreu? Contagem de 5s e você volta na base
+• Impacto com mais peso, história mais rica
+• Editor mais fácil e treino mais completo"
 	rot_novo.add_theme_font_size_override("font_size", 13)
 	rot_novo.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
 	rot_novo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
