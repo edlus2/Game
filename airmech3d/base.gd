@@ -23,6 +23,12 @@ var progresso_captura: float = 0.0
 var capturando_por: int = -1
 var guardas_vivos: int = 0
 
+## Um guarda da base neutra saiu da árvore (morreu ou a cena
+## mudou). Método nomeado (v20): a batalha conectava uma lambda
+## capturando a base, que logava erro ao trocar de cena.
+func ao_guarda_saiu() -> void:
+	guardas_vivos = maxi(0, guardas_vivos - 1)
+
 var _morta := false
 var _nucleo: MeshInstance3D
 var _anel: MeshInstance3D

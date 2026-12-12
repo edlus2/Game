@@ -1,7 +1,8 @@
 extends Control
 const EstiloVisual := preload("res://estilo_visual.gd")
 ## Tela de opções (v7): remapeamento das teclas do P1, volume da
-## música e dos efeitos (0–100%) e qualidade gráfica (Alta/Baixa).
+## música e dos efeitos (0–100%), qualidade gráfica (Alta/Média/
+## Baixa, v20) e dicas nas primeiras batalhas (v20).
 ## Tudo é persistido no config e aplicado ao abrir o jogo.
 ## Os controles do P2 (setas/ENTER/7/8/9/, . /) continuam fixos.
 
@@ -125,12 +126,34 @@ func _ready() -> void:
 	_b_qualidade = OptionButton.new()
 	_b_qualidade.name = "QualidadeGrafica"
 	_b_qualidade.custom_minimum_size = Vector2(150, 30)
-	_b_qualidade.add_item("Alta", 1)
+	# v20 (bug): a Média (qualidade 1, o padrão) não existia na
+	# tela — ela aparecia como "Alta" e, ao mexer, pulava direto
+	# para Alta/Baixa. Agora as três estão aqui.
+	_b_qualidade.add_item("Alta", 2)
+	_b_qualidade.add_item("Média", 1)
 	_b_qualidade.add_item("Baixa", 0)
-	# "selected" é o ÍNDICE: 0 = Alta, 1 = Baixa.
-	_b_qualidade.selected = 0 if Jogo.qualidade > 0 else 1
+	# "selected" é o ÍNDICE: 0 = Alta, 1 = Média, 2 = Baixa.
+	_b_qualidade.selected = 0 if Jogo.qualidade >= 2 else (1 if Jogo.qualidade == 1 else 2)
 	_b_qualidade.item_selected.connect(_ao_qualidade)
 	h_qua.add_child(_b_qualidade)
+	# Dicas na batalha (v20): liga/desliga as dicas contextuais
+	# das primeiras partidas.
+	var h_dicas := HBoxContainer.new()
+	h_dicas.alignment = BoxContainer.ALIGNMENT_CENTER
+	h_dicas.add_theme_constant_override("separation", 12)
+	conteudo.add_child(h_dicas)
+	var l_dicas := Label.new()
+	l_dicas.text = "Dicas nas primeiras batalhas"
+	l_dicas.custom_minimum_size = Vector2(280, 0)
+	l_dicas.add_theme_font_size_override("font_size", 17)
+	h_dicas.add_child(l_dicas)
+	var b_dicas := Button.new()
+	b_dicas.name = "BotaoDicas"
+	b_dicas.custom_minimum_size = Vector2(150, 30)
+	b_dicas.add_theme_font_size_override("font_size", 17)
+	b_dicas.text = "LIGADAS" if Jogo.dicas_batalha else "DESLIGADAS"
+	b_dicas.pressed.connect(_ao_dicas.bind(b_dicas))
+	h_dicas.add_child(b_dicas)
 	var nota := Label.new()
 	nota.text = "Baixa: sem partículas do clima, sem sombras e menos decorações."
 	nota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -208,13 +231,17 @@ func _ao_volume_efeitos(v: float) -> void:
 	Jogo.salvar_config()
 
 func _ao_qualidade(idx: int) -> void:
-	# Qualidade gráfica: Baixa (0) ou Alta (2) — o sistema tem também
-	# a Média (1), que fica fora desta tela; a Baixa desliga o clima,
-	# as sombras e reduz as decorações do terreno.
-	# "idx" é o ÍNDICE do item: 0 = Alta, 1 = Baixa.
-	Jogo.qualidade = 0 if idx == 1 else 2
+	# Qualidade gráfica (v20: Alta/Média/Baixa, como o sistema).
+	# "idx" é o ÍNDICE do item: 0 = Alta, 1 = Média, 2 = Baixa.
+	Jogo.qualidade = 2 - idx
 	Jogo.aplicar_qualidade()
 	Jogo.salvar_config()
+
+func _ao_dicas(botao: Button) -> void:
+	Jogo.dicas_batalha = not Jogo.dicas_batalha
+	botao.text = "LIGADAS" if Jogo.dicas_batalha else "DESLIGADAS"
+	Jogo.salvar_config()
+	Sons.tocar("clique")
 
 func _ao_restaurar() -> void:
 	Jogo.restaurar_controles()

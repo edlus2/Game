@@ -175,7 +175,9 @@ func _criar_painel_vitrine() -> PanelContainer:
 	camera.fov = 42.0
 	viewport.add_child(camera)
 	camera.environment = env
-	camera.look_at(Vector3(0, 1.05, 0), Vector3.UP)
+	# v20 (bug): look_at_from_position — o SubViewport ainda não
+	# está na árvore aqui e look_at logava erro a cada abertura.
+	camera.look_at_from_position(camera.position, Vector3(0, 1.05, 0), Vector3.UP)
 	# Plataforma e anel dourado sob a nave.
 	var plataforma := MeshInstance3D.new()
 	plataforma.name = "PlataformaVitrineV15"

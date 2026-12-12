@@ -320,6 +320,7 @@ func _construir_barra_chefe() -> void:
 ## Dicas da primeira batalha (v5): texto pequeno no topo, que some sozinho.
 func _construir_dica() -> void:
 	_rotulo_dica = Label.new()
+	_rotulo_dica.name = "RotuloDica"
 	_rotulo_dica.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_rotulo_dica.offset_top = 118
 	_rotulo_dica.offset_left = -400

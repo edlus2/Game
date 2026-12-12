@@ -65,7 +65,7 @@ func _process(delta: float) -> void:
 	var centro := Vector3(0, 2, 0)
 	# Órbita em elipse: o mapa é mais largo (160) que fundo (60).
 	_camera.global_position = centro + Vector3(sin(_angulo) * 70.0, 30.0, cos(_angulo) * 30.0)
-	_camera.look_at(centro, Vector3.UP)
+	_camera.look_at_from_position(_camera.global_position, centro, Vector3.UP)
 	# O clima acompanha a câmera (caixa de emissão sobre o mapa).
 	if _clima_menu != null and is_instance_valid(_clima_menu):
 		_clima_menu.global_position = Vector3(_camera.global_position.x, 16.0, 0)
@@ -138,7 +138,7 @@ func _construir_ui() -> void:
 	_construir_perfil(ui)
 	# Rodapé discreto no centro inferior, entre os painéis dos cantos.
 	var rodape := Label.new()
-	rodape.text = "v19  •  Godot 4.6  •  RTS / Tower Offense 3D"
+	rodape.text = "v20  •  Godot 4.6  •  RTS / Tower Offense 3D"
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rodape.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	rodape.offset_left = -220

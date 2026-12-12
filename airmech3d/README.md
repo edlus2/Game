@@ -1,11 +1,74 @@
-# AirMech 3D — v19 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v20 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v19 (local — ainda não enviado)
+## Novidades da v20 (local — ainda não enviado)
+
+Segunda passada de **melhoria do que já existe** (Edlu: "Faça
+todos"), sem conteúdo novo: mesmos 9 mapas, 13 naves, 19 tropas,
+17 skins, 7 chefes e modos. Progresso salvo preservado.
+
+### 1. Gráficos da batalha
+- **Nuvens** derivando ao fundo do céu, com cor por mapa (fumaça
+  escura no Vulcão, brancas na Ilha); qualidade Baixa desliga.
+- Explosão com **onda de choque** (anel expandindo) e **detritos**
+  com gravidade; impacto com clarão curto; **anel de energia** na
+  transformação nave/mech.
+- Chão com detalhe fino, encosta íngreme em tom de pedra e
+  cintilância na Neve/Orbital; água com segunda camada de
+  ondulação e espuma nas cristas. Sol do céu mais definido,
+  cores um pouco mais vivas e brilho (glow) reforçado na Alta.
+
+### 2. Sons e música
+- Efeitos com **harmônicos, envelope suave e ruído filtrado**
+  (sem clique nem chiado), variação leve de altura nos tiros e
+  explosões e **10 vozes** simultâneas (eram 6).
+- Músicas em **estéreo** com melodia + harmonia + baixo alternado
+  + bateria sintetizada (bumbo/chimbal) e vibrato leve.
+- Ambientes em estéreo e mais ricos: **pássaros na Planície** e
+  **lava borbulhando no Vulcão** (novos), gotas na chuva,
+  gaivotas no mar, buzina na cidade, bipes na estação, assobio
+  no vento. Volumes das opções continuam mandando.
+
+### 3. Controles e câmera
+- Nave/mech com **aceleração e freio suaves** (velocidade máxima
+  igual), virada ajudada e altitude (W/S) sem tranco.
+- Câmera **antecipa o movimento** (olha para onde você vai),
+  centro suavizado exponencialmente e altura acompanhando a
+  altitude da nave. Teclas e remap intactos; 2P idem.
+
+### 4. Tutorial e ajuda
+- **COMO JOGAR reescrito**: passo a passo da primeira partida,
+  todos os modos explicados, chefes por onda, dicas de
+  estratégia e números atuais.
+- Dicas contextuais nas **3 primeiras batalhas** (com dica do
+  modo: bandeira/defesa/sobrevivência/boss rush), desligáveis em
+  **OPÇÕES → Dicas nas primeiras batalhas**.
+
+### 5. Caça a bugs (achados e corrigidos)
+- **35 erros "Lambda capture was freed" por sessão**: guardas das
+  bases neutras, rastros de fogo/veneno dos chefes, números de
+  dano e o sinal de qualidade usavam lambdas/timers que
+  sobreviviam à troca de cena — agora usam métodos nomeados e
+  tweens presos ao nó.
+- **Erro de `look_at` fora da árvore** ao abrir a loja (vitrine)
+  e no menu — trocado por `look_at_from_position`.
+- **Qualidade Média não existia nas OPÇÕES** (o padrão aparecia
+  como "Alta" e mexer pulava para Alta/Baixa) — agora
+  Alta/Média/Baixa.
+- Timers da tela de fim disparavam mesmo após sair da batalha —
+  viraram tweens presos à cena.
+- Warnings da malha de navegação (agent_height/climb) e prints
+  de depuração removidos; texto "Sobrevivência — 10 ondas"
+  virou "10 ondas + infinito".
+- Runners antigos: v19 passa 67/67; o v18 falha só em
+  expectativas da própria v18 (rodapé, selo NOVO aposentado na
+  v19, saída em 2 cliques da v19) — não são bugs do jogo.
+
+## Novidades da v19
 
 Passada de **melhoria do que já existe**, a pedido do Edlu
 ("melhorar ou implementar as coisas que já tem no momento, não

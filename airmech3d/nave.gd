@@ -44,6 +44,7 @@ var _visual: Node3D
 var _visual_mech: Node3D
 var _barra: Dictionary = {}
 var _altura_extra := 0.0 # W/S ajustam a altitude de voo (hover + extra).
+var _vel_altitude := 0.0 # v20: altitude com aceleração suave.
 var _transformando := 0.0 # > 0: animação de transformação em curso.
 var _modo_alvo := ""
 var _y_inicio_transformacao := 0.0
@@ -273,6 +274,9 @@ func alternar_modo() -> void:
 	_transformando = TEMPO_TRANSFORMAR
 	_y_inicio_transformacao = global_position.y
 	Sons.tocar("transformar")
+	# v20: anel de energia expandindo marca a transformação.
+	if get_parent() != null:
+		Efeitos.anel_energia(get_parent(), global_position + Vector3(0, 1.2, 0), cor_principal)
 
 ## --- Poderes especiais (v5) ---
 
@@ -1230,7 +1234,14 @@ func _physics_process(delta: float) -> void:
 			entrada = Input.get_vector("mover_esquerda", "mover_direita", "mover_cima", "mover_baixo")
 		if modo == "nave":
 			# Vista de lado: A/D movem em X; W/S ajustam a altitude.
-			_altura_extra = clampf(_altura_extra - entrada.y * 8.0 * delta, ALTURA_MIN - hover, ALTURA_MAX - hover)
+			# v20: altitude com aceleração/freio suaves (sem tranco
+			# ao apertar ou soltar W/S).
+			var vel_alvo_alt := -entrada.y * 8.0
+			var taxa_alt := 42.0 if absf(vel_alvo_alt) > 0.01 else 60.0
+			_vel_altitude = move_toward(_vel_altitude, vel_alvo_alt, taxa_alt * delta)
+			_altura_extra = clampf(_altura_extra + _vel_altitude * delta, ALTURA_MIN - hover, ALTURA_MAX - hover)
+			if _altura_extra <= ALTURA_MIN - hover + 0.001 or _altura_extra >= ALTURA_MAX - hover - 0.001:
+				_vel_altitude = 0.0
 			dir = Vector3(entrada.x, 0, 0)
 		else:
 			dir = Vector3(entrada.x, 0, 0)
@@ -1245,16 +1256,25 @@ func _physics_process(delta: float) -> void:
 				dir = dir.normalized()
 	else:
 		dir = _direcao_ia(delta)
+	# v20 (controles): aceleração e freio suaves em vez de velocidade
+	# instantânea — a nave "pega embalo" e para sem tranco, e a
+	# virada de direção fica gostosa. A velocidade máxima não muda
+	# (equilíbrio igual); o mech responde mais rápido que a nave.
+	var vel_max := velocidade * (0.6 if modo == "mech" else 1.0)
+	if carregando_bandeira:
+		vel_max *= Dados.BANDEIRA_LENTIDAO
+	var alvo_vel := Vector3.ZERO
 	if dir.length() > 0.05:
-		var vel := velocidade * (0.6 if modo == "mech" else 1.0)
-		if carregando_bandeira:
-			vel *= Dados.BANDEIRA_LENTIDAO
-		velocity = dir * vel
+		alvo_vel = Vector3(dir.x, 0, dir.z) * vel_max
 		var alvo_yaw := atan2(dir.x, dir.z)
 		var alvo_vis := _visual_mech if modo == "mech" else _visual
-		alvo_vis.rotation.y = lerp_angle(alvo_vis.rotation.y, alvo_yaw, minf(1.0, delta * 6.0))
-	else:
-		velocity = Vector3.ZERO
+		alvo_vis.rotation.y = lerp_angle(alvo_vis.rotation.y, alvo_yaw, minf(1.0, delta * 7.5))
+	var aceleracao := velocidade * (6.5 if modo == "mech" else 4.2)
+	if alvo_vel.length() < 0.01:
+		aceleracao *= 1.5 # Freio um pouco mais firme que a arrancada.
+	elif signf(alvo_vel.x) != signf(velocity.x) and absf(velocity.x) > 1.0:
+		aceleracao *= 1.35 # Virada: ajuda a inverter sem patinar.
+	velocity = velocity.move_toward(alvo_vel, aceleracao * delta)
 	move_and_slide()
 	# Mantém a nave perto do centro do mapa em Z (vista de lado).
 	global_position.z = clampf(global_position.z, -15.0, 15.0)
@@ -1416,10 +1436,12 @@ func _soltar_rastro_fogo() -> void:
 		chama.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		raiz.add_child(chama)
 	_rastros_fogo.append({"no": raiz, "tempo": fogo_duracao})
-	var dur := fogo_duracao
-	get_tree().create_timer(dur).timeout.connect(func() -> void:
-		if is_instance_valid(raiz):
-			raiz.queue_free())
+	# v20 (bug): tween preso ao nó em vez de timer com lambda — a
+	# lambda capturava o nó e, se a cena mudava antes, o motor
+	# logava "Lambda capture was freed" a cada rastro.
+	var tw_fogo := raiz.create_tween()
+	tw_fogo.tween_interval(fogo_duracao)
+	tw_fogo.tween_callback(raiz.queue_free)
 	Sons.tocar("fogo_serpente")
 
 ## Onda de gelo da Rainha (v16): anel azul expandindo + congelamento
@@ -1484,10 +1506,10 @@ func _soltar_veneno() -> void:
 	_nuvens_veneno.append({"no": no, "tempo": veneno_duracao})
 	# Se o chefe morrer com a nuvem ativa, o visual some no fim da
 	# duração mesmo sem o tick dele (o dano para com a morte).
-	var dur := veneno_duracao
-	get_tree().create_timer(dur).timeout.connect(func() -> void:
-		if is_instance_valid(no):
-			no.queue_free())
+	# v20 (bug): idem — tween preso ao nó, sem lambda capturando.
+	var tw_veneno := no.create_tween()
+	tw_veneno.tween_interval(veneno_duracao)
+	tw_veneno.tween_callback(no.queue_free)
 	Sons.tocar("onda")
 
 ## Skin animada (v11; Fogo/Gelo/Arco-Íris na v17): Neon pulsa

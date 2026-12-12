@@ -23,6 +23,7 @@ var ambiente: WorldEnvironment = null
 var ciclo_dia_noite: Node3D = null # Ciclo visual dia/noite (v14).
 var hud: Hud
 var _clima: Node3D = null # Clima do mapa (v6), segue a câmera.
+var _nuvens: Node3D = null # Nuvens do céu (v20), só visual.
 var _decoracoes: Node3D = null
 var _decoracoes_editor: Node3D = null # Decorações do editor (v16).
 # Captura a Bandeira (v16): {dono: {no, estado, carregador, pos}}.
@@ -60,6 +61,10 @@ var tempo_colina: Dictionary = {0: 0.0, 1: 0.0}
 # jogador mover a nave (ou trocar de cena).
 var _camera_foco_ativo := false
 var _camera_foco_x := 0.0
+# v20 (câmera): centro suavizado com antecipação do movimento —
+# a câmera olha um pouco para onde o jogador está indo.
+var _camera_centro_suave := 0.0
+var _camera_centro_iniciado := false
 # Tremida de tela (v13): só deslocamento visual da câmera (h/v_offset),
 # sem mexer na posição nem nas regras. Chefe caindo e base do jogador
 # tomando dano pesado chamam tremer_camera().
@@ -68,13 +73,13 @@ var _tremida_duracao := 0.0
 var _tremida_forca := 0.0
 # Treino (v8): inimigos invocados para teste (para o reset limpar).
 var inimigos_teste: Array = []
-# Dicas da primeira batalha (v5): 3 textos curtos no topo, 6 s cada.
+# Dicas das primeiras batalhas (v5/v20): textos curtos no topo.
 # Os nomes das teclas seguem o remapeamento do P1 (v7).
 var _dicas_ativas := false
 var _dica_idx := 0
 var _tempo_dica := 0.0
 var _dicas_textos: Array[String] = []
-const DICA_DURACAO := 6.0
+const DICA_DURACAO := 5.0 # v20: dicas um pouco mais rápidas.
 # Sobrevivência (v3).
 var onda_atual := 0
 var em_preparo := false
@@ -159,6 +164,10 @@ func _ready() -> void:
 	# a cada frame. Qualidade Baixa reduz muito, mas não some de vez.
 	_clima = Efeitos.criar_clima(tema_bat, Jogo.qualidade)
 	add_child(_clima)
+	# Nuvens derivando ao fundo (v20; Baixa/Orbital: nenhuma).
+	_nuvens = Efeitos.criar_nuvens(tema_bat, Jogo.qualidade)
+	if _nuvens != null:
+		add_child(_nuvens)
 	if tema_bat == "pantano" and Jogo.qualidade > 0:
 		_tempo_relampago = randf_range(4.5, 9.0)
 		_criar_flash_relampago()
@@ -181,11 +190,10 @@ func _ready() -> void:
 	ciclo_dia_noite = Efeitos.CicloDiaNoite.new()
 	add_child(ciclo_dia_noite)
 	ciclo_dia_noite.configurar(ambiente, luz, tema_bat, Jogo.qualidade)
-	Jogo.qualidade_mudou.connect(func(nivel: int) -> void:
-		luz.shadow_enabled = nivel > 0
-		if ciclo_dia_noite != null:
-			ciclo_dia_noite.definir_qualidade(nivel)
-		_aplicar_luzes_noite())
+	# v20 (bug): método nomeado em vez de lambda — a lambda
+	# capturava luz/ciclo e, ao trocar de cena, mudar a qualidade
+	# nas opções logava "Lambda capture was freed".
+	Jogo.qualidade_mudou.connect(_ao_qualidade_mudou)
 	camera = Camera3D.new()
 	camera.fov = 55.0
 	camera.current = true
@@ -225,14 +233,26 @@ func _ready() -> void:
 		_chefe_tipo_atual = String(Jogo.missao_info(Jogo.missao_capitulo).get("chefe", "destruidor"))
 		_chefe_contado = false
 		_criar_chefe(_chefe_tipo_atual)
-	# Dicas só na primeira batalha do jogador (partidas == 0), com
-	# os nomes das teclas atuais do P1 (remapeáveis, v7).
+	# Dicas contextuais das primeiras batalhas (v5; v20: nas 3
+	# primeiras partidas, com dica do modo e desligável em
+	# OPÇÕES), com os nomes das teclas atuais do P1 (v7).
 	_dicas_textos = [
 		"Mova com %s/%s — %s/%s ajustam a altitude da nave" % [Jogo.tecla_nome_p1("esquerda"), Jogo.tecla_nome_p1("direita"), Jogo.tecla_nome_p1("cima"), Jogo.tecla_nome_p1("baixo")],
-		"%s transforma em MECH — só o mech captura bases" % Jogo.tecla_nome_p1("transformar"),
-		"Teclas %s/%s/%s lançam tropas — %s, %s e %s são os poderes" % [Jogo.tecla_nome_p1("tropa1"), Jogo.tecla_nome_p1("tropa2"), Jogo.tecla_nome_p1("tropa3"), Jogo.tecla_nome_p1("missil"), Jogo.tecla_nome_p1("escudo"), Jogo.tecla_nome_p1("reparo")],
+		"%s transforma em MECH — só o mech captura bases (parado 5 s no raio)" % Jogo.tecla_nome_p1("transformar"),
+		"Teclas %s/%s/%s lançam tropas — custam energia, que regenera com o tempo" % [Jogo.tecla_nome_p1("tropa1"), Jogo.tecla_nome_p1("tropa2"), Jogo.tecla_nome_p1("tropa3")],
+		"%s, %s e %s são os poderes — míssil, escudo e reparo" % [Jogo.tecla_nome_p1("missil"), Jogo.tecla_nome_p1("escudo"), Jogo.tecla_nome_p1("reparo")],
+		"Capture as bases neutras (cinzas): mais bases = energia regenerando mais rápido",
+		"Na sua base, o botão TORRETA constrói uma defesa automática (40 de energia)",
 	]
-	_dicas_ativas = int(Jogo.estatisticas.get("partidas", 0)) == 0
+	if Jogo.modo == "bandeira":
+		_dicas_textos.insert(0, "CAPTURA A BANDEIRA: vire mech, pegue a bandeira inimiga e traga para a sua base — primeiro a 3 pontos vence")
+	elif Jogo.modo == "defesa":
+		_dicas_textos.insert(0, "DEFESA DA BASE: as ondas vêm da direita — capture as neutras e monte torretas antes que aperte")
+	elif Jogo.modo == "sobrevivencia":
+		_dicas_textos.insert(0, "SOBREVIVÊNCIA: defenda sua base das ondas — a cada 5 ondas vem um chefe, o primeiro na onda 10")
+	elif Jogo.modo == "boss_rush":
+		_dicas_textos.insert(0, "BOSS RUSH: os 7 chefes em sequência — guarde os poderes para os momentos certos")
+	_dicas_ativas = Jogo.dicas_batalha and int(Jogo.estatisticas.get("partidas", 0)) < 3
 	_iniciar_abertura_cinematica()
 	pronto = true
 
@@ -241,7 +261,7 @@ func _construir_terreno() -> void:
 	_regiao.name = "RegiaoNavegacao"
 	var nav_mesh := NavigationMesh.new()
 	nav_mesh.cell_size = 0.5
-	nav_mesh.cell_height = 0.3
+	nav_mesh.cell_height = 0.25 # v20: divisível p/ agent_height/climb (sem warnings)
 	nav_mesh.agent_radius = 1.0
 	nav_mesh.agent_height = 2.0
 	nav_mesh.agent_max_climb = 1.0
@@ -322,7 +342,9 @@ func _criar_guardas_neutras() -> void:
 			var ang := TAU * float(i) / 2.0
 			var g := Guarda.new()
 			g.base = b
-			g.tree_exited.connect(func() -> void: b.guardas_vivos = maxi(0, b.guardas_vivos - 1))
+			# v20 (bug): método da base em vez de lambda capturando a
+			# base (35 erros "Lambda capture was freed" por sessão).
+			g.tree_exited.connect(b.ao_guarda_saiu)
 			add_child(g)
 			var pos := b.global_position + Vector3(cos(ang) * 6.0, 0, sin(ang) * 6.0)
 			pos.y = Terreno.altura(pos.x, pos.z)
@@ -499,8 +521,13 @@ func _agendar_fim(atraso: float = 1.0) -> void:
 	var espera := atraso
 	if camera_lenta_ativa:
 		espera = maxf(espera, camera_lenta_restante + 0.25)
-	var t := get_tree().create_timer(espera, true, false, true)
-	t.timeout.connect(_ir_para_fim)
+	# v20 (bug): tween preso à cena (morre com ela) em vez de
+	# timer da árvore, que disparava mesmo após sair da batalha.
+	var tw_fim := create_tween()
+	tw_fim.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw_fim.set_ignore_time_scale(true)
+	tw_fim.tween_interval(espera)
+	tw_fim.tween_callback(_ir_para_fim)
 
 func estado_cinematica() -> Dictionary:
 	return {
@@ -702,6 +729,17 @@ func definir_hora_visual(nova_fase: float) -> void:
 func fator_noite_visual() -> float:
 	return float(ciclo_dia_noite.fator_noite) if ciclo_dia_noite != null else 0.0
 
+## Qualidade mudou nas opções (v20): método nomeado conectado ao
+## sinal do Jogo — a conexão é removida sozinha ao sair da cena.
+func _ao_qualidade_mudou(nivel: int) -> void:
+	if luz != null and is_instance_valid(luz):
+		luz.shadow_enabled = nivel > 0
+	if ciclo_dia_noite != null:
+		ciclo_dia_noite.definir_qualidade(nivel)
+	if _nuvens != null and is_instance_valid(_nuvens):
+		_nuvens.visible = nivel > 0
+	_aplicar_luzes_noite()
+
 ## Espalha o fator de noite para bases, postes e faróis das
 ## unidades. Chamado ~8x/s (unidades novas pegam a luz atual).
 func _aplicar_luzes_noite() -> void:
@@ -787,9 +825,26 @@ func _atualizar_camera(delta: float) -> void:
 		var dist := absf(nave_jogador.global_position.x - nave_jogador2.global_position.x)
 		alvo_zoom *= clampf(1.0 + (dist - 15.0) * 0.008, 1.0, 1.33)
 	_zoom_atual = move_toward(_zoom_atual, alvo_zoom, (1.0 - ZOOM_MECH) * delta / TEMPO_ZOOM)
-	var cam_x := clampf(centro_x, -30.0, 30.0)
-	var desejada := Vector3(cam_x, 3.0 + 35.0 * _zoom_atual, 66.0 * _zoom_atual)
-	var alvo_olhar := Vector3(cam_x, 3.0, 0)
+	# v20 (câmera): antecipação — o centro desloca na direção do
+	# movimento do jogador (até ~6 m), para ver mais do caminho à
+	# frente; e o centro é suavizado exponencialmente, sem tranco
+	# quando o jogador inverte a direção. No 2P, vale a média.
+	if not _camera_foco_ativo:
+		var vel_x := nave_jogador.velocity.x
+		if (Jogo.dois_jogadores or Jogo.versus) and nave_jogador2 != null and is_instance_valid(nave_jogador2):
+			vel_x = (vel_x + nave_jogador2.velocity.x) * 0.5
+		centro_x += clampf(vel_x * 0.32, -6.0, 6.0)
+	if not _camera_centro_iniciado:
+		_camera_centro_suave = centro_x
+		_camera_centro_iniciado = true
+	var taxa_centro := 10.0 if _camera_foco_ativo else 4.5
+	_camera_centro_suave = lerpf(_camera_centro_suave, centro_x, 1.0 - exp(-delta * taxa_centro))
+	var cam_x := clampf(_camera_centro_suave, -30.0, 30.0)
+	# Altura acompanha de leve a altitude da nave (enquadramento
+	# respira junto, sem tirar o chão da tela).
+	var altura_extra_cam := clampf((nave_jogador.global_position.y - 7.0) * 0.22, -1.5, 2.5)
+	var desejada := Vector3(cam_x, 3.0 + altura_extra_cam + 35.0 * _zoom_atual, 66.0 * _zoom_atual)
+	var alvo_olhar := Vector3(cam_x, 3.0 + altura_extra_cam * 0.6, 0)
 	# Abertura cinematográfica (v15): voo rápido do lado inimigo até
 	# o enquadramento normal. O destino acompanha o jogador, então
 	# mover durante o voo não atrasa nem prende o controle.
@@ -820,10 +875,11 @@ func _atualizar_camera(delta: float) -> void:
 		if progresso >= 1.0:
 			zoom_chefe_ativo = false
 	# Foco do mini-mapa (v8): transição rápida (~0,3 s) até o ponto.
-	var taxa := 12.0 if _camera_foco_ativo else 3.0
+	# v20: suavização exponencial (independe do FPS, sem tranco).
+	var taxa := 12.0 if _camera_foco_ativo else 5.0
 	if zoom_chefe_ativo:
 		taxa = 10.0
-	camera.global_position = camera.global_position.lerp(desejada, minf(1.0, delta * taxa))
+	camera.global_position = camera.global_position.lerp(desejada, 1.0 - exp(-delta * taxa))
 	camera.look_at(alvo_olhar, Vector3.UP)
 	_aplicar_tremida(delta)
 
@@ -1052,8 +1108,11 @@ func _ao_base_destruida(base: Base) -> void:
 		if _fim_agendado:
 			return
 		_fim_agendado = true
-		var t_empate := get_tree().create_timer(0.6, true, false, true)
-		t_empate.timeout.connect(_resolver_fim_torneio_versus)
+		var tw_empate := create_tween()
+		tw_empate.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tw_empate.set_ignore_time_scale(true)
+		tw_empate.tween_interval(0.6)
+		tw_empate.tween_callback(_resolver_fim_torneio_versus)
 		return
 	if _fim_agendado:
 		return
@@ -1190,7 +1249,6 @@ func _iniciar_onda(n: int) -> void:
 	_tempo_spawn_onda = 0.0
 	em_preparo = false
 	Sons.tocar("onda")
-	print("[BATALHA] onda %d: %d inimigos" % [n, _fila_onda.size()])
 
 ## Onda 10 é do chefe; no infinito, de novo a cada 5 ondas (15, 20...).
 func _e_onda_chefe(n: int) -> bool:
@@ -1270,7 +1328,6 @@ func _criar_chefe(tipo: String) -> void:
 	chefe.definir_patrulha([Vector3(40, 0, 0), Vector3(-40, 0, 6), Vector3(-55, 0, -6)])
 	naves.append(chefe)
 	Sons.tocar("chefe")
-	print("[BATALHA] chefe %s na onda %d (HP %.0f)" % [String(def["nome"]), onda_atual, chefe.hp_max])
 
 ## O chefe invoca tropas do tipo dele a cada intervalo enquanto vive.
 func _invocar_tropas_chefe(origem: Nave) -> void:
@@ -1434,7 +1491,6 @@ func _iniciar_chefe_boss_rush() -> void:
 	_criar_chefe(_chefe_tipo_atual)
 	_boss_rush_lutando = true
 	em_preparo = false
-	print("[BATALHA] boss rush: chefe %d de %d (%s)" % [idx + 1, Dados.ORDEM_CHEFES.size(), _chefe_tipo_atual])
 
 ## Preparo antes de cada chefe; ao matar o chefe, conta o progresso
 ## da sessão, cura a nave em +50% do HP máx e prepara o próximo.

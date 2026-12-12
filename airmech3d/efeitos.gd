@@ -180,8 +180,9 @@ static func criar_ambiente(tema: String = "planicie", qualidade: int = 2) -> Wor
 	ceu.sky_curve = 0.12
 	ceu.sky_energy_multiplier = 1.08
 	ceu.ground_curve = 0.08
-	ceu.sun_angle_max = 18.0
-	ceu.sun_curve = 0.08
+	# v20: disco do sol menor e mais definido no céu.
+	ceu.sun_angle_max = 9.0
+	ceu.sun_curve = 0.045
 	var sky := Sky.new()
 	sky.sky_material = ceu
 	sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC
@@ -197,15 +198,17 @@ static func criar_ambiente(tema: String = "planicie", qualidade: int = 2) -> Wor
 	amb.tonemap_exposure = 0.90
 	amb.tonemap_white = 1.08
 	amb.adjustment_enabled = true
-	amb.adjustment_brightness = 0.99
-	amb.adjustment_contrast = 1.09
-	amb.adjustment_saturation = 1.16
+	amb.adjustment_brightness = 1.0
+	amb.adjustment_contrast = 1.11
+	amb.adjustment_saturation = 1.20
 	# Brilho (glow) só na qualidade alta: realça luzes, explosões e
 	# núcleos sem pesar nas máquinas fracas.
 	amb.glow_enabled = qualidade >= 2
-	amb.glow_intensity = 0.38
-	amb.glow_strength = 0.65
-	amb.glow_bloom = 0.08
+	amb.glow_intensity = 0.42
+	amb.glow_strength = 0.72
+	amb.glow_bloom = 0.10
+	amb.set("glow_levels/1", 0.55)
+	amb.set("glow_levels/2", 0.35)
 	amb.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	amb.fog_enabled = true
 	amb.fog_mode = Environment.FOG_MODE_DEPTH
@@ -396,8 +399,10 @@ static func criar_relampago(pai: Node, pos: Vector3) -> Node3D:
 	raiz.set_meta("segmentos", segmentos)
 	var tw := raiz.create_tween()
 	tw.tween_property(clarao, "light_energy", 0.0, 0.42)
-	var t := pai.get_tree().create_timer(0.48)
-	t.timeout.connect(raiz.queue_free)
+	# v20 (bug): tween preso ao nó (morre com a cena).
+	var tw_limpeza := raiz.create_tween()
+	tw_limpeza.tween_interval(0.48)
+	tw_limpeza.tween_callback(raiz.queue_free)
 	return raiz
 
 static func _segmento_raio(pai: Node3D, a: Vector3, b: Vector3, grossura: float, mat: Material) -> void:
@@ -739,6 +744,33 @@ static func explosao(pai: Node, pos: Vector3, cor: Color, escala: float = 1.0) -
 	raiz.add_child(faiscas)
 	for emissor in [fogo, fumaca, faiscas]:
 		emissor.emitting = true
+	# v20: onda de choque (anel achatado expandindo e sumindo) e
+	# detritos (caixinhas com gravidade) — a explosão ganha corpo.
+	# Qualidade Baixa fica só com as partículas de antes.
+	if qualidade_visual() > 0:
+		var anel := MeshInstance3D.new()
+		anel.name = "OndaChoqueExplosao"
+		var toro := TorusMesh.new()
+		toro.inner_radius = 0.82 * escala
+		toro.outer_radius = 1.0 * escala
+		toro.rings = 24
+		toro.ring_segments = 6
+		anel.mesh = toro
+		anel.scale = Vector3(1, 0.35, 1)
+		anel.material_override = _material_particula(Color(1.0, 0.72, 0.35), 1.6, 0.75)
+		anel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		raiz.add_child(anel)
+		var tw_anel := anel.create_tween()
+		tw_anel.set_parallel(true)
+		tw_anel.tween_property(anel, "scale", Vector3(4.6, 0.5, 4.6), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_anel.tween_property(anel, "transparency", 1.0, 0.42)
+		var detritos := _particulas_efeito("DetritosExplosao", int(10.0 * escala), 0.85, Color(0.32, 0.26, 0.22), 0.0, 1.0, 4.0 * escala, 9.0 * escala, Vector3(0, -16.0, 0), 0.5 * escala, 1.0 * escala, Vector3.UP, 80.0)
+		var caixa := BoxMesh.new()
+		caixa.size = Vector3(0.34, 0.34, 0.34)
+		caixa.material = _material_particula(Color(0.32, 0.26, 0.22), 0.0, 1.0)
+		detritos.draw_pass_1 = caixa
+		raiz.add_child(detritos)
+		detritos.emitting = true
 	if qualidade_visual() > 0:
 		var clarao := OmniLight3D.new()
 		clarao.name = "ClaraoExplosao"
@@ -749,14 +781,22 @@ static func explosao(pai: Node, pos: Vector3, cor: Color, escala: float = 1.0) -
 		raiz.add_child(clarao)
 		var tw := raiz.create_tween()
 		tw.tween_property(clarao, "light_energy", 0.0, 0.34)
-	var t := pai.get_tree().create_timer(1.55)
-	t.timeout.connect(raiz.queue_free)
+	var tw_limpeza := raiz.create_tween()
+	tw_limpeza.tween_interval(1.55)
+	tw_limpeza.tween_callback(raiz.queue_free)
 	return raiz
 
 ## Número de dano flutuante (v5): Label3D billboard que sobe ~1,5 m
 ## e some em ~0,8 s. Chamado a cada acerto real em sofrer_dano().
 static func zerar_numeros_dano() -> void:
 	_numeros_dano_ativos = 0
+
+## Fim da animação de um número de dano (v20): libera o contador
+## e o rótulo. Método estático ligado por bind — sem lambda.
+static func _ao_numero_dano_fim(rotulo: Label3D) -> void:
+	_numeros_dano_ativos = maxi(0, _numeros_dano_ativos - 1)
+	if rotulo != null and is_instance_valid(rotulo):
+		rotulo.queue_free()
 
 static func numero_dano(pai: Node, pos: Vector3, qtd: float, cor: Color) -> void:
 	if pai == null or not pai.is_inside_tree():
@@ -785,14 +825,14 @@ static func numero_dano(pai: Node, pos: Vector3, qtd: float, cor: Color) -> void
 	# (ex.: tiro em área) não empilham os números no mesmo lugar.
 	pos += Vector3(randf_range(-1.3, 1.3), randf_range(0.0, 0.8), 0)
 	l.global_position = pos
-	var tw := pai.get_tree().create_tween()
+	# v20 (bug): tween preso ao rótulo e callback por método —
+	# a lambda capturava o rótulo e logava erro se a cena mudava
+	# com números de dano na tela. O contador zera a cada batalha.
+	var tw := l.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(l, "global_position:y", pos.y + 1.5, 0.8)
 	tw.tween_property(l, "modulate:a", 0.0, 0.8).from(cor.a)
-	tw.chain().tween_callback(func() -> void:
-		_numeros_dano_ativos = maxi(0, _numeros_dano_ativos - 1)
-		if is_instance_valid(l):
-			l.queue_free())
+	tw.chain().tween_callback(_ao_numero_dano_fim.bind(l))
 
 ## Impacto leve: faíscas curtas a cada acerto. A quantidade segue
 ## a qualidade gráfica; o dano em si não muda.
@@ -806,8 +846,55 @@ static func impacto(pai: Node, pos: Vector3, cor: Color) -> Node3D:
 	var faiscas := _particulas_efeito("FaiscasImpacto", 9, 0.34, cor, 2.0, 1.0, 2.5, 6.0, Vector3(0, -7.0, 0), 0.08, 0.22, Vector3.UP, 78.0)
 	raiz.add_child(faiscas)
 	faiscas.emitting = true
-	var t := pai.get_tree().create_timer(0.55)
-	t.timeout.connect(raiz.queue_free)
+	# v20: clarão curto no ponto do acerto (esfera que encolhe).
+	if qualidade_visual() > 0:
+		var clarao := MeshInstance3D.new()
+		clarao.name = "ClaraoImpacto"
+		var esf := SphereMesh.new()
+		esf.radius = 0.42
+		esf.height = 0.84
+		esf.radial_segments = 10
+		esf.rings = 5
+		clarao.mesh = esf
+		clarao.material_override = _material_particula(cor.lightened(0.45), 2.6, 0.9)
+		clarao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		raiz.add_child(clarao)
+		var tw_clarao := clarao.create_tween()
+		tw_clarao.set_parallel(true)
+		tw_clarao.tween_property(clarao, "scale", Vector3.ONE * 0.15, 0.16)
+		tw_clarao.tween_property(clarao, "transparency", 1.0, 0.16)
+	var tw_limpeza := raiz.create_tween()
+	tw_limpeza.tween_interval(0.55)
+	tw_limpeza.tween_callback(raiz.queue_free)
+	return raiz
+
+## Anel de energia da transformação (v20): toro emissivo na cor da
+## unidade expandindo na horizontal enquanto ela vira mech/nave.
+static func anel_energia(pai: Node, pos: Vector3, cor: Color) -> Node3D:
+	if pai == null or not pai.is_inside_tree():
+		return null
+	var raiz := Node3D.new()
+	raiz.name = "AnelTransformacao"
+	pai.add_child(raiz)
+	raiz.global_position = pos
+	var anel := MeshInstance3D.new()
+	var toro := TorusMesh.new()
+	toro.inner_radius = 1.5
+	toro.outer_radius = 1.85
+	toro.rings = 32
+	toro.ring_segments = 6
+	anel.mesh = toro
+	anel.scale = Vector3(0.45, 0.45, 0.45)
+	anel.material_override = _material_particula(cor.lightened(0.25), 2.2, 0.85)
+	anel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	raiz.add_child(anel)
+	var tw := anel.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(anel, "scale", Vector3(1.7, 1.7, 1.7), 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(anel, "transparency", 1.0, 0.5)
+	var tw_limpeza := raiz.create_tween()
+	tw_limpeza.tween_interval(0.6)
+	tw_limpeza.tween_callback(raiz.queue_free)
 	return raiz
 
 ## Clarão no cano ao atirar: esfera emissiva rápida + poucas
@@ -999,3 +1086,75 @@ class GaivotasIlha:
 			if pivo == null or not is_instance_valid(pivo):
 				continue
 			pivo.rotation.x = float(a["lado"]) * sin(_tempo * 7.0 + float(a["fase"])) * 0.55
+
+## Nuvens do céu da batalha (v20): aglomerados de esferas achatadas
+## translúcidas derivando devagar ao fundo (atrás do campo, nunca
+## na frente da ação). Cor por tema: brancas de manhã, quentes no
+## deserto/cidade, escuras de fumaça no vulcão/pântano. Orbital
+## não tem nuvem (espaço). Qualidade Baixa: nenhuma; Média: metade.
+static func criar_nuvens(tema: String, qualidade: int = 2) -> Node3D:
+	if qualidade <= 0 or tema == "orbital":
+		return null
+	var cor := Color(1.0, 1.0, 1.0, 0.55)
+	match tema:
+		"deserto":
+			cor = Color(1.0, 0.82, 0.66, 0.5)
+		"neve":
+			cor = Color(0.92, 0.95, 1.0, 0.6)
+		"vulcao":
+			cor = Color(0.16, 0.13, 0.14, 0.62)
+		"selva":
+			cor = Color(0.94, 1.0, 0.94, 0.5)
+		"pantano":
+			cor = Color(0.42, 0.52, 0.44, 0.55)
+		"cidade":
+			cor = Color(0.78, 0.72, 0.68, 0.5)
+		"ilha":
+			cor = Color(1.0, 1.0, 1.0, 0.65)
+	var raiz := NuvensCeu.new()
+	raiz.name = "NuvensCeuV20"
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = cor
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.no_depth_test = false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20020 + tema.hash()
+	var qtd := 9 if qualidade >= 2 else 5 # v20: poucas e leves (overdraw)
+	for i in range(qtd):
+		var nuvem := Node3D.new()
+		nuvem.name = "Nuvem%d" % i
+		var escala := rng.randf_range(0.8, 1.7)
+		var bolas := rng.randi_range(3, 4)
+		for b in range(bolas):
+			var mi := MeshInstance3D.new()
+			var esf := SphereMesh.new()
+			var r := rng.randf_range(2.2, 4.2) * escala
+			esf.radius = r
+			esf.height = r * 2.0
+			esf.radial_segments = 8
+			esf.rings = 4
+			mi.mesh = esf
+			mi.material_override = mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.position = Vector3(float(b - bolas / 2) * 3.4 * escala + rng.randf_range(-1.0, 1.0), rng.randf_range(-0.7, 0.9), rng.randf_range(-1.6, 1.6))
+			mi.scale = Vector3(1.25, 0.42, 0.8)
+			nuvem.add_child(mi)
+		nuvem.position = Vector3(rng.randf_range(-130.0, 130.0), rng.randf_range(38.0, 55.0), rng.randf_range(-110.0, -70.0))
+		raiz.add_child(nuvem)
+		raiz.nuvens.append({"no": nuvem, "velocidade": rng.randf_range(0.5, 1.3)})
+	return raiz
+
+## Deriva lenta das nuvens (v20): andam para a direita e voltam
+## pelo outro lado, sem nunca entrar no campo de batalha.
+class NuvensCeu:
+	extends Node3D
+	var nuvens: Array = []
+	func _process(delta: float) -> void:
+		for entrada in nuvens:
+			var no: Node3D = entrada["no"]
+			if no == null or not is_instance_valid(no):
+				continue
+			no.position.x += float(entrada["velocidade"]) * delta
+			if no.position.x > 150.0:
+				no.position.x = -150.0

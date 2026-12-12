@@ -84,7 +84,11 @@ func _ready() -> void:
 	painel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	EstiloVisual.aplicar_cartao(painel)
 	var rot_novo := Label.new()
-	rot_novo.text = "V19 — MELHORIAS, SEM CONTEÚDO NOVO\n• Equilíbrio revisado: preços, tropas, naves, chefes e recompensas\n• IA mais esperta: defende, recua para reparar e foca alvos valiosos\n• Mais leve e fluido, mesmo com a batalha cheia\n• Loja lembra a aba, modos destacam o último jogado (★) e a tela de fim mostra a conta das moedas"
+	rot_novo.text = "V20 — MELHORIAS, SEM CONTEÚDO NOVO
+• Gráficos: nuvens, explosões com onda de choque, água viva
+• Sons e música refeitos, ambientes por mapa
+• Controles e câmera mais gostosos
+• Tutorial passo a passo + dicas nas primeiras batalhas"
 	rot_novo.add_theme_font_size_override("font_size", 13)
 	rot_novo.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
 	rot_novo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -95,7 +99,7 @@ func _ready() -> void:
 	col_modos.add_theme_constant_override("separation", 3)
 	colunas.add_child(col_modos)
 	col_modos.add_child(_titulo_coluna("MODOS ESPECIAIS"))
-	col_modos.add_child(_botao("SOBREVIVÊNCIA  —  10 ONDAS", true, _ao_sobrevivencia, "sobrevivencia"))
+	col_modos.add_child(_botao("SOBREVIVÊNCIA  —  10 ONDAS + INFINITO", true, _ao_sobrevivencia, "sobrevivencia"))
 	col_modos.add_child(_botao("SOBREVIVÊNCIA  —  2 JOGADORES (P1: WASD  •  P2: SETAS)", true, _ao_sobrevivencia_2p, "sobrevivencia_2p"))
 	col_modos.add_child(_botao("2 JOGADORES  —  CO-OP (P1: WASD  •  P2: SETAS)", true, _ao_cooperativo, "cooperativo"))
 	col_modos.add_child(_botao("VERSUS  —  2 JOGADORES (P1: WASD  •  P2: SETAS)", true, _ao_versus, "versus"))

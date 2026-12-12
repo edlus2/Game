@@ -304,6 +304,7 @@ render_mode diffuse_lambert, specular_schlick_ggx, cull_disabled;
 uniform float rugosidade : hint_range(0.0, 1.0) = 0.95;
 uniform float metalico : hint_range(0.0, 1.0) = 0.0;
 uniform float intensidade_detalhe : hint_range(0.0, 0.5) = 0.18;
+uniform float brilho_cintilante : hint_range(0.0, 0.6) = 0.0;
 varying vec3 pos_mundo;
 float hash_chao(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float ruido_chao(vec2 p) {
@@ -317,11 +318,22 @@ void vertex() { pos_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	float manchas = ruido_chao(pos_mundo.xz * 0.16);
 	float grao = ruido_chao(pos_mundo.xz * 0.92);
-	float detalhe = 1.0 - intensidade_detalhe + manchas * intensidade_detalhe * 1.18 + (grao - 0.5) * intensidade_detalhe * 0.58;
-	ALBEDO = COLOR.rgb * detalhe;
-	ROUGHNESS = rugosidade;
+	float fino = ruido_chao(pos_mundo.xz * 3.4);
+	float detalhe = 1.0 - intensidade_detalhe + manchas * intensidade_detalhe * 1.18 + (grao - 0.5) * intensidade_detalhe * 0.58 + (fino - 0.5) * intensidade_detalhe * 0.30;
+	vec3 cor = COLOR.rgb * detalhe;
+	// v20: encosta íngreme ganha tom de pedra/terra exposta
+	// (pela inclinação da normal), sem mudar altura nem caminho.
+	float inclinacao = clamp(1.0 - NORMAL.y, 0.0, 1.0);
+	float pedra = smoothstep(0.10, 0.42, inclinacao);
+	cor = mix(cor, cor * vec3(0.72, 0.66, 0.60) + vec3(0.05, 0.04, 0.03), pedra * 0.65);
+	ALBEDO = cor;
+	ROUGHNESS = mix(rugosidade, 1.0, pedra * 0.5);
 	METALLIC = metalico;
 	SPECULAR = 0.36;
+	// Cintilância fina (neve/orbital): pontinhos que acendem
+	// conforme o ângulo, como cristal/gelo no sol.
+	float cintila = step(0.985, fino) * brilho_cintilante;
+	EMISSION = vec3(0.85, 0.92, 1.0) * cintila;
 }
 """
 	var mat := ShaderMaterial.new()
@@ -348,6 +360,8 @@ void fragment() {
 	mat.set_shader_parameter("rugosidade", rugosidade)
 	mat.set_shader_parameter("metalico", metalico)
 	mat.set_shader_parameter("intensidade_detalhe", detalhe)
+	# v20: neve e orbital cintilam de leve; os outros temas, não.
+	mat.set_shader_parameter("brilho_cintilante", 0.5 if tema_atual == "neve" else (0.3 if tema_atual == "orbital" else 0.0))
 	malha.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.name = "TerrenoMalha"
@@ -402,7 +416,13 @@ void vertex() {
 void fragment() {
 	vec2 p = pos_mundo.xz;
 	float ondulacao = ruido_agua(p * 0.42 + vec2(TIME * 0.16 * velocidade, -TIME * 0.11 * velocidade));
+	// v20: segunda camada fina cruzando a primeira — a água
+	// parece se mexer de verdade, não só deslizar uma textura.
+	float ondulacao2 = ruido_agua(p * 1.35 + vec2(-TIME * 0.23 * velocidade, TIME * 0.19 * velocidade));
+	ondulacao = clamp(ondulacao * 0.72 + ondulacao2 * 0.42, 0.0, 1.0);
 	float brilho = pow(ondulacao, 3.0) * (1.0 - congelado);
+	// Espuma cintilante nas cristas das ondinhas.
+	float espuma = smoothstep(0.86, 0.98, ondulacao2) * (1.0 - congelado) * 0.35;
 	vec3 cor = mix(cor_profunda.rgb, cor_clara.rgb, clamp(ondulacao * 0.72 + brilho * 0.55, 0.0, 1.0));
 	float fissura = smoothstep(0.035, 0.0, abs(ruido_agua(p * 0.30) - 0.5));
 	cor = mix(cor, vec3(0.96, 0.99, 1.0), fissura * congelado * 0.72);
@@ -414,7 +434,7 @@ void fragment() {
 	NORMAL_MAP = vec3(0.5 + sin(p.x * 1.7 + TIME * velocidade) * 0.10 * (1.0 - congelado),
 		0.5 + cos(p.y * 1.9 - TIME * 0.8 * velocidade) * 0.10 * (1.0 - congelado), 1.0);
 	NORMAL_MAP_DEPTH = 0.42;
-	EMISSION = cor_clara.rgb * brilho * 0.16;
+	EMISSION = cor_clara.rgb * brilho * 0.16 + vec3(0.9, 0.97, 1.0) * espuma;
 }
 """
 	var mat := ShaderMaterial.new()

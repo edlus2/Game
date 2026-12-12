@@ -66,6 +66,9 @@ var detalhe_xp: String = ""
 # persistidos — a loja abre onde parou e os modos destacam o último.
 var ultima_aba_loja: String = "nave"
 var ultimo_modo_chave: String = ""
+# v20 (tutorial): dicas contextuais nas primeiras batalhas,
+# ligadas por padrão e desligáveis em OPÇÕES (persistido).
+var dicas_batalha: bool = true
 var desbloqueou_mapa: String = ""
 # Dificuldade da IA (v3): "facil" | "normal" | "dificil" (persistida).
 var dificuldade: String = "normal"
@@ -457,6 +460,7 @@ func _carregar_config() -> void:
 		if ultima_aba_loja not in ["nave", "tropa", "skin", "melhoria"]:
 			ultima_aba_loja = "nave"
 		ultimo_modo_chave = String(cfg.get_value("interface", "ultimo_modo", ""))
+		dicas_batalha = bool(cfg.get_value("interface", "dicas_batalha", true))
 		moedas = int(cfg.get_value("progresso", "moedas", 0))
 		mapas_desbloqueados = Array(cfg.get_value("progresso", "mapas", ["mapa1"]), TYPE_STRING, "", null)
 		naves_possuidas = Array(cfg.get_value("progresso", "naves", ["falcao"]), TYPE_STRING, "", null)
@@ -647,6 +651,7 @@ func salvar_config() -> void:
 	cfg.set_value("video", "qualidade", qualidade)
 	cfg.set_value("interface", "ultima_aba_loja", ultima_aba_loja)
 	cfg.set_value("interface", "ultimo_modo", ultimo_modo_chave)
+	cfg.set_value("interface", "dicas_batalha", dicas_batalha)
 	cfg.set_value("progresso", "moedas", moedas)
 	cfg.set_value("progresso", "mapas", mapas_desbloqueados)
 	cfg.set_value("progresso", "naves", naves_possuidas)

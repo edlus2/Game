@@ -544,6 +544,8 @@ const MUSICAS := {
 ## Ambiente sonoro por tema (v16): loop sintetizado em sons.gd.
 ## Temas sem ambiente próprio ficam em silêncio ambiente.
 const AMBIENTES := {
+	"planicie": "passaros",
+	"vulcao": "lava",
 	"ilha": "mar",
 	"pantano": "chuva",
 	"selva": "chuva",
