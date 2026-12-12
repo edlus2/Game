@@ -57,6 +57,13 @@ var _tempo_poder := 0.0 # IA: intervalo entre tentativas de usar poder.
 # IA de transformação: voa até a base neutra e vira mech para capturar.
 var _tempo_decisao := 2.0
 var _alvo_captura: Base = null
+# IA v19: estado atual (para depuração/teste), recuo com histerese
+# (recua com HP baixo, repara na base e só volta recuperada) e
+# relógio do último dano (critério do escudo).
+var estado_ia: String = "patrulha"
+var _recuo_ia := false
+var _tempo_desde_dano := 99.0
+var _quadro_visual := 0
 var _tempo_mech := 0.0
 # Chefe do Sobrevivência (v5): nave grande que invoca tropas.
 # Na v8 há 3 tipos (Destruidor, Rainha da Colmeia, Titã de Aço):
@@ -311,8 +318,10 @@ func usar_poder(id: String, e_do_jogador: bool) -> bool:
 
 ## Inimigo mais próximo num raio (para o míssil teleguiado).
 func _alvo_mais_proximo(raio: float) -> Node3D:
+	# v19: o míssil prefere alvo valioso (médico, artilharia,
+	# cerco...) e quem está quase morrendo, não só o mais perto.
 	var melhor: Node3D = null
-	var melhor_dist := raio
+	var melhor_pontos := raio
 	for inimigo in _inimigos_perto:
 		if inimigo == null or not is_instance_valid(inimigo):
 			continue
@@ -321,10 +330,31 @@ func _alvo_mais_proximo(raio: float) -> Node3D:
 		if int(inimigo.get("dono")) == dono:
 			continue
 		var d := global_position.distance_to(inimigo.global_position)
-		if d < melhor_dist:
-			melhor_dist = d
+		if d > raio:
+			continue
+		var pontos := d - _valor_alvo(inimigo)
+		if pontos < melhor_pontos:
+			melhor_pontos = pontos
 			melhor = inimigo
 	return melhor
+
+## Quanto vale focar este alvo (v19): suporte e artilharia valem
+## mais; alvo quase morto vale o golpe de misericórdia.
+func _valor_alvo(inimigo: Node3D) -> float:
+	var valor := 0.0
+	if inimigo is Tropa:
+		match (inimigo as Tropa).tipo:
+			"medico":
+				valor = 16.0
+			"engenheiro", "artilharia", "cerco", "lanca_misseis", "bombardeiro":
+				valor = 12.0
+			"atirador", "atirador_elite", "fogueteiro", "lanca_granadas":
+				valor = 8.0
+	elif inimigo is Nave and (inimigo as Nave).e_chefe:
+		valor = 6.0
+	if "hp" in inimigo and "hp_max" in inimigo and float(inimigo.get("hp_max")) > 0.0:
+		valor += (1.0 - clampf(float(inimigo.get("hp")) / float(inimigo.get("hp_max")), 0.0, 1.0)) * 10.0
+	return valor
 
 func _poder_missil() -> void:
 	var alvo := _alvo_mais_proximo(40.0)
@@ -369,19 +399,24 @@ func _poder_reparo() -> void:
 	Efeitos.explosao(get_parent(), global_position + Vector3(0, 1.5, 0), Color(0.2, 0.9, 0.35))
 	Sons.tocar("reparo")
 
-## IA usa poderes (Normal e Difícil; nunca no Fácil): repara com
-## HP baixo, escudo quando está apanhando, míssil quando tem alvo.
+## IA usa poderes (v19, com critério; nunca no Fácil — vale a
+## dificuldade EFETIVA, então a rodada Fácil do torneio não usa):
+## reparo com HP baixo ou em recuo, escudo sob fogo de verdade
+## (dano recente ou 2+ inimigos perto) e míssil em alvo valioso.
 func _usar_poder_ia() -> void:
-	if Jogo.dificuldade == "facil":
+	if Jogo.dificuldade_efetiva() == "facil":
 		return
-	if randf() > 0.35:
-		return
-	if hp < hp_max * 0.5 and poder_pronto("reparo"):
+	var fracao := hp / maxf(1.0, hp_max)
+	if poder_pronto("reparo") and (fracao < 0.45 or (_recuo_ia and fracao < 0.72)):
 		usar_poder("reparo", false)
-	elif hp < hp_max * 0.65 and poder_pronto("escudo"):
+		return
+	if poder_pronto("escudo") and fracao < 0.78 and (_tempo_desde_dano < 1.2 or _inimigos_perto.size() >= 2):
 		usar_poder("escudo", false)
-	elif _alvo != null and poder_pronto("missil"):
-		usar_poder("missil", false)
+		return
+	if poder_pronto("missil"):
+		var alvo_missil := _alvo_mais_proximo(40.0)
+		if alvo_missil != null and (_valor_alvo(alvo_missil) >= 8.0 or fracao > 0.55):
+			usar_poder("missil", false)
 
 func _ao_entrar(corpo: Node3D) -> void:
 	if corpo == self:
@@ -1129,7 +1164,12 @@ func _physics_process(delta: float) -> void:
 		Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 		return
 	_cooldown_ataque = maxf(0.0, _cooldown_ataque - delta)
-	_atualizar_visual(delta)
+	# v19 (desempenho): na qualidade Baixa, o visual das unidades
+	# que não são do jogador atualiza a cada 2 quadros (delta
+	# dobrado mantém a animação no mesmo ritmo).
+	_quadro_visual += 1
+	if Jogo.qualidade > 0 or e_jogador or _quadro_visual % 2 == 0:
+		_atualizar_visual(delta * (2.0 if Jogo.qualidade <= 0 and not e_jogador else 1.0))
 	_tempo_busca -= delta
 	# Poderes: cooldowns e duração do escudo.
 	for id in _cd_poderes.keys():
@@ -1150,10 +1190,12 @@ func _physics_process(delta: float) -> void:
 	_atualizar_habilidades_chefe(delta)
 	_atualizar_skin(delta)
 	# IA usa poderes de vez em quando (Normal e Difícil).
+	_tempo_desde_dano += delta
 	if not e_jogador and not e_chefe:
 		_tempo_poder -= delta
 		if _tempo_poder <= 0.0:
-			_tempo_poder = 2.0
+			# v19: Difícil reage mais rápido; Fácil nem tenta.
+			_tempo_poder = 1.6 if Jogo.dificuldade_efetiva() == "dificil" else 2.5
 			_usar_poder_ia()
 	if _tempo_busca <= 0.0:
 		_tempo_busca = 0.4
@@ -1501,7 +1543,8 @@ func _atualizar_skin(delta: float) -> void:
 func _direcao_ia(_delta: float) -> Vector3:
 	# Captura a Bandeira (v16): a batalha diz o objetivo da IA
 	# (pegar, entregar, devolver ou defender) e a forma desejada.
-	if Jogo.modo == "bandeira":
+	if Jogo.modo == "bandeira" and not _recuo_ia:
+		estado_ia = "bandeira"
 		var pai_bandeira := get_parent()
 		if pai_bandeira != null and pai_bandeira.has_method("objetivo_bandeira_ia"):
 			var objetivo: Dictionary = pai_bandeira.objetivo_bandeira_ia(self)
@@ -1523,21 +1566,41 @@ func _direcao_ia(_delta: float) -> Vector3:
 				if d_b.length() > parar:
 					return d_b.normalized()
 				return Vector3.ZERO
-	# HP baixo: recua para a base própria e defende lá (vira nave p/ voar).
-	if hp < hp_max * 0.3:
+	# v19: recuo com histerese — recua com HP baixo, REPARA perto
+	# da base própria e só volta quando recuperada (antes ficava
+	# parada na base para sempre se o HP não subisse). Limiares por
+	# dificuldade: Fácil desiste cedo e volta fraca; Difícil aguenta
+	# mais e volta quase cheia. Carregando a bandeira, não recua.
+	var dif_ia := Jogo.dificuldade_efetiva()
+	var limiar_recuo := 0.25 if dif_ia == "facil" else (0.38 if dif_ia == "dificil" else 0.32)
+	var limiar_volta := 0.55 if dif_ia == "facil" else (0.75 if dif_ia == "dificil" else 0.68)
+	var fracao_hp := hp / maxf(1.0, hp_max)
+	if not _recuo_ia and fracao_hp < limiar_recuo and not carregando_bandeira:
+		_recuo_ia = true
+		_alvo_captura = null
+	if _recuo_ia and fracao_hp >= limiar_volta:
+		_recuo_ia = false
+	if _recuo_ia:
+		estado_ia = "recuo"
 		if modo == "mech":
 			alternar_modo()
 		var base_propria := _base_propria()
 		if base_propria != null:
 			var d := base_propria.global_position - global_position
 			d.y = 0.0
-			if d.length() > 6.0:
+			if d.length() > 7.0:
 				return d.normalized()
+			# Perto da base: repara devagar (a base é o porto seguro).
+			var taxa_reparo := 2.0 if dif_ia == "facil" else (4.0 if dif_ia == "dificil" else 3.0)
+			hp = minf(hp_max, hp + taxa_reparo * _delta)
+			Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
 			return Vector3.ZERO
 	# (b) Defesa: se a própria base está sob ataque, volta para
 	# defendê-la (a decisão de quem está sob ataque fica na batalha).
 	var pai_def := get_parent()
 	if pai_def != null and pai_def.has_method("base_sob_ataque") and pai_def.base_sob_ataque(dono):
+		estado_ia = "defesa"
+		_alvo_captura = null # v19: defender vem antes de capturar.
 		var base_def := _base_propria()
 		if base_def != null:
 			var dd := base_def.global_position - global_position
@@ -1554,6 +1617,7 @@ func _direcao_ia(_delta: float) -> Vector3:
 		_tempo_decisao = _intervalo_decisao()
 		_decidir_modo_ia()
 	if modo == "mech":
+		estado_ia = "captura" if _alvo_captura != null else "mech"
 		if _alvo_captura != null and is_instance_valid(_alvo_captura):
 			if _alvo_captura.dono == dono:
 				_alvo_captura = null
@@ -1569,12 +1633,14 @@ func _direcao_ia(_delta: float) -> Vector3:
 			return Vector3.ZERO
 		return Vector3.ZERO
 	if _alvo_captura != null and is_instance_valid(_alvo_captura):
+		estado_ia = "captura"
 		var d := _alvo_captura.global_position - global_position
 		d.y = 0.0
 		if d.length() < 9.0:
 			alternar_modo()
 			return Vector3.ZERO
 		return d.normalized()
+	estado_ia = "ataque"
 	if _waypoints.is_empty():
 		return Vector3.ZERO
 	var wp: Vector3 = _waypoints[_wp_idx]
@@ -1586,7 +1652,7 @@ func _direcao_ia(_delta: float) -> Vector3:
 	return d.normalized()
 
 func _intervalo_decisao() -> float:
-	match Jogo.dificuldade:
+	match Jogo.dificuldade_efetiva():
 		"facil":
 			return 3.0
 		"dificil":
@@ -1599,27 +1665,48 @@ func _decidir_modo_ia() -> void:
 	var pai := get_parent()
 	if pai == null or not ("bases" in pai):
 		return
-	# (c) Capturar neutras é prioridade quando o jogador tem mais
-	# bases que a IA: o raio de busca por neutra aumenta.
-	var alcance_captura := 45.0
-	if pai.has_method("bases_de") and int(pai.bases_de(0)) > int(pai.bases_de(1)):
-		alcance_captura = 70.0
+	# v19: não sai para capturar machucada nem com a base sob ataque.
+	if hp < hp_max * 0.5:
+		_alvo_captura = null
+		return
+	if pai.has_method("base_sob_ataque") and pai.base_sob_ataque(dono):
+		_alvo_captura = null
+		return
+	# Alcance de busca por dificuldade; se o jogador tem mais bases,
+	# a IA corre atrás do prejuízo (raio maior).
+	var dif_ia := Jogo.dificuldade_efetiva()
+	var alcance_captura := 35.0 if dif_ia == "facil" else (65.0 if dif_ia == "dificil" else 50.0)
+	var atras := pai.has_method("bases_de") and int(pai.bases_de(0)) > int(pai.bases_de(1))
+	if atras:
+		alcance_captura += 20.0
+	# Pontuação: perto vale mais; base neutra vale bônus (não tem
+	# dono para revidar) e base fraca do jogador também.
 	var melhor: Base = null
-	var melhor_dist := 1e9
+	var melhor_pontos := 1e9
 	for b in pai.bases:
 		if b == null or not is_instance_valid(b):
 			continue
 		if b.e_principal or b.esta_morto() or b.dono == dono or b.guardas_vivos > 0:
 			continue
 		var d := global_position.distance_to(b.global_position)
-		if d < melhor_dist:
-			melhor_dist = d
+		if d > alcance_captura:
+			continue
+		var pontos := d
+		if b.dono == 2:
+			pontos -= 18.0
+		else:
+			pontos -= (1.0 - clampf(b.hp / maxf(1.0, b.hp_max), 0.0, 1.0)) * 14.0
+		if atras:
+			pontos -= 8.0
+		if pontos < melhor_pontos:
+			melhor_pontos = pontos
 			melhor = b
-	if melhor != null and melhor_dist < alcance_captura:
+	if melhor != null:
 		_alvo_captura = melhor
 		return
-	# (a) Focar a base mais fraca do jogador: patrulha perto dela
-	# para concentrar o ataque (no Fácil, erra o foco às vezes).
+	_alvo_captura = null
+	# Sem captura à vista: patrulha perto da base mais fraca do
+	# jogador para concentrar o ataque.
 	var fraca := _base_mais_fraca_inimiga()
 	if fraca != null:
 		var p := fraca.global_position
@@ -1649,7 +1736,7 @@ func _base_mais_fraca_inimiga() -> Base:
 		if d < melhor_dist:
 			melhor_dist = d
 			mais_perto = b
-	if Jogo.dificuldade == "facil" and randf() < 0.5:
+	if Jogo.dificuldade_efetiva() == "facil" and randf() < 0.5:
 		return mais_perto
 	return melhor
 
@@ -1660,29 +1747,12 @@ func _base_propria() -> Node3D:
 	return null
 
 func _escolher_alvo() -> void:
-	# IA: entre as bases ao alcance, foca a mais fraca (dano
-	# concentrado). No Fácil, ataca a mais próxima como antes.
-	if not e_jogador and Jogo.dificuldade != "facil":
-		var melhor_base: Node3D = null
-		var melhor_fracao := 2.0
-		for inimigo in _inimigos_perto:
-			if inimigo == null or not is_instance_valid(inimigo):
-				continue
-			if not (inimigo is Base):
-				continue
-			if inimigo.has_method("esta_morto") and inimigo.esta_morto():
-				continue
-			if int(inimigo.get("dono")) == dono:
-				continue
-			var fracao := float(inimigo.get("hp")) / float(inimigo.get("hp_max"))
-			if fracao < melhor_fracao:
-				melhor_fracao = fracao
-				melhor_base = inimigo
-		if melhor_base != null:
-			_alvo = melhor_base
-			return
+	# v19: a IA pontua os alvos ao alcance — suporte/artilharia e
+	# quem está quase morto primeiro; base fraca também pesa. No
+	# Fácil (e para o jogador) continua o mais próximo, como antes.
+	var esperta := not e_jogador and Jogo.dificuldade_efetiva() != "facil"
 	var melhor: Node3D = null
-	var melhor_dist := 1e9
+	var melhor_pontos := 1e9
 	for inimigo in _inimigos_perto:
 		if inimigo == null or not is_instance_valid(inimigo):
 			continue
@@ -1693,8 +1763,13 @@ func _escolher_alvo() -> void:
 		if inimigo is Base and (inimigo as Base).dono == 2:
 			continue
 		var d := global_position.distance_to(inimigo.global_position)
-		if d < melhor_dist:
-			melhor_dist = d
+		var pontos := d
+		if esperta:
+			pontos -= _valor_alvo(inimigo)
+			if inimigo is Base:
+				pontos -= (1.0 - clampf(float(inimigo.get("hp")) / maxf(1.0, float(inimigo.get("hp_max"))), 0.0, 1.0)) * 12.0
+		if pontos < melhor_pontos:
+			melhor_pontos = pontos
 			melhor = inimigo
 	_alvo = melhor
 
@@ -1739,6 +1814,7 @@ func sofrer_dano(qtd: float, fonte: Node3D = null, silencioso: bool = false) -> 
 	# quebrar; o resto passa para o HP. Tomar dano zera o relógio
 	# da regeneração (8 s sem dano para o escudo voltar inteiro).
 	_tempo_sem_dano = 0.0
+	_tempo_desde_dano = 0.0
 	var dano_hp := qtd
 	if escudo_chefe_atual > 0.0:
 		var absorvido := minf(qtd, escudo_chefe_atual)

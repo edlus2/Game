@@ -32,6 +32,11 @@ var _renascimento_jogador := -1.0
 var _renascimento_inimigo := -1.0
 var _renascimento_jogador2 := -1.0 # Bandeira 2P/versus (v17).
 var _tempo_luzes_noite := 0.0
+# v19 (desempenho): cache de "base sob ataque" (era varrido por
+# cada tropa/nave a cada quadro) e limpeza de listas espaçada.
+var _cache_sob_ataque := {0: false, 1: false}
+var _tempo_cache_ataque := 0.0
+var _tempo_limpeza := 0.0
 
 var _regiao: NavigationRegion3D
 var _tempo_ia := 0.0
@@ -114,6 +119,7 @@ var _tempo_relampago := -1.0
 var _flash_relampago: ColorRect = null
 
 func _ready() -> void:
+	Efeitos.zerar_numeros_dano()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Tema e neutras da batalha (v9): o mapa personalizado do editor
 	# traz tema e neutras próprios; os outros modos usam o mapa.
@@ -676,7 +682,15 @@ func _process(delta: float) -> void:
 	if _clima != null and camera != null:
 		_clima.global_position = Vector3(camera.global_position.x, 14.0, 0)
 	hud.atualizar()
-	_limpar_listas()
+	_tempo_cache_ataque -= delta
+	if _tempo_cache_ataque <= 0.0:
+		_tempo_cache_ataque = 0.25
+		_cache_sob_ataque[0] = _calcular_base_sob_ataque(0)
+		_cache_sob_ataque[1] = _calcular_base_sob_ataque(1)
+	_tempo_limpeza -= delta
+	if _tempo_limpeza <= 0.0:
+		_tempo_limpeza = 0.5
+		_limpar_listas()
 
 ## Força um horário do ciclo visual (0 manhã, 0,48 entardecer,
 ## 0,62 noite) e reaplica as luzes na hora. Só visual (v14).
@@ -1125,9 +1139,24 @@ func _ir_para_fim() -> void:
 ## Atirador; a partir da 5, Fogueteiro). HP escala com a onda e a dificuldade.
 func _composicao_onda(n: int) -> Array[String]:
 	var lista: Array[String] = []
-	var qtd := 2 + n * 2
+	# v19: quantidade com teto (ondas infinitas não viram 100
+	# tropas — o HP continua escalando) e variedade maior nas
+	# ondas avançadas, só com tropas que já existem.
+	var qtd := mini(2 + n * 2, 34)
 	for i in range(qtd):
-		if n >= 5 and i % 5 == 4:
+		if n >= 18 and i % 9 == 8:
+			lista.append("atirador_elite")
+		elif n >= 15 and i % 8 == 7:
+			lista.append("tanque_pesado")
+		elif n >= 12 and i % 7 == 6:
+			lista.append("robo_assalto")
+		elif n >= 9 and i % 11 == 10:
+			lista.append("medico")
+		elif n >= 8 and i % 6 == 5:
+			lista.append("lanca_granadas")
+		elif n >= 6 and i % 5 == 3:
+			lista.append("drone")
+		elif n >= 5 and i % 5 == 4:
 			lista.append("fogueteiro")
 		elif n >= 3 and i % 4 == 3:
 			lista.append("atirador")
@@ -1223,9 +1252,17 @@ func _criar_chefe(tipo: String) -> void:
 	chefe.gelo_duracao = float(def.get("gelo_duracao", 2.0))
 	chefe.gelo_raio = float(def.get("gelo_raio", 12.0))
 	chefe.velocidade = float(def["velocidade"])
-	chefe.hp_max = float(def["hp"]) * Jogo.dif_hp_mult()
+	# v19: no ciclo infinito (depois da onda 40), o chefe repetido
+	# volta um pouco mais forte a cada volta — sem isso a onda 75
+	# era igual à 40. Boss Rush/missão (onda 0) não escalam.
+	var ciclos := 0
+	if Jogo.modo == "sobrevivencia" and onda_atual > 40:
+		ciclos = (onda_atual - 40) / 5
+	elif Jogo.modo == "defesa" and onda_atual > 35:
+		ciclos = (onda_atual - 35) / 5
+	chefe.hp_max = float(def["hp"]) * Jogo.dif_hp_mult() * (1.0 + 0.07 * float(ciclos))
 	chefe.hp = chefe.hp_max
-	chefe.dano = float(def["dano"])
+	chefe.dano = float(def["dano"]) * (1.0 + 0.04 * float(ciclos))
 	chefe.dano_mult = Jogo.dif_dano_mult()
 	chefe.intervalo_ataque = 1.2
 	add_child(chefe)
@@ -1437,13 +1474,34 @@ func _atualizar_boss_rush(delta: float) -> void:
 
 func _spawn_ia() -> void:
 	var qtd := 0
+	var voadoras_jogador := 0
 	for t in tropas:
 		if is_instance_valid(t) and t.dono == 1:
 			qtd += 1
-	if qtd >= 10:
+		if is_instance_valid(t) and t.dono == 0 and t.voa():
+			voadoras_jogador += 1
+	# v19: teto de tropas da IA por dificuldade (Fácil respira).
+	var teto := 8 if Jogo.dificuldade_efetiva() == "facil" else (12 if Jogo.dificuldade_efetiva() == "dificil" else 10)
+	if qtd >= teto:
 		return
-	var tipos := ["soldado", "tanque", "artilharia"]
+	# v19: composição situacional, só com tropas existentes —
+	# mapa avançado libera tipos melhores; base sob ataque pede
+	# blindado; jogador voando muito pede antiaérea.
+	var numero_mapa := maxi(1, Dados.ORDEM_MAPAS.find(Jogo.mapa_id) + 1)
+	var tipos := ["soldado", "tanque", "artilharia", "soldado"]
+	if numero_mapa >= 3:
+		tipos.append("atirador")
+	if numero_mapa >= 5:
+		tipos.append_array(["fogueteiro", "medico"])
+	if numero_mapa >= 7:
+		tipos.append_array(["robo_assalto", "lanca_granadas"])
+	if Jogo.dificuldade_efetiva() == "dificil" and numero_mapa >= 6:
+		tipos.append("atirador_elite")
 	var id: String = tipos[_idx_ia % tipos.size()]
+	if base_sob_ataque(1) and _idx_ia % 2 == 0:
+		id = "robo_assalto" if numero_mapa >= 7 else "tanque"
+	elif voadoras_jogador >= 2 and Jogo.dificuldade_efetiva() != "facil":
+		id = "antiaerea"
 	_idx_ia += 1
 	var origem := base_principal(1)
 	if origem == null:
@@ -1458,14 +1516,25 @@ func _spawn_ia() -> void:
 	pos.y = Terreno.altura(pos.x, pos.z)
 	t.global_position = pos
 	tropas.append(t)
-	# A IA também constrói torretas na base dela (Normal/Difícil,
-	# v6): 30% de chance a cada spawn, até 2 na base principal.
-	# Vale a dificuldade efetiva (a rodada do torneio ou o mapa
-	# personalizado podem ser Normal/Difícil).
-	if Jogo.dificuldade_efetiva() != "facil" and randf() < 0.3:
-		var base_ini := base_principal(1)
-		if base_ini != null and _torretas_da_base(base_ini).size() < Dados.TORRETA_MAX_POR_BASE:
-			_construir_torreta_em(base_ini, 1)
+	# Torretas da IA (v19): prioridade para a base ameaçada (qualquer
+	# base dela com vaga, não só a principal); chance maior sob
+	# ataque. Nunca no Fácil (dificuldade efetiva).
+	if Jogo.dificuldade_efetiva() != "facil":
+		var ameacada := base_sob_ataque(1)
+		if randf() < (0.65 if ameacada else 0.25):
+			var alvo_torreta: Base = null
+			for b in bases:
+				if b == null or not is_instance_valid(b) or b.dono != 1 or b.esta_morto():
+					continue
+				if _torretas_da_base(b).size() >= Dados.TORRETA_MAX_POR_BASE:
+					continue
+				if ameacada and b.e_principal:
+					alvo_torreta = b
+					break
+				if alvo_torreta == null:
+					alvo_torreta = b
+			if alvo_torreta != null:
+				_construir_torreta_em(alvo_torreta, 1)
 
 ## Invocar tropa do deck (jogador 1 ou 2 no cooperativo/Sobrevivência
 ## 2P): a tropa leva o jogador_num para o dano separado (v10).
@@ -1632,30 +1701,36 @@ func objetivo_para(dono: int, de_pos: Vector3) -> Node3D:
 	# Sobrevivência e Defesa: tudo do inimigo mira a base do jogador.
 	if (Jogo.modo == "sobrevivencia" or Jogo.modo == "defesa") and dono == 1:
 		return base_principal(0)
-	# IA mais esperta (v5): defende a própria base sob ataque;
-	# senão, marcha para a base inimiga mais fraca (no Fácil,
-	# metade das vezes vai para a mais próxima, como antes).
+	# IA (v19): defende a própria base sob ataque; senão pontua o
+	# alvo — base neutra e base fraca valem o desvio, distância
+	# pesa. No Fácil, metade das vezes vai para a mais próxima.
 	if dono == 1:
 		if base_sob_ataque(1):
 			return base_principal(1)
-		var fraca: Base = null
-		var fracao := 2.0
+		var melhor_ia: Base = null
+		var melhor_pontos := 1e9
 		var perto: Base = null
 		var dist_p := 1e9
 		for b in bases:
 			if b.dono == dono or b.esta_morto():
 				continue
-			var f := b.hp / b.hp_max
-			if f < fracao:
-				fracao = f
-				fraca = b
 			var d := de_pos.distance_to(b.global_position)
 			if d < dist_p:
 				dist_p = d
 				perto = b
-		if Jogo.dificuldade == "facil" and randf() < 0.5:
+			var pontos := d * 0.35
+			if b.dono == 2:
+				pontos -= 16.0
+			else:
+				pontos -= (1.0 - clampf(b.hp / maxf(1.0, b.hp_max), 0.0, 1.0)) * 22.0
+				if b.e_principal:
+					pontos -= 6.0
+			if pontos < melhor_pontos:
+				melhor_pontos = pontos
+				melhor_ia = b
+		if Jogo.dificuldade_efetiva() == "facil" and randf() < 0.5:
 			return perto
-		return fraca
+		return melhor_ia
 	var melhor: Base = null
 	var melhor_dist := 1e9
 	for b in bases:
@@ -1678,6 +1753,9 @@ func bases_de(dono: int) -> int:
 ## A base principal de um lado está sob ataque? Sim quando há
 ## inimigos perto dela (14 m) ou quando ela já perdeu metade do HP.
 func base_sob_ataque(dono: int) -> bool:
+	return bool(_cache_sob_ataque.get(dono, false))
+
+func _calcular_base_sob_ataque(dono: int) -> bool:
 	var base := base_principal(dono)
 	if base == null or base.esta_morto():
 		return false

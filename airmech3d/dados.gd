@@ -1,5 +1,5 @@
 class_name Dados
-## Definições do AirMech 3D (v17). Tudo em código, sem binários.
+## Definições do AirMech 3D (v19: equilíbrio revisado, sem conteúdo novo). Tudo em código, sem binários.
 ## dono: 0 = jogador (azul), 1 = inimigo (vermelho), 2 = neutro (cinza).
 ## preco_moedas: 0 = já é sua; maior que 0 = precisa comprar na loja.
 ## Mapa de lado (v3): 160 de largura em X por 60 em Z; bases ao
@@ -9,30 +9,30 @@ const TROPAS := {
 	"soldado": {"nome": "Soldado", "custo": 20, "hp": 40, "dano": 8, "velocidade": 7.0, "alcance": 3.0, "visao": 14.0, "cooldown": 3.0, "preco_moedas": 0, "area": 0.0, "descricao": "Infantaria rápida. Boa em grupo."},
 	"tanque": {"nome": "Tanque Leve", "custo": 35, "hp": 90, "dano": 14, "velocidade": 5.0, "alcance": 3.5, "visao": 13.0, "cooldown": 5.0, "preco_moedas": 0, "area": 0.0, "descricao": "Blindado, segura a linha de frente."},
 	"artilharia": {"nome": "Artilharia", "custo": 50, "hp": 30, "dano": 25, "velocidade": 4.0, "alcance": 14.0, "visao": 16.0, "cooldown": 8.0, "preco_moedas": 0, "area": 0.0, "descricao": "Atira de longe. Frágil de perto."},
-	"atirador": {"nome": "Atirador", "custo": 30, "hp": 25, "dano": 18, "velocidade": 5.0, "alcance": 18.0, "visao": 20.0, "cooldown": 6.0, "preco_moedas": 200, "area": 0.0, "descricao": "Franco-atirador de longo alcance. Frágil."},
-	"fogueteiro": {"nome": "Fogueteiro", "custo": 45, "hp": 50, "dano": 30, "velocidade": 4.0, "alcance": 10.0, "visao": 14.0, "cooldown": 9.0, "preco_moedas": 350, "area": 4.0, "descricao": "Foguetes com dano em área. Lento."},
-	"cerco": {"nome": "Canhão de Cerco", "custo": 60, "hp": 70, "dano": 45, "velocidade": 3.0, "alcance": 20.0, "visao": 22.0, "cooldown": 12.0, "preco_moedas": 450, "area": 3.0, "descricao": "Canhão pesado. Demole bases de longe."},
-	"engenheiro": {"nome": "Engenheiro", "custo": 25, "hp": 35, "dano": 5, "velocidade": 5.0, "alcance": 3.0, "visao": 10.0, "cooldown": 5.0, "preco_moedas": 250, "area": 0.0, "cura": 4.0, "descricao": "Cura aliados próximos (4 HP/s). Atira pouco."},
-	"lanca_misseis": {"nome": "Lança-mísseis", "custo": 55, "hp": 40, "dano": 35, "velocidade": 4.0, "alcance": 16.0, "visao": 18.0, "cooldown": 10.0, "preco_moedas": 550, "area": 5.0, "descricao": "Mísseis com dano em área. Alcance longo."},
-	"drone": {"nome": "Drone de Combate", "custo": 35, "hp": 15, "dano": 10, "velocidade": 9.0, "alcance": 8.0, "visao": 14.0, "cooldown": 2.0, "preco_moedas": 300, "area": 0.0, "voa": true, "descricao": "Drone voador, muito rápido e frágil."},
-	"bombardeiro": {"nome": "Bombardeiro", "custo": 60, "hp": 50, "dano": 50, "velocidade": 3.0, "alcance": 12.0, "visao": 16.0, "cooldown": 12.0, "preco_moedas": 600, "area": 5.0, "voa": true, "descricao": "Bombardeio pesado em área. Lento e voa."},
-	"caca": {"nome": "Caça", "custo": 40, "hp": 20, "dano": 12, "velocidade": 10.0, "alcance": 10.0, "visao": 16.0, "cooldown": 2.0, "preco_moedas": 450, "area": 0.0, "voa": true, "descricao": "Muito rápido; +50% de dano contra naves no ar."},
-	"tanque_pesado": {"nome": "Tanque Pesado", "custo": 70, "hp": 180, "dano": 20, "velocidade": 2.5, "alcance": 4.0, "visao": 12.0, "cooldown": 6.0, "preco_moedas": 500, "area": 0.0, "descricao": "Muito resistente e lento. Segura tudo na frente."},
-	"lanca_chamas": {"nome": "Lança-chamas", "custo": 30, "hp": 45, "dano": 8, "velocidade": 5.0, "alcance": 5.0, "visao": 12.0, "cooldown": 1.0, "preco_moedas": 400, "area": 3.0, "intervalo_ataque": 0.5, "descricao": "Jato de fogo em área, a cada 0,5 s. Ótimo contra grupos."},
+	"atirador": {"nome": "Atirador", "custo": 32, "hp": 25, "dano": 16, "velocidade": 5.0, "alcance": 18.0, "visao": 20.0, "cooldown": 6.0, "preco_moedas": 200, "area": 0.0, "descricao": "Franco-atirador de longo alcance. Frágil."},
+	"fogueteiro": {"nome": "Fogueteiro", "custo": 45, "hp": 50, "dano": 26, "velocidade": 4.0, "alcance": 10.0, "visao": 14.0, "cooldown": 9.0, "preco_moedas": 350, "area": 4.0, "descricao": "Foguetes com dano em área. Lento."},
+	"cerco": {"nome": "Canhão de Cerco", "custo": 65, "hp": 70, "dano": 40, "velocidade": 3.0, "alcance": 20.0, "visao": 22.0, "cooldown": 12.0, "preco_moedas": 450, "area": 3.0, "descricao": "Canhão pesado. Demole bases de longe."},
+	"engenheiro": {"nome": "Engenheiro", "custo": 25, "hp": 35, "dano": 5, "velocidade": 5.0, "alcance": 3.0, "visao": 10.0, "cooldown": 5.0, "preco_moedas": 250, "area": 0.0, "cura": 5.0, "descricao": "Cura aliados próximos (5 HP/s). Atira pouco."},
+	"lanca_misseis": {"nome": "Lança-mísseis", "custo": 55, "hp": 40, "dano": 32, "velocidade": 4.0, "alcance": 16.0, "visao": 18.0, "cooldown": 10.0, "preco_moedas": 550, "area": 5.0, "descricao": "Mísseis com dano em área. Alcance longo."},
+	"drone": {"nome": "Drone de Combate", "custo": 35, "hp": 18, "dano": 10, "velocidade": 9.0, "alcance": 8.0, "visao": 14.0, "cooldown": 2.0, "preco_moedas": 300, "area": 0.0, "voa": true, "descricao": "Drone voador, muito rápido e frágil."},
+	"bombardeiro": {"nome": "Bombardeiro", "custo": 60, "hp": 45, "dano": 44, "velocidade": 3.0, "alcance": 12.0, "visao": 16.0, "cooldown": 12.0, "preco_moedas": 600, "area": 5.0, "voa": true, "descricao": "Bombardeio pesado em área. Lento e voa."},
+	"caca": {"nome": "Caça", "custo": 40, "hp": 24, "dano": 12, "velocidade": 10.0, "alcance": 10.0, "visao": 16.0, "cooldown": 2.0, "preco_moedas": 450, "area": 0.0, "voa": true, "descricao": "Muito rápido; +50% de dano contra naves no ar."},
+	"tanque_pesado": {"nome": "Tanque Pesado", "custo": 70, "hp": 180, "dano": 20, "velocidade": 2.8, "alcance": 4.0, "visao": 12.0, "cooldown": 6.0, "preco_moedas": 500, "area": 0.0, "descricao": "Muito resistente e lento. Segura tudo na frente."},
+	"lanca_chamas": {"nome": "Lança-chamas", "custo": 30, "hp": 45, "dano": 7, "velocidade": 5.0, "alcance": 5.0, "visao": 12.0, "cooldown": 1.0, "preco_moedas": 400, "area": 3.0, "intervalo_ataque": 0.5, "descricao": "Jato de fogo em área, a cada 0,5 s. Ótimo contra grupos."},
 	# Tropas novas da v11: Antiaérea (só acerta voadores) e Médico
 	# de Combate (não ataca, cura aliados). Preços iniciais (chute).
-	"antiaerea": {"nome": "Antiaérea", "custo": 40, "hp": 60, "dano": 25, "velocidade": 4.0, "alcance": 12.0, "visao": 16.0, "cooldown": 3.0, "preco_moedas": 600, "area": 0.0, "antiaerea": true, "descricao": "Só acerta unidades voadoras. Ignora alvos terrestres."},
-	"medico": {"nome": "Médico de Combate", "custo": 30, "hp": 50, "dano": 0, "velocidade": 5.0, "alcance": 3.0, "visao": 10.0, "cooldown": 2.0, "preco_moedas": 500, "area": 0.0, "cura": 8.0, "cura_raio": 6.0, "descricao": "Não ataca. Cura aliados próximos (8 HP/s)."},
+	"antiaerea": {"nome": "Antiaérea", "custo": 40, "hp": 60, "dano": 28, "velocidade": 4.0, "alcance": 12.0, "visao": 16.0, "cooldown": 3.0, "preco_moedas": 600, "area": 0.0, "antiaerea": true, "descricao": "Só acerta unidades voadoras. Ignora alvos terrestres."},
+	"medico": {"nome": "Médico de Combate", "custo": 35, "hp": 50, "dano": 0, "velocidade": 5.0, "alcance": 3.0, "visao": 10.0, "cooldown": 2.0, "preco_moedas": 500, "area": 0.0, "cura": 7.0, "cura_raio": 6.0, "descricao": "Não ataca. Cura aliados próximos (7 HP/s)."},
 	# Tropas novas da v15. Preços iniciais (chute): Robô de Assalto
 	# é o tanque corpo a corpo; Lança-granadas acerta grupos em área.
-	"robo_assalto": {"nome": "Robô de Assalto", "custo": 50, "hp": 120, "dano": 18, "velocidade": 6.0, "alcance": 2.0, "visao": 13.0, "cooldown": 4.0, "preco_moedas": 700, "area": 0.0, "descricao": "Robô blindado corpo a corpo. Aguenta a linha de frente e esmaga de perto."},
+	"robo_assalto": {"nome": "Robô de Assalto", "custo": 50, "hp": 110, "dano": 18, "velocidade": 6.0, "alcance": 2.0, "visao": 13.0, "cooldown": 4.0, "preco_moedas": 700, "area": 0.0, "descricao": "Robô blindado corpo a corpo. Aguenta a linha de frente e esmaga de perto."},
 	"lanca_granadas": {"nome": "Lança-granadas", "custo": 45, "hp": 55, "dano": 15, "velocidade": 4.0, "alcance": 9.0, "visao": 13.0, "cooldown": 3.0, "preco_moedas": 550, "area": 4.0, "descricao": "Granadas com dano em área de 4 m. Ótimo contra grupos juntos."},
 	# Tropas novas da v17. Preços iniciais (chute): Atirador de
 	# Elite é o tiro certeiro de longe (o "Atirador" comum já
 	# existia); Muralha Móvel não ataca — avança na frente do
 	# grupo absorvendo o dano (inimigos miram nela primeiro).
-	"atirador_elite": {"nome": "Atirador de Elite", "custo": 45, "hp": 40, "dano": 35, "velocidade": 4.0, "alcance": 16.0, "visao": 19.0, "cooldown": 3.0, "preco_moedas": 650, "area": 0.0, "intervalo_ataque": 1.6, "descricao": "Tiro certeiro de longe: 35 de dano a 16 m. Frágil de perto."},
-	"muralha_movel": {"nome": "Muralha Móvel", "custo": 40, "hp": 400, "dano": 0, "velocidade": 2.0, "alcance": 3.0, "visao": 10.0, "cooldown": 5.0, "preco_moedas": 500, "area": 0.0, "descricao": "Blindado gigante sem ataque: avança na frente absorvendo o dano do grupo."},
+	"atirador_elite": {"nome": "Atirador de Elite", "custo": 45, "hp": 40, "dano": 35, "velocidade": 4.0, "alcance": 16.0, "visao": 19.0, "cooldown": 3.0, "preco_moedas": 600, "area": 0.0, "intervalo_ataque": 1.6, "descricao": "Tiro certeiro de longe: 35 de dano a 16 m. Frágil de perto."},
+	"muralha_movel": {"nome": "Muralha Móvel", "custo": 45, "hp": 330, "dano": 0, "velocidade": 2.0, "alcance": 3.0, "visao": 10.0, "cooldown": 6.0, "preco_moedas": 500, "area": 0.0, "descricao": "Blindado gigante sem ataque: avança na frente absorvendo o dano do grupo."},
 }
 
 const ORDEM_TROPAS := ["soldado", "tanque", "artilharia"]
@@ -45,21 +45,21 @@ const NAVES := {
 	"falcao": {"nome": "Falcão", "preco": 0, "vel_mult": 1.0, "hp_mult": 1.0, "dano_mult": 1.0, "int_mult": 1.0, "descricao": "Nave padrão, equilibrada em tudo."},
 	"trovao": {"nome": "Trovão", "preco": 300, "vel_mult": 1.4, "hp_mult": 0.75, "dano_mult": 1.0, "int_mult": 0.7, "descricao": "Muito rápida, ataque mais veloz, mas frágil."},
 	"tita": {"nome": "Titã", "preco": 500, "vel_mult": 0.7, "hp_mult": 1.6, "dano_mult": 1.5, "int_mult": 1.15, "descricao": "Lenta e pesada, mas aguenta tudo e bate forte."},
-	"vespa": {"nome": "Vespa", "preco": 180, "vel_mult": 1.7, "hp_mult": 0.6, "dano_mult": 0.9, "int_mult": 1.0, "descricao": "Veloz demais, mas frágil e com dano menor."},
-	"colosso": {"nome": "Colosso", "preco": 700, "vel_mult": 0.5, "hp_mult": 2.2, "dano_mult": 1.8, "int_mult": 1.3, "descricao": "Uma fortaleza voadora. Lenta, ataca devagar, destrói tudo."},
-	"fenix": {"nome": "Fênix", "preco": 900, "vel_mult": 1.1, "hp_mult": 1.1, "dano_mult": 1.1, "int_mult": 1.0, "regen": 2.0, "descricao": "Regenera HP devagar. Equilibrada, com tons de fogo."},
-	"sentinela": {"nome": "Sentinela", "preco": 1100, "vel_mult": 0.8, "hp_mult": 1.8, "dano_mult": 1.2, "int_mult": 1.0, "escudo_passivo": 0.1, "descricao": "Blindada e com escudo passivo (-10% do dano). Lenta."},
+	"vespa": {"nome": "Vespa", "preco": 250, "vel_mult": 1.7, "hp_mult": 0.6, "dano_mult": 0.9, "int_mult": 1.0, "descricao": "Veloz demais, mas frágil e com dano menor."},
+	"colosso": {"nome": "Colosso", "preco": 850, "vel_mult": 0.5, "hp_mult": 2.2, "dano_mult": 1.8, "int_mult": 1.3, "descricao": "Uma fortaleza voadora. Lenta, ataca devagar, destrói tudo."},
+	"fenix": {"nome": "Fênix", "preco": 900, "vel_mult": 1.1, "hp_mult": 1.1, "dano_mult": 1.1, "int_mult": 1.0, "regen": 2.5, "descricao": "Regenera HP devagar. Equilibrada, com tons de fogo."},
+	"sentinela": {"nome": "Sentinela", "preco": 1100, "vel_mult": 0.8, "hp_mult": 1.8, "dano_mult": 1.2, "int_mult": 1.0, "escudo_passivo": 0.15, "descricao": "Blindada e com escudo passivo (-15% do dano). Lenta."},
 	# Naves novas da v10: Relâmpago (muito rápida e frágil) e
 	# Fortaleza (muito lenta e resistente). Preços iniciais (chute).
-	"relampago": {"nome": "Relâmpago", "preco": 1200, "vel_mult": 1.9, "hp_mult": 0.7, "dano_mult": 1.1, "int_mult": 0.6, "descricao": "Veloz demais, ataque rápido, mas frágil. A nave mais rápida do jogo."},
-	"fortaleza": {"nome": "Fortaleza", "preco": 1500, "vel_mult": 0.4, "hp_mult": 2.5, "dano_mult": 1.3, "int_mult": 1.3, "descricao": "Muito lenta e resistente: a maior blindagem do jogo, dano forte."},
+	"relampago": {"nome": "Relâmpago", "preco": 1200, "vel_mult": 1.9, "hp_mult": 0.7, "dano_mult": 1.1, "int_mult": 0.65, "descricao": "Veloz demais, ataque rápido, mas frágil. A nave mais rápida do jogo."},
+	"fortaleza": {"nome": "Fortaleza", "preco": 1500, "vel_mult": 0.4, "hp_mult": 2.5, "dano_mult": 1.45, "int_mult": 1.3, "descricao": "Muito lenta e resistente: a maior blindagem do jogo, dano forte."},
 	# Naves novas da v12: Libélula (metralhadora voadora: muito
 	# rápida, ataque rapidíssimo, frágil) e Mamute (dano devastador
 	# e lento). Os nomes "Vespa"/"Colosso" já existiam na loja
 	# desde a v2, então as novas ganharam nomes próprios.
 	# Preços iniciais (chute).
-	"libelula": {"nome": "Libélula", "preco": 900, "vel_mult": 1.7, "hp_mult": 0.6, "dano_mult": 0.8, "int_mult": 0.45, "descricao": "Metralhadora voadora: veloz e com ataque rapidíssimo, mas frágil."},
-	"mamute": {"nome": "Mamute", "preco": 1800, "vel_mult": 0.5, "hp_mult": 1.6, "dano_mult": 1.8, "int_mult": 1.6, "descricao": "Ataque lento e devastador, muita blindagem. Uma muralha com canhão."},
+	"libelula": {"nome": "Libélula", "preco": 1050, "vel_mult": 1.7, "hp_mult": 0.6, "dano_mult": 0.8, "int_mult": 0.5, "descricao": "Metralhadora voadora: veloz e com ataque rapidíssimo, mas frágil."},
+	"mamute": {"nome": "Mamute", "preco": 1600, "vel_mult": 0.5, "hp_mult": 1.8, "dano_mult": 2.3, "int_mult": 1.6, "descricao": "Ataque lento e devastador, muita blindagem. Uma muralha com canhão."},
 	# Naves novas da v16. Preços iniciais (chute): Condor forte e
 	# equilibrada; Arraia lenta, blindada e com tiro em área.
 	"condor": {"nome": "Condor", "preco": 1100, "vel_mult": 0.9, "hp_mult": 1.2, "dano_mult": 1.3, "int_mult": 1.0, "descricao": "Asas enormes, dano +30% e HP +20%; velocidade -10%. Forte e equilibrada."},
@@ -108,9 +108,9 @@ const SKINS_CONQUISTA := {
 ## Custo em energia, cooldown em segundos. A IA usa no Normal e
 ## no Difícil (nunca no Fácil).
 const PODERES := {
-	"missil": {"nome": "Míssil Teleguiado", "tecla": "Q", "energia": 30, "cd": 15.0, "dano": 60.0, "descricao": "Míssil de 60 de dano no inimigo mais próximo."},
-	"escudo": {"nome": "Escudo", "tecla": "E", "energia": 25, "cd": 20.0, "duracao": 5.0, "descricao": "Invulnerável por 5 s (bolha visível)."},
-	"reparo": {"nome": "Reparo de Emergência", "tecla": "F", "energia": 20, "cd": 25.0, "cura": 40.0, "descricao": "Recupera 40 de HP na hora."},
+	"missil": {"nome": "Míssil Teleguiado", "tecla": "Q", "energia": 30, "cd": 15.0, "dano": 65.0, "descricao": "Míssil de 65 de dano no inimigo mais próximo."},
+	"escudo": {"nome": "Escudo", "tecla": "E", "energia": 25, "cd": 18.0, "duracao": 5.0, "descricao": "Invulnerável por 5 s (bolha visível)."},
+	"reparo": {"nome": "Reparo de Emergência", "tecla": "F", "energia": 20, "cd": 22.0, "cura": 55.0, "descricao": "Recupera 55 de HP na hora."},
 }
 
 const ORDEM_PODERES := ["missil", "escudo", "reparo"]
@@ -131,7 +131,7 @@ const CHEFE_ESCOLTA := ["soldado", "tanque", "artilharia", "soldado"]
 ## "resistente_missil" (Titã) faz o míssil dar metade do dano.
 ## Chefes novos da v11: Leviatã do Pântano na onda 25 (nuvem de
 ## veneno a cada 6 s: 5 de dano/s por 4 s em quem estiver no raio
-## de 10 m) e Núcleo Ômega na onda 30 (escudo regenerativo de 200
+## de 10 m) e Núcleo Ômega na onda 30 (escudo regenerativo de 175
 ## que volta após 8 s sem tomar dano; invoca 2 soldados a cada
 ## 10 s). Chefes novos da v16: Serpente de Lava na onda 35
 ## (rastro de fogo de 5 s, 8 HP/s) e Rainha do Gelo na onda 40
@@ -139,11 +139,11 @@ const CHEFE_ESCOLTA := ["soldado", "tanque", "artilharia", "soldado"]
 ## Depois da 40, o ciclo alterna os 7 chefes a cada 5 ondas.
 const CHEFES := {
 	"destruidor": {"nome": "Destruidor", "hp": 800.0, "dano": 25.0, "velocidade": 10.0, "escala": 2.2, "cor": Color(0.5, 0.12, 0.65), "invocar_intervalo": 20.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "tanque"], "escolta": ["soldado", "tanque", "artilharia", "soldado"], "resistente_missil": false},
-	"rainha": {"nome": "Rainha da Colmeia", "hp": 600.0, "dano": 18.0, "velocidade": 14.0, "escala": 1.9, "cor": Color(0.65, 0.15, 0.8), "invocar_intervalo": 15.0, "invocar_qtd": 3, "invocar_tipos": ["drone", "drone", "drone"], "escolta": ["drone", "drone", "soldado", "soldado"], "resistente_missil": false},
-	"tita": {"nome": "Titã de Aço", "hp": 1200.0, "dano": 40.0, "velocidade": 6.0, "escala": 2.8, "cor": Color(0.55, 0.55, 0.6), "invocar_intervalo": 25.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "tanque"], "escolta": ["tanque", "tanque", "soldado", "soldado"], "resistente_missil": true},
-	"leviata": {"nome": "Leviatã do Pântano", "hp": 900.0, "dano": 22.0, "velocidade": 8.0, "escala": 2.4, "cor": Color(0.15, 0.5, 0.25), "invocar_intervalo": 20.0, "invocar_qtd": 0, "invocar_tipos": ["soldado"], "escolta": ["soldado", "tanque", "soldado", "soldado"], "resistente_missil": false, "veneno_intervalo": 6.0, "veneno_dps": 5.0, "veneno_duracao": 4.0, "veneno_raio": 10.0},
-	"omega": {"nome": "Núcleo Ômega", "hp": 1500.0, "dano": 30.0, "velocidade": 7.0, "escala": 2.6, "cor": Color(0.55, 0.2, 0.9), "invocar_intervalo": 10.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "soldado"], "escolta": ["soldado", "tanque", "tanque", "soldado"], "resistente_missil": false, "escudo": 200.0, "escudo_regen_tempo": 8.0},
-	"serpente": {"nome": "Serpente de Lava", "hp": 1100.0, "dano": 22.0, "velocidade": 9.0, "escala": 2.3, "cor": Color(0.95, 0.32, 0.06), "invocar_intervalo": 22.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "fogueteiro"], "escolta": ["soldado", "tanque", "fogueteiro", "soldado"], "resistente_missil": false, "fogo_duracao": 5.0, "fogo_dps": 8.0, "fogo_raio": 2.4},
+	"rainha": {"nome": "Rainha da Colmeia", "hp": 700.0, "dano": 18.0, "velocidade": 14.0, "escala": 1.9, "cor": Color(0.65, 0.15, 0.8), "invocar_intervalo": 15.0, "invocar_qtd": 3, "invocar_tipos": ["drone", "drone", "drone"], "escolta": ["drone", "drone", "soldado", "soldado"], "resistente_missil": false},
+	"tita": {"nome": "Titã de Aço", "hp": 1200.0, "dano": 36.0, "velocidade": 6.0, "escala": 2.8, "cor": Color(0.55, 0.55, 0.6), "invocar_intervalo": 25.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "tanque"], "escolta": ["tanque", "tanque", "soldado", "soldado"], "resistente_missil": true},
+	"leviata": {"nome": "Leviatã do Pântano", "hp": 950.0, "dano": 22.0, "velocidade": 8.0, "escala": 2.4, "cor": Color(0.15, 0.5, 0.25), "invocar_intervalo": 20.0, "invocar_qtd": 0, "invocar_tipos": ["soldado"], "escolta": ["soldado", "tanque", "soldado", "soldado"], "resistente_missil": false, "veneno_intervalo": 6.0, "veneno_dps": 5.0, "veneno_duracao": 4.0, "veneno_raio": 10.0},
+	"omega": {"nome": "Núcleo Ômega", "hp": 1500.0, "dano": 30.0, "velocidade": 7.0, "escala": 2.6, "cor": Color(0.55, 0.2, 0.9), "invocar_intervalo": 10.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "soldado"], "escolta": ["soldado", "tanque", "tanque", "soldado"], "resistente_missil": false, "escudo": 175.0, "escudo_regen_tempo": 8.0},
+	"serpente": {"nome": "Serpente de Lava", "hp": 1150.0, "dano": 22.0, "velocidade": 9.0, "escala": 2.3, "cor": Color(0.95, 0.32, 0.06), "invocar_intervalo": 22.0, "invocar_qtd": 2, "invocar_tipos": ["soldado", "fogueteiro"], "escolta": ["soldado", "tanque", "fogueteiro", "soldado"], "resistente_missil": false, "fogo_duracao": 5.0, "fogo_dps": 8.0, "fogo_raio": 2.4},
 	"rainha_gelo": {"nome": "Rainha do Gelo", "hp": 1300.0, "dano": 24.0, "velocidade": 7.0, "escala": 2.5, "cor": Color(0.35, 0.75, 1.0), "invocar_intervalo": 20.0, "invocar_qtd": 2, "invocar_tipos": ["atirador", "soldado"], "escolta": ["atirador", "tanque", "soldado", "soldado"], "resistente_missil": false, "gelo_intervalo": 8.0, "gelo_duracao": 2.0, "gelo_raio": 12.0},
 }
 
@@ -159,7 +159,7 @@ const COLINA_POS := Vector2(0, 0)
 ## sobrevivida +10, cada base neutra capturada +15, cada chefe
 ## derrotado +150. Ao subir de patente, +100 moedas.
 const XP_VITORIA := 100
-const XP_DERROTA := 30
+const XP_DERROTA := 40
 const XP_POR_ONDA := 10
 const XP_POR_NEUTRA := 15
 const XP_POR_CHEFE := 150
@@ -196,18 +196,18 @@ const MAPAS := {
 	"mapa5": {"nome": "Selva", "tema": "selva", "intervalo_ia": 5.0, "hp_mult_inimigo": 1.4, "proximo": "mapa6", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
 	# Mapa 6 - Pântano (v10): IA com spawn a cada 4,5 s e +50% de HP.
 	"mapa6": {"nome": "Pântano", "tema": "pantano", "intervalo_ia": 4.5, "hp_mult_inimigo": 1.5, "proximo": "mapa7", "neutras": [Vector2(-22, -6), Vector2(22, 6)]},
-	# Mapa 7 - Estação Orbital (v12): IA com spawn a cada 4 s e
-	# +75% de HP. Na v15 ela desbloqueia a Cidade em Ruínas.
-	"mapa7": {"nome": "Estação Orbital", "tema": "orbital", "intervalo_ia": 4.0, "hp_mult_inimigo": 1.75, "proximo": "mapa8", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
+	# Mapa 7 - Estação Orbital (v12): IA com spawn a cada 4,25 s e
+	# +65% de HP (v19; era +75%). Na v15 ela desbloqueia a Cidade em Ruínas.
+	"mapa7": {"nome": "Estação Orbital", "tema": "orbital", "intervalo_ia": 4.25, "hp_mult_inimigo": 1.65, "proximo": "mapa8", "neutras": [Vector2(-22, 6), Vector2(22, -6)]},
 	# Mapa 8 - Cidade em Ruínas (v15): ruas de asfalto, prédios
 	# quebrados e escombros; a IA mais forte da campanha (spawn a
-	# cada 3,5 s e +100% de HP). Três bases neutras no meio da cidade.
-	"mapa8": {"nome": "Cidade em Ruínas", "tema": "cidade", "intervalo_ia": 3.5, "hp_mult_inimigo": 2.0, "proximo": "mapa9", "neutras": [Vector2(-24, -6), Vector2(0, 8), Vector2(24, -6)]},
+	# cada 3,75 s e +85% de HP (v19; era 3,5 s e +100%)). Três bases neutras no meio da cidade.
+	"mapa8": {"nome": "Cidade em Ruínas", "tema": "cidade", "intervalo_ia": 3.75, "hp_mult_inimigo": 1.85, "proximo": "mapa9", "neutras": [Vector2(-24, -6), Vector2(0, 8), Vector2(24, -6)]},
 	# Mapa 9 - Ilha Tropical (v17): areia clara, mar ao redor com
 	# ondas animadas, palmeiras, farol com luz girando, barcos
 	# encalhados e conchas; brisa com gaivotas e música praiana.
-	# A IA mais forte da campanha: spawn a cada 3 s e +125% de HP.
-	"mapa9": {"nome": "Ilha Tropical", "tema": "ilha", "intervalo_ia": 3.0, "hp_mult_inimigo": 2.25, "proximo": "", "neutras": [Vector2(-24, 6), Vector2(0, -8), Vector2(24, 6)]},
+	# A IA mais forte da campanha: spawn a cada 3,25 s e +105% de HP (v19; era 3 s e +125%).
+	"mapa9": {"nome": "Ilha Tropical", "tema": "ilha", "intervalo_ia": 3.25, "hp_mult_inimigo": 2.05, "proximo": "", "neutras": [Vector2(-24, 6), Vector2(0, -8), Vector2(24, 6)]},
 }
 
 const ORDEM_MAPAS := ["mapa1", "mapa2", "mapa3", "mapa4", "mapa5", "mapa6", "mapa7", "mapa8", "mapa9"]
@@ -222,14 +222,14 @@ const MOEDAS_VITORIA_SOBREVIVENCIA := 100
 ## outro — Destruidor, Rainha da Colmeia, Titã de Aço, Leviatã
 ## do Pântano, Núcleo Ômega, Serpente de Lava e Rainha do Gelo.
 ## Entre as lutas, 10 s de preparo e a nave recupera +50% do HP
-## máx. Cada chefe dá +100 moedas; vencer os 7 paga +700 extras
-## (total +1400) e a conquista
+## máx. Cada chefe dá +100 moedas; vencer os 7 paga +500 extras (v19; era +700)
+## (total +1200) e a conquista
 ## "Caçador de Chefes Lendário" (quem já tinha a conquista dos 3
 ## chefes mantém). A derrota em qualquer chefe encerra mostrando
 ## até onde chegou. Arena da Planície, sem bases neutras.
 const BOSS_RUSH_PREPARO := 10.0
 const BOSS_RUSH_MOEDAS_POR_CHEFE := 100
-const BOSS_RUSH_PREMIO := 700
+const BOSS_RUSH_PREMIO := 500
 
 ## Defesa da Base (v12; 2P cooperativo na v15): defender só a
 ## base da esquerda contra ondas cada vez mais fortes vindas da
@@ -244,12 +244,12 @@ const DEFESA_MOEDAS_POR_ONDA := 20
 ## Missões da História (v12; capítulos 6 a 10 na v15): 10
 ## capítulos jogáveis com objetivo próprio e diálogo curto
 ## antes/depois. Desbloqueiam em sequência; a primeira vitória
-## paga +150 moedas, repetir paga +30. O HUD mostra o objetivo
+## paga +150 moedas, repetir paga +50 (v19; era +30). O HUD mostra o objetivo
 ## e o progresso durante a missão. "neutras" (opcional) troca só
 ## as bases neutras daquela missão, sem mudar o mapa da campanha;
 ## "chefe" diz qual chefe entra nas missões de derrotar chefe.
 const MISSAO_RECOMPENSA_PRIMEIRA := 150
-const MISSAO_RECOMPENSA_REPETIR := 30
+const MISSAO_RECOMPENSA_REPETIR := 50
 const MISSOES_HISTORIA := [
 	{
 		"nome": "Primeiro Contato", "mapa": "mapa1", "tipo": "capturar", "meta": 2,
@@ -383,7 +383,7 @@ const MISSOES_HISTORIA := [
 const MISSOES := {
 	"vencer_batalha": {"nome": "Vença 1 batalha", "descricao": "Vença qualquer partida.", "meta": 1, "recompensa": 50, "tipo": "soma"},
 	"capturar_neutras": {"nome": "Capture 2 bases neutras numa partida", "descricao": "Capture as 2 bases neutras no mesmo jogo.", "meta": 2, "recompensa": 75, "tipo": "max"},
-	"onda5": {"nome": "Sobreviva até a onda 5 no Sobrevivência", "descricao": "Chegue à onda 5 sem perder a base.", "meta": 5, "recompensa": 100, "tipo": "max"},
+	"onda5": {"nome": "Sobreviva até a onda 5 no Sobrevivência", "descricao": "Chegue à onda 5 sem perder a base.", "meta": 5, "recompensa": 75, "tipo": "max"},
 }
 
 const ORDEM_MISSOES := ["vencer_batalha", "capturar_neutras", "onda5"]
@@ -494,9 +494,9 @@ const BANDEIRA_RAIO_ENTREGA := 8.0
 ## 5 níveis cada. Blindagem: HP +15%/nível; Canhões: dano +12%/nível;
 ## Reator: energia máx +20 e regen +10%/nível. Preços por nível.
 const MELHORIAS := {
-	"blindagem": {"nome": "Blindagem", "descricao": "HP da nave +15% por nível.", "bonus": 0.15, "precos": [100, 200, 350, 550, 800]},
-	"canhoes": {"nome": "Canhões", "descricao": "Dano da nave +12% por nível.", "bonus": 0.12, "precos": [100, 200, 350, 550, 800]},
-	"reator": {"nome": "Reator", "descricao": "Energia máx +20 e regeneração +10% por nível.", "bonus": 0.10, "precos": [80, 160, 300, 500, 750]},
+	"blindagem": {"nome": "Blindagem", "descricao": "HP da nave +15% por nível.", "bonus": 0.15, "precos": [100, 220, 400, 650, 950]},
+	"canhoes": {"nome": "Canhões", "descricao": "Dano da nave +12% por nível.", "bonus": 0.12, "precos": [100, 220, 400, 650, 950]},
+	"reator": {"nome": "Reator", "descricao": "Energia máx +20 e regeneração +10% por nível.", "bonus": 0.10, "precos": [80, 180, 340, 560, 820]},
 }
 
 const ORDEM_MELHORIAS := ["blindagem", "canhoes", "reator"]
@@ -506,8 +506,8 @@ const MELHORIA_NIVEIS := 5
 ## base do jogador (máx 2 por base), atiram em inimigos próximos.
 ## Custo em energia; somem se a base trocar de dono.
 const TORRETA_CUSTO := 40
-const TORRETA_HP := 60.0
-const TORRETA_DANO := 12.0
+const TORRETA_HP := 55.0
+const TORRETA_DANO := 11.0
 const TORRETA_ALCANCE := 18.0
 const TORRETA_CD := 1.5
 const TORRETA_MAX_POR_BASE := 2

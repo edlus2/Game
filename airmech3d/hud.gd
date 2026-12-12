@@ -84,6 +84,12 @@ var _caixa_pausa: PanelContainer = null
 var _painel_pausa: Control
 var _painel_config: PanelContainer
 var _minimapa: Minimapa
+# v19: HUD espaçado (textos 10x/s, mini-mapa 5x/s) e confirmação
+# em dois cliques para sair de partida em andamento.
+var _tempo_hud := 1.0
+var _tempo_minimapa := 1.0
+var _confirmar_sair := false
+var _botao_sair_pausa: Button = null
 
 func setup(ref: Batalha) -> void:
 	batalha = ref
@@ -200,6 +206,9 @@ func _construir_deck() -> void:
 		b.custom_minimum_size = Vector2(170, 86)
 		b.add_theme_font_size_override("font_size", 15)
 		var idx := i
+		# v19: dica com descrição e números da tropa ao passar o mouse.
+		var d_carta: Dictionary = Dados.TROPAS[Jogo.deck[i]]
+		b.tooltip_text = "%s\n%s\nCusto $%d • Vida %d • Dano %d • Alcance %.0f" % [String(d_carta["nome"]), String(d_carta["descricao"]), int(d_carta["custo"]), int(d_carta["hp"]), int(d_carta["dano"]), float(d_carta["alcance"])]
 		b.pressed.connect(func() -> void: _ao_clicar_carta(idx))
 		h.add_child(b)
 		_cartoes.append(b)
@@ -251,6 +260,7 @@ func _construir_poderes() -> void:
 		b.custom_minimum_size = Vector2(170, 72)
 		b.add_theme_font_size_override("font_size", 14)
 		EstiloVisual.aplicar_icone(b, "missil" if id == "missil" else ("escudo" if id == "escudo" else "reparo"), 24)
+		b.tooltip_text = "%s\n%s\nCusto: %d de energia • Recarga: %ds" % [String(d["nome"]), String(d["descricao"]), int(d["energia"]), int(d["cd"])]
 		var pid: String = id
 		b.pressed.connect(func() -> void: _ao_clicar_poder(pid))
 		h.add_child(b)
@@ -260,6 +270,7 @@ func _construir_poderes() -> void:
 	_botao_torreta.custom_minimum_size = Vector2(170, 72)
 	EstiloVisual.aplicar_icone(_botao_torreta, "escudo", 24)
 	_botao_torreta.add_theme_font_size_override("font_size", 14)
+	_botao_torreta.tooltip_text = "Torreta defensiva\nAtira sozinha em inimigos perto da sua base.\nCusto: %d de energia • Máx. %d por base" % [Dados.TORRETA_CUSTO, Dados.TORRETA_MAX_POR_BASE]
 	_botao_torreta.pressed.connect(_ao_clicar_torreta)
 	h.add_child(_botao_torreta)
 
@@ -513,6 +524,8 @@ func _construir_pausa() -> void:
 	b_conf.pressed.connect(_ao_abrir_config)
 	v.add_child(b_conf)
 	var b_sair := Button.new()
+	b_sair.name = "BotaoSairPausa"
+	_botao_sair_pausa = b_sair
 	b_sair.text = "SAIR PARA O MENU"
 	EstiloVisual.aplicar_icone(b_sair, "sair", 22)
 	b_sair.custom_minimum_size = Vector2(0, 48)
@@ -537,6 +550,13 @@ func atualizar() -> void:
 		_retrato_nave.set_meta("skin", Jogo.skin_equipada)
 	if _rotulo_energia_p2 != null:
 		_rotulo_energia_p2.text = "P2: %d" % int(Jogo.energia_p2)
+	# v19 (desempenho): textos/cartas/placares 10x/s bastam — a
+	# barra de energia acima continua suave a cada quadro.
+	_tempo_hud += get_process_delta_time()
+	_tempo_minimapa += get_process_delta_time()
+	if _tempo_hud < 0.1:
+		return
+	_tempo_hud = 0.0
 	_rotulo_bases.text = "BASES  %d x %d" % [Jogo.bases_jogador, Jogo.bases_inimigo]
 	for i in range(_cartoes.size()):
 		if i >= Jogo.deck.size():
@@ -579,7 +599,8 @@ func atualizar() -> void:
 			mostrando = true
 			break
 	_rotulo_captura.visible = mostrando
-	if _minimapa != null:
+	if _minimapa != null and _tempo_minimapa >= 0.2:
+		_tempo_minimapa = 0.0
 		_minimapa.queue_redraw()
 	# Botão de transformar: mostra o modo atual (NAVE/MECH) e a tecla
 	# atual do P1 (remapeável, v7).
@@ -703,6 +724,10 @@ func atualizar() -> void:
 func mostrar_pausa(mostrar: bool) -> void:
 	_painel_pausa.visible = mostrar
 	if mostrar:
+		_confirmar_sair = false
+		if _botao_sair_pausa != null:
+			_botao_sair_pausa.text = "SAIR PARA O MENU"
+	if mostrar:
 		# Entrada suave (v18): fade + leve escala do painel.
 		_painel_pausa.modulate.a = 0.0
 		var tween := create_tween()
@@ -777,6 +802,14 @@ func _ao_clicar_poder(id: String) -> void:
 		batalha._usar_poder_jogador(id)
 
 func _ao_clicar_sair() -> void:
+	# v19: sair no meio da partida pede confirmação (2º clique) —
+	# clique sem querer não joga a partida fora. Treino sai direto.
+	if Jogo.modo != "treino" and Jogo.tempo_partida > 5.0 and not _confirmar_sair:
+		_confirmar_sair = true
+		Sons.tocar("erro")
+		if _botao_sair_pausa != null:
+			_botao_sair_pausa.text = "TEM CERTEZA? CLIQUE DE NOVO"
+		return
 	Sons.tocar("clique")
 	if batalha != null:
 		batalha.sair_para_menu()

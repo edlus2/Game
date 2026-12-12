@@ -1,11 +1,94 @@
-# AirMech 3D — v18 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v19 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
 
-## Novidades da v18 (local — ainda não enviado)
+## Novidades da v19 (local — ainda não enviado)
+
+Passada de **melhoria do que já existe**, a pedido do Edlu
+("melhorar ou implementar as coisas que já tem no momento, não
+quero criar algo novo por enquanto"). **Nada de conteúdo novo**:
+mesmos 9 mapas, 13 naves, 19 tropas, 17 skins, 7 chefes e modos.
+Progresso salvo preservado (formato compatível).
+
+### 1. Equilíbrio (principais mudanças de números)
+
+| Item | Antes | Agora |
+| --- | --- | --- |
+| Nave Mamute | 1800 moedas, HP +60%, dano +80% | **1600, HP +80%, dano +130%** (era dominada pelo Colosso) |
+| Nave Colosso / Vespa / Libélula | 700 / 180 / 900 | 850 / 250 / 1050 |
+| Fênix / Sentinela / Relâmpago / Fortaleza | regen 2, escudo 10%, cadência ×0,60, dano +30% | regen 2,5, escudo 15%, ×0,65, dano +45% |
+| Atirador / Fogueteiro / Cerco / Lança-mísseis | dano 18/30/45/35 | dano 16/26/40/32 (cerco custa 65) |
+| Muralha Móvel | 400 HP, custo 40, recarga 5 s | 330 HP, custo 45, recarga 6 s |
+| Médico / Engenheiro | cura 8 (custo 30) / cura 4 | cura 7 (custo 35) / cura 5 |
+| Bombardeiro / Caça / Drone | 50 HP dano 50 / 20 HP / 15 HP | 45 HP dano 44 / 24 HP / 18 HP |
+| Antiaérea / Tanque Pesado / Lança-chamas / Robô | dano 25 / vel. 2,5 / dano 8 / 120 HP | dano 28 / vel. 2,8 / dano 7 / 110 HP |
+| Atirador de Elite | 650 moedas | 600 moedas |
+| Poderes | míssil 60, escudo cd 20 s, reparo +40 cd 25 s | míssil 65, escudo cd 18 s, reparo +55 cd 22 s |
+| Chefes | Rainha 600 HP, Titã dano 40, Leviatã 900, Ômega escudo 200, Serpente 1100 | 700 HP, dano 36, 950, escudo 175, 1150 |
+| Mapas 7/8/9 (IA) | spawn 4,0/3,5/3,0 s, HP ×1,75/×2,0/×2,25 | 4,25/3,75/3,25 s, HP ×1,65/×1,85/×2,05 |
+| Melhorias permanentes | até 800/800/750 | até 950/950/820 (curva mais longa) |
+| Recompensas | Boss Rush +1400 total, repetir missão +30, XP derrota 30, torreta 60 HP/dano 12 | +1200 total, +50, XP 40, torreta 55 HP/dano 11 |
+| Energia | regen 1,2 + 0,6/base extra | regen 1,5 + 0,5/base extra |
+| Vitória em mapa avançado/Difícil | sem bônus | +10 moedas por mapa (Mapa 9: +80), Difícil +40, Fácil −20; Difícil +30 XP |
+
+### 2. IA mais inteligente
+
+- A nave inimiga **defende a própria base** sob ataque, **recua
+  para reparar** com pouca vida (volta só depois de recuperar —
+  sem vai-e-vem), usa **míssil/escudo/reparo com critério**
+  (reparo no recuo, escudo sob fogo, míssil em alvo valioso) e
+  **captura bases** pontuando distância, neutralidade e fraqueza.
+- Foco em **alvos de maior valor** (médico, artilharia, cerco,
+  bombardeiro) e em quem está quase morto — na nave e nas tropas.
+- **Composição situacional** da IA: mapa avançado libera tipos
+  melhores, base sob ataque pede blindado, jogador voando pede
+  antiaérea; **torretas** vão para a base ameaçada (não só a
+  principal). Teto de tropas por dificuldade; Fácil continua
+  sem poderes nem torretas.
+- Tropas **não empilham**: faixa de formação própria, separação
+  dos aliados, perseguição de alvo visível, tropa de tiro longo
+  mantém distância e médico/engenheiro acompanham o aliado ferido.
+- Ondas avançadas ganham variedade (drone, lança-granadas, robô,
+  médico, tanque pesado, elite), quantidade com teto de 34 e
+  chefe do ciclo infinito volta ~7% mais forte por volta.
+
+### 3. Desempenho e fluidez
+
+- Barra de HP das unidades só redesenha quando o preenchimento
+  muda de pixel (antes: upload de textura por unidade a cada
+  quadro — o maior peso da batalha cheia).
+- "Base sob ataque" com cache de 0,25 s; HUD 10×/s e mini-mapa
+  5×/s; limpeza de listas espaçada; visual de tropas/naves da IA
+  a cada 2 quadros na qualidade Baixa.
+- Partículas/clima um pouco mais leves em todas as qualidades,
+  sombra com alcance menor (Alta 135, Média ortogonal 95) e
+  números de dano simultâneos com teto por qualidade.
+
+### 4. Qualidade de vida
+
+- Loja **abre na última aba**; tela de modos **destaca o último
+  modo jogado** com ★; sair de partida em andamento pede
+  **confirmação em dois cliques**; tela de fim aceita
+  **ENTER = jogar de novo** e **ESC = menu**.
+- Loja mostra **"Faltam X moedas"**; cartas/poderes/torreta do
+  HUD têm dica com custo e efeito ao passar o mouse.
+- Salvamento com **cópia de segurança** (`.bak`): se o arquivo
+  principal corromper, o jogo recupera o anterior.
+
+### 5. Polimento dos modos
+
+- Tela de fim mostra a **conta detalhada** das moedas e do XP
+  (vitória, bases, bônus de mapa/dificuldade, ondas, chefes) —
+  e o versus não esconde mais as moedas ganhas.
+- Dificuldade efetiva (torneio/mapa personalizado) agora vale
+  também para poderes, captura e torretas da IA.
+- Selo "NOVO" aposentado (nada é novo na v19) e tutorial com os
+  números atuais.
+
+## Novidades da v18
 
 Passada visual completa de interface, a pedido do Edlu ("melhorar o
 layout, os botões, colocar uma cara de alto nível, mais

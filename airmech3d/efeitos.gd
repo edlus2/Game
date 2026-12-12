@@ -2,6 +2,7 @@ class_name Efeitos
 ## Efeitos visuais em código (partículas), sem arquivos.
 
 static var _tex_branca: Texture2D = null
+static var _numeros_dano_ativos := 0 # v19: teto de números simultâneos.
 
 static func _textura_branca() -> Texture2D:
 	if _tex_branca == null:
@@ -27,16 +28,23 @@ static func criar_barra_hp(pai: Node3D, y: float, largura: float) -> Dictionary:
 	s.position.y = y
 	s.scale = Vector3(largura / 6.4, 0.625, 1.0)
 	pai.add_child(s)
-	return {"sprite": s, "img": img, "tex": tex}
+	return {"sprite": s, "img": img, "tex": tex, "ultimo_px": -1}
 
 static func atualizar_barra_hp(barra: Dictionary, fracao: float) -> void:
 	if barra.is_empty():
 		return
 	var f := clampf(fracao, 0.0, 1.0)
+	# v19 (desempenho): só redesenha/reenvia a textura quando a
+	# largura em pixels muda. Antes era a cada frame, para cada
+	# unidade — dezenas de uploads de textura por frame à toa.
+	var px := maxi(0, int(62.0 * f))
+	if int(barra.get("ultimo_px", -1)) == px:
+		return
+	barra["ultimo_px"] = px
 	var img: Image = barra["img"]
 	img.fill(Color(0, 0, 0, 0.85))
 	var cor := Color(0.9, 0.2, 0.15).lerp(Color(0.2, 0.9, 0.2), f)
-	img.fill_rect(Rect2i(1, 1, maxi(0, int(62.0 * f)), 6), cor)
+	img.fill_rect(Rect2i(1, 1, px, 6), cor)
 	(barra["tex"] as ImageTexture).update(img)
 
 ## Qualidade gráfica atual (0 baixa, 1 média, 2 alta), lida do
@@ -52,11 +60,11 @@ static func qualidade_visual() -> int:
 static func _fator_particulas() -> float:
 	match qualidade_visual():
 		0:
-			return 0.38
+			return 0.30
 		2:
-			return 1.25
+			return 1.0
 		_:
-			return 0.8
+			return 0.65
 
 ## Cria o ambiente (céu procedural em degradê + luz ambiente +
 ## névoa de distância) da cena. Cada mapa tem horário/clima próprios:
@@ -286,7 +294,7 @@ static func _respingos_chuva(qualidade: int) -> GPUParticles3D:
 static func _particulas_clima(nome: String, qtd: int, vida: float, vel: Vector3, caixa: Vector3, cor: Color, esc_min: float, esc_max: float, gravidade: Vector3, qualidade: int = 2, opcoes: Dictionary = {}) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.name = nome
-	var fator := 0.28 if qualidade <= 0 else (1.15 if qualidade >= 2 else 0.75)
+	var fator := 0.22 if qualidade <= 0 else (0.95 if qualidade >= 2 else 0.60) # v19: clima mais leve
 	p.amount = maxi(4, int(round(float(qtd) * fator)))
 	p.lifetime = vida
 	p.preprocess = vida # Já começa cheio: sem "começar do zero".
@@ -452,8 +460,11 @@ static func criar_luz(tema: String = "planicie", qualidade: int = 2) -> Directio
 	luz.shadow_bias = 0.04
 	luz.shadow_normal_bias = 0.65
 	luz.shadow_blur = 1.0 if qualidade >= 2 else 0.7
-	luz.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	luz.directional_shadow_max_distance = 190.0
+	# v19 (desempenho): sombra só onde a câmera está olhando —
+	# alcance menor e, na Média, um split só. Visual igual perto
+	# da ação; o fundo distante já está na névoa.
+	luz.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if qualidade >= 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	luz.directional_shadow_max_distance = 135.0 if qualidade >= 2 else 95.0
 	luz.directional_shadow_split_1 = 0.08
 	luz.directional_shadow_split_2 = 0.24
 	luz.directional_shadow_split_3 = 0.52
@@ -744,11 +755,20 @@ static func explosao(pai: Node, pos: Vector3, cor: Color, escala: float = 1.0) -
 
 ## Número de dano flutuante (v5): Label3D billboard que sobe ~1,5 m
 ## e some em ~0,8 s. Chamado a cada acerto real em sofrer_dano().
+static func zerar_numeros_dano() -> void:
+	_numeros_dano_ativos = 0
+
 static func numero_dano(pai: Node, pos: Vector3, qtd: float, cor: Color) -> void:
 	if pai == null or not pai.is_inside_tree():
 		return
 	if qtd <= 0.0:
 		return
+	# v19 (desempenho): batalha cheia gera dezenas de acertos/s;
+	# acima do teto o número é pulado (o dano continua igual).
+	var teto := 8 if qualidade_visual() <= 0 else (16 if qualidade_visual() == 1 else 24)
+	if _numeros_dano_ativos >= teto:
+		return
+	_numeros_dano_ativos += 1
 	var l := Label3D.new()
 	l.text = str(int(round(qtd)))
 	l.font_size = 96
@@ -769,7 +789,10 @@ static func numero_dano(pai: Node, pos: Vector3, qtd: float, cor: Color) -> void
 	tw.set_parallel(true)
 	tw.tween_property(l, "global_position:y", pos.y + 1.5, 0.8)
 	tw.tween_property(l, "modulate:a", 0.0, 0.8).from(cor.a)
-	tw.chain().tween_callback(l.queue_free)
+	tw.chain().tween_callback(func() -> void:
+		_numeros_dano_ativos = maxi(0, _numeros_dano_ativos - 1)
+		if is_instance_valid(l):
+			l.queue_free())
 
 ## Impacto leve: faíscas curtas a cada acerto. A quantidade segue
 ## a qualidade gráfica; o dano em si não muda.

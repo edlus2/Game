@@ -3,7 +3,7 @@ const EstiloVisual := preload("res://estilo_visual.gd")
 ## Missões da História (v12; 10 capítulos em duas colunas na v15): lista dos capítulos jogáveis, cada
 ## um com objetivo próprio e diálogo antes/depois. Os capítulos
 ## desbloqueiam em sequência; a primeira vitória paga +150 moedas,
-## repetir paga +30. Capítulo trancado mostra o que falta vencer.
+## repetir paga +50 (v19). Capítulo trancado mostra o que falta vencer.
 
 func _ready() -> void:
 	var fundo := EstiloVisual.criar_fundo()

@@ -47,9 +47,18 @@ var _fase_passo := 0.0
 var _mat_cone_farol: StandardMaterial3D = null
 var _luz_farol: SpotLight3D = null
 var _fator_noite := 0.0
+# v19: formação (cada tropa marcha numa faixa própria, sem
+# empilhar todas no mesmo ponto), separação dos aliados próximos
+# e visual a cada 2 quadros na qualidade Baixa.
+var _desvio_formacao := 0.0
+var _separacao := Vector3.ZERO
+var _tempo_separacao := 0.0
+var _tempo_objetivo := 0.0
+var _quadro_visual := 0
 
 func _ready() -> void:
 	def = Dados.TROPAS[tipo]
+	_desvio_formacao = float(int(get_instance_id()) % 5 - 2) * 1.7
 	hp_max = float(def["hp"]) * hp_mult
 	hp = hp_max
 	_voa = bool(def.get("voa", false))
@@ -805,7 +814,9 @@ func _physics_process(delta: float) -> void:
 				bloco.queue_free()
 		return
 	cooldown_ataque = maxf(0.0, cooldown_ataque - delta)
-	_atualizar_visual(delta)
+	_quadro_visual += 1
+	if Jogo.qualidade > 0 or _quadro_visual % 2 == 0:
+		_atualizar_visual(delta * (2.0 if Jogo.qualidade <= 0 else 1.0))
 	_tempo_busca -= delta
 	_tempo_caminho -= delta
 	_tempo_cura -= delta
@@ -823,16 +834,36 @@ func _physics_process(delta: float) -> void:
 		alvo = null # Virou aliado (ex.: base capturada); volta a marchar.
 	if alvo != null:
 		var alcance_total := float(def["alcance"]) + (Base.RAIO if alvo is Base else 0.0)
-		if global_position.distance_to(alvo.global_position) <= alcance_total:
+		var dist_alvo := global_position.distance_to(alvo.global_position)
+		if dist_alvo <= alcance_total:
 			_olhar_para(alvo.global_position, delta)
 			if cooldown_ataque <= 0.0:
 				_atacar()
-			velocity = Vector3.ZERO
+			# v19: tropa de tiro longo recua se o inimigo colar —
+			# mantém a distância onde ela é forte.
+			if float(def["alcance"]) >= 8.0 and not (alvo is Base) and dist_alvo < float(def["alcance"]) * 0.38:
+				var fuga := global_position - alvo.global_position
+				fuga.y = 0.0
+				velocity = fuga.normalized() * float(def["velocidade"]) * 0.65 if fuga.length() > 0.1 else Vector3.ZERO
+			else:
+				velocity = Vector3.ZERO
+			move_and_slide()
+			_fixar_altura()
+			return
+		# v19: alvo visível fora de alcance (e não é base): persegue
+		# em vez de ignorar e marchar para a base.
+		if not (alvo is Base) and dist_alvo <= float(def["visao"]) + 2.0:
+			var dir_alvo := alvo.global_position - global_position
+			dir_alvo.y = 0.0
+			velocity = dir_alvo.normalized() * float(def["velocidade"]) if dir_alvo.length() > 0.1 else Vector3.ZERO
+			_olhar_para(alvo.global_position, delta)
 			move_and_slide()
 			_fixar_altura()
 			return
 	# Sem alvo ao alcance: marchar até o objetivo.
-	if objetivo == null or not is_instance_valid(objetivo) or (objetivo.has_method("esta_morto") and objetivo.esta_morto()):
+	_tempo_objetivo -= delta
+	if objetivo == null or not is_instance_valid(objetivo) or (objetivo.has_method("esta_morto") and objetivo.esta_morto()) or ((tipo == "medico" or tipo == "engenheiro") and _tempo_objetivo <= 0.0):
+		_tempo_objetivo = 2.0
 		objetivo = _pedir_objetivo()
 	if objetivo == null:
 		velocity = Vector3.ZERO
@@ -848,16 +879,34 @@ func _physics_process(delta: float) -> void:
 			return
 	if _tempo_caminho <= 0.0:
 		_tempo_caminho = 1.0
-		_agente.target_position = objetivo.global_position
+		# v19: faixa de formação própria (desvio em Z) — o grupo
+		# avança espalhado, não numa fila única empilhada.
+		_agente.target_position = objetivo.global_position + Vector3(0, 0, _desvio_formacao)
+	# Separação (v19): empurrão suave para longe de aliados colados,
+	# recalculado 4x/s (não a cada quadro).
+	_tempo_separacao -= delta
+	if _tempo_separacao <= 0.0:
+		_tempo_separacao = 0.25
+		_separacao = Vector3.ZERO
+		var pai_sep := get_parent()
+		if pai_sep != null and "tropas" in pai_sep:
+			for outra in pai_sep.tropas:
+				if outra == self or not is_instance_valid(outra) or outra.dono != dono:
+					continue
+				var afastar: Vector3 = global_position - outra.global_position
+				afastar.y = 0.0
+				var d_sep: float = afastar.length()
+				if d_sep > 0.05 and d_sep < 2.3:
+					_separacao += afastar.normalized() * (2.3 - d_sep)
 	var proximo: Vector3 = _agente.get_next_path_position()
 	var dir := proximo - global_position
 	dir.y = 0.0
 	if dir.length() > 0.3:
-		dir = dir.normalized()
+		dir = (dir.normalized() + _separacao * 0.55).normalized()
 		velocity = dir * float(def["velocidade"])
 		_olhar_para(global_position + dir, delta)
 	else:
-		velocity = Vector3.ZERO
+		velocity = _separacao * float(def["velocidade"]) * 0.4
 	move_and_slide()
 	_fixar_altura()
 	Efeitos.atualizar_barra_hp(_barra, hp / hp_max)
@@ -875,41 +924,24 @@ func _olhar_para(ponto: Vector3, delta: float) -> void:
 	_visual.rotation.y = lerp_angle(_visual.rotation.y, alvo_yaw, minf(1.0, delta * 8.0))
 
 func _escolher_alvo() -> void:
-	# Médico de Combate (v11): não ataca ninguém — só cura e marcha
-	# junto do grupo.
+	# Médico/Muralha não atacam (dano 0): só curam/absorvem e marcham.
 	if float(def.get("dano", 0)) <= 0.0:
 		alvo = null
 		return
-	# Muralha Móvel (v17): ela provoca — tropas inimigas miram
-	# nela primeiro quando ela está no campo de visão, absorvendo
-	# o dano que iria para o grupo atrás dela. (Antiaérea ignora:
-	# a muralha é terrestre.)
-	if not bool(def.get("antiaerea", false)):
-		var muralha: Node3D = null
-		var muralha_dist := 1e9
-		for inimigo_m in _inimigos_perto:
-			if inimigo_m is Tropa and (inimigo_m as Tropa).tipo == "muralha_movel" and int(inimigo_m.get("dono")) != dono and not inimigo_m.esta_morto():
-				var d_m := global_position.distance_to(inimigo_m.global_position)
-				if d_m < muralha_dist:
-					muralha_dist = d_m
-					muralha = inimigo_m
-		if muralha != null:
-			alvo = muralha
-			return
+	# v19: alvo pontuado — perto pesa, mas suporte/artilharia e
+	# quem está quase morto valem o desvio; a Muralha Móvel continua
+	# provocando (valor alto), sem arrastar a tropa pelo mapa todo.
 	var melhor: Node3D = null
-	var melhor_dist := 1e9
+	var melhor_pontos := 1e9
 	for inimigo in _inimigos_perto:
 		if inimigo == null or not is_instance_valid(inimigo):
 			continue
 		if inimigo.has_method("esta_morto") and inimigo.esta_morto():
 			continue
 		if int(inimigo.get("dono")) == dono:
-			continue # Virou aliada (ex.: base capturada pelo próprio lado).
+			continue
 		if inimigo is Base and (inimigo as Base).dono == 2:
-			continue # Base neutra não é alvo de ataque (só captura).
-		# Antiaérea (v11): só acerta unidades voadoras — nave no ar
-		# (mech no chão não conta) e tropas que voam. Bases e tropas
-		# terrestres são ignoradas.
+			continue
 		if bool(def.get("antiaerea", false)):
 			var voador := false
 			if inimigo is Nave:
@@ -919,13 +951,42 @@ func _escolher_alvo() -> void:
 			if not voador:
 				continue
 		var d := global_position.distance_to(inimigo.global_position)
-		if d < melhor_dist:
-			melhor_dist = d
+		var pontos := d
+		if inimigo is Tropa:
+			match (inimigo as Tropa).tipo:
+				"muralha_movel":
+					pontos -= 14.0
+				"medico":
+					pontos -= 10.0
+				"engenheiro", "artilharia", "cerco", "lanca_misseis", "bombardeiro":
+					pontos -= 7.0
+				"atirador", "atirador_elite", "fogueteiro", "lanca_granadas":
+					pontos -= 4.0
+		if "hp" in inimigo and "hp_max" in inimigo and float(inimigo.get("hp_max")) > 0.0:
+			pontos -= (1.0 - clampf(float(inimigo.get("hp")) / float(inimigo.get("hp_max")), 0.0, 1.0)) * 6.0
+		if pontos < melhor_pontos:
+			melhor_pontos = pontos
 			melhor = inimigo
 	alvo = melhor
 
 func _pedir_objetivo() -> Node3D:
 	var pai := get_parent()
+	# v19: Médico/Engenheiro acompanham o aliado mais ferido por
+	# perto, em vez de marchar sozinhos para a base inimiga.
+	if (tipo == "medico" or tipo == "engenheiro") and pai != null and "tropas" in pai:
+		var melhor_aliado: Node3D = null
+		var pior_fracao := 0.85
+		for aliada in pai.tropas:
+			if aliada == self or not is_instance_valid(aliada) or aliada.dono != dono or aliada.esta_morto():
+				continue
+			if global_position.distance_to(aliada.global_position) > 20.0:
+				continue
+			var fracao: float = aliada.hp / maxf(1.0, aliada.hp_max)
+			if fracao < pior_fracao:
+				pior_fracao = fracao
+				melhor_aliado = aliada
+		if melhor_aliado != null:
+			return melhor_aliado
 	if pai != null and pai.has_method("objetivo_para"):
 		return pai.objetivo_para(dono, global_position)
 	return null
@@ -995,7 +1056,13 @@ func _curar_aliados() -> void:
 	if pai == null:
 		return
 	var efeito_feito := false
-	for u in pai.todas_unidades():
+	# v19: itera as listas da batalha direto (sem montar array novo).
+	var candidatos: Array = []
+	if "tropas" in pai:
+		candidatos.append_array(pai.tropas)
+	if "naves" in pai:
+		candidatos.append_array(pai.naves)
+	for u in candidatos:
 		if u == null or not is_instance_valid(u) or u == self:
 			continue
 		if int(u.get("dono")) != dono:

@@ -15,8 +15,8 @@ enum Estado { MENU, JOGANDO, PAUSADO, VITORIA, DERROTA }
 
 const ENERGIA_MAX := 100.0
 const ENERGIA_INICIAL := 50.0
-const REGEN_BASE := 1.2
-const REGEN_POR_BASE := 0.6
+const REGEN_BASE := 1.5 # v19: era 1,2 (energia travava o deck).
+const REGEN_POR_BASE := 0.5 # v19: era 0,6 por base extra.
 const CONFIG_PATH := "user://airmech3d_config.cfg"
 const BONUS_V2 := 150
 const MOEDAS_VITORIA := 100
@@ -58,6 +58,14 @@ var bonus_v2_recebido: bool = false
 # Resultado da última partida (para a tela de fim).
 var neutras_capturadas: int = 0
 var moedas_ganhas: int = 0
+# v19: de onde vieram as moedas/XP da partida (tela de fim mostra
+# o detalhamento linha a linha, sem o jogador adivinhar a conta).
+var detalhe_recompensa: Array[String] = []
+var detalhe_xp: String = ""
+# v19 (qualidade de vida): última aba da loja e último modo jogado,
+# persistidos — a loja abre onde parou e os modos destacam o último.
+var ultima_aba_loja: String = "nave"
+var ultimo_modo_chave: String = ""
 var desbloqueou_mapa: String = ""
 # Dificuldade da IA (v3): "facil" | "normal" | "dificil" (persistida).
 var dificuldade: String = "normal"
@@ -430,7 +438,12 @@ func _adicionar_acao(nome: String, teclas: Array) -> void:
 
 func _carregar_config() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(CONFIG_PATH) == OK:
+	# v19: se o save principal estiver corrompido/ilegível, tenta o
+	# backup automático da gravação anterior antes de desistir.
+	var carregou := cfg.load(CONFIG_PATH) == OK
+	if not carregou and FileAccess.file_exists(CONFIG_PATH + ".bak"):
+		carregou = cfg.load(CONFIG_PATH + ".bak") == OK
+	if carregou:
 		volume = float(cfg.get_value("audio", "volume", 0.8))
 		volume_musica = float(cfg.get_value("audio", "volume_musica", 0.8))
 		volume_efeitos = float(cfg.get_value("audio", "volume_efeitos", 0.8))
@@ -440,6 +453,10 @@ func _carregar_config() -> void:
 				controles_p1[chave] = CONTROLES_PADRAO[chave]
 			controles_p1[chave] = int(controles_p1[chave])
 		qualidade = int(cfg.get_value("video", "qualidade", 1))
+		ultima_aba_loja = String(cfg.get_value("interface", "ultima_aba_loja", "nave"))
+		if ultima_aba_loja not in ["nave", "tropa", "skin", "melhoria"]:
+			ultima_aba_loja = "nave"
+		ultimo_modo_chave = String(cfg.get_value("interface", "ultimo_modo", ""))
 		moedas = int(cfg.get_value("progresso", "moedas", 0))
 		mapas_desbloqueados = Array(cfg.get_value("progresso", "mapas", ["mapa1"]), TYPE_STRING, "", null)
 		naves_possuidas = Array(cfg.get_value("progresso", "naves", ["falcao"]), TYPE_STRING, "", null)
@@ -628,6 +645,8 @@ func salvar_config() -> void:
 	cfg.set_value("audio", "volume_efeitos", volume_efeitos)
 	cfg.set_value("controles", "p1", controles_p1)
 	cfg.set_value("video", "qualidade", qualidade)
+	cfg.set_value("interface", "ultima_aba_loja", ultima_aba_loja)
+	cfg.set_value("interface", "ultimo_modo", ultimo_modo_chave)
 	cfg.set_value("progresso", "moedas", moedas)
 	cfg.set_value("progresso", "mapas", mapas_desbloqueados)
 	cfg.set_value("progresso", "naves", naves_possuidas)
@@ -672,7 +691,30 @@ func salvar_config() -> void:
 	cfg.set_value("desafio", "id", desafio_id)
 	cfg.set_value("desafio", "progresso", desafio_progresso)
 	cfg.set_value("desafio", "resgatado", desafio_resgatado)
+	# v19: guarda cópia do save anterior antes de sobrescrever —
+	# se algo interromper a gravação, o progresso não se perde.
+	if FileAccess.file_exists(CONFIG_PATH):
+		var antigo := FileAccess.get_file_as_bytes(CONFIG_PATH)
+		if not antigo.is_empty():
+			var bak := FileAccess.open(CONFIG_PATH + ".bak", FileAccess.WRITE)
+			if bak != null:
+				bak.store_buffer(antigo)
+				bak.close()
 	cfg.save(CONFIG_PATH)
+
+## v19 (qualidade de vida): lembra o último modo escolhido na tela
+## de modos (destaque com ★) e a última aba aberta na loja.
+func registrar_ultimo_modo(chave: String) -> void:
+	if chave == "" or chave == ultimo_modo_chave:
+		return
+	ultimo_modo_chave = chave
+	salvar_config()
+
+func registrar_aba_loja(aba: String) -> void:
+	if aba not in ["nave", "tropa", "skin", "melhoria"] or aba == ultima_aba_loja:
+		return
+	ultima_aba_loja = aba
+	salvar_config()
 
 ## --- Avisos dourados (conquistas) ---
 
@@ -1492,6 +1534,10 @@ func redefinir_progresso() -> void:
 	bandeiras_jogador = 0
 	bandeiras_inimigo = 0
 	fim_por_colina = false
+	ultima_aba_loja = "nave"
+	ultimo_modo_chave = ""
+	detalhe_recompensa = []
+	detalhe_xp = ""
 	_fila_avisos.clear()
 	data_forcada = ""
 
@@ -1613,6 +1659,8 @@ func iniciar_partida(novo_modo: String, novo_mapa_id: String, infinito: bool = f
 	bandeiras_inimigo = 0
 	tropas_inimigas_derrotadas = 0
 	moedas_ganhas = 0
+	detalhe_recompensa = []
+	detalhe_xp = ""
 	desbloqueou_mapa = ""
 	xp_ganho_partida = 0
 	patentes_subidas_partida = []
@@ -1665,7 +1713,7 @@ func invocar(id: String, jogador: int = 1) -> bool:
 		else:
 			tropas_p1 += 1
 		return true
-	energia = clampf(energia - float(Dados.TROPAS[id]["custo"]), 0.0, ENERGIA_MAX)
+	energia = clampf(energia - float(Dados.TROPAS[id]["custo"]), 0.0, energia_max()) # v19: respeita o Reator.
 	cooldowns[id] = float(Dados.TROPAS[id]["cooldown"])
 	tropas_invocadas += 1
 	# No 2P (v10), as tropas do P2 contam para ele (tela de fim).
@@ -1705,25 +1753,31 @@ func terminar(resultado: String) -> void:
 		return
 	ultimo_resultado = resultado
 	var vitoria := resultado == "vitoria"
+	detalhe_recompensa = [] # v19: conta detalhada para a tela de fim.
 	# Guarda a dificuldade real da partida (v9): encerrar_torneio()
 	# abaixo limpa o override, e a tela de fim lê daqui.
 	dificuldade_ultima = dificuldade_efetiva()
 	if modo == "sobrevivencia":
 		# Sobrevivência: +20 por onda sobrevivida; +100 ao vencer a 10ª.
 		moedas_ganhas = Dados.MOEDAS_POR_ONDA * ondas_sobrevividas
+		detalhe_recompensa.append("%d ondas × %d moedas = +%d" % [ondas_sobrevividas, Dados.MOEDAS_POR_ONDA, moedas_ganhas])
 		if vitoria and ondas_sobrevividas >= Dados.SOBREVIVENCIA_ONDAS_VITORIA:
 			moedas_ganhas += Dados.MOEDAS_VITORIA_SOBREVIVENCIA
+			detalhe_recompensa.append("Vitória na onda %d: +%d" % [Dados.SOBREVIVENCIA_ONDAS_VITORIA, Dados.MOEDAS_VITORIA_SOBREVIVENCIA])
 	elif modo == "boss_rush":
 		# Boss Rush (v10; 7 chefes na v16): +100 por chefe; vencer
-		# os 7 paga +700 extras (total +1400) e conta a conquista.
+		# os 7 paga +500 extras (total +1200, v19) e conta a conquista.
 		moedas_ganhas = Dados.BOSS_RUSH_MOEDAS_POR_CHEFE * boss_rush_derrotados
+		detalhe_recompensa.append("%d chefe(s) × %d moedas = +%d" % [boss_rush_derrotados, Dados.BOSS_RUSH_MOEDAS_POR_CHEFE, moedas_ganhas])
 		if vitoria and boss_rush_derrotados >= Dados.ORDEM_CHEFES.size():
 			moedas_ganhas += Dados.BOSS_RUSH_PREMIO
+			detalhe_recompensa.append("Prêmio por vencer os 7 chefes: +%d" % Dados.BOSS_RUSH_PREMIO)
 			boss_rush_vencidos += 1
 	elif modo == "defesa":
 		# Defesa da Base (v12; 2P na v15): +20 por onda sobrevivida
 		# (moedas compartilhadas no 2P); cada formato tem seu recorde.
 		moedas_ganhas = Dados.DEFESA_MOEDAS_POR_ONDA * ondas_sobrevividas
+		detalhe_recompensa.append("%d ondas defendidas × %d moedas = +%d" % [ondas_sobrevividas, Dados.DEFESA_MOEDAS_POR_ONDA, moedas_ganhas])
 		if defesa_2p:
 			defesa_recorde_2p = maxi(defesa_recorde_2p, ondas_sobrevividas)
 		else:
@@ -1732,6 +1786,7 @@ func terminar(resultado: String) -> void:
 		# Captura a Bandeira (v16): vitória paga +150 moedas;
 		# derrota paga o consolo padrão.
 		moedas_ganhas = Dados.BANDEIRA_MOEDAS_VITORIA if vitoria else Dados.BANDEIRA_MOEDAS_DERROTA
+		detalhe_recompensa.append("Captura a Bandeira (%s): +%d" % ["vitória" if vitoria else "derrota", moedas_ganhas])
 	elif modo == "missao":
 		# Missões da História (v12): +150 na primeira vitória do
 		# capítulo, +30 ao repetir; derrota paga o consolo de sempre.
@@ -1739,19 +1794,40 @@ func terminar(resultado: String) -> void:
 		if vitoria:
 			missao_primeira_vitoria = not missoes_concluidas.has(missao_capitulo)
 			moedas_ganhas = Dados.MISSAO_RECOMPENSA_PRIMEIRA if missao_primeira_vitoria else Dados.MISSAO_RECOMPENSA_REPETIR
+			detalhe_recompensa.append("Capítulo %s: +%d" % ["cumprido pela 1ª vez" if missao_primeira_vitoria else "repetido", moedas_ganhas])
 			if missao_primeira_vitoria:
 				missoes_concluidas.append(missao_capitulo)
 			missao_desbloqueado = clampi(maxi(missao_desbloqueado, missao_capitulo + 1), 1, Dados.MISSOES_HISTORIA.size())
 		else:
 			moedas_ganhas = MOEDAS_DERROTA
+			detalhe_recompensa.append("Consolo da derrota: +%d" % MOEDAS_DERROTA)
 	else:
 		# Recompensa em moedas: vitória 100 / derrota 25 + 15 por base
 		# neutra capturada na partida.
 		moedas_ganhas = (MOEDAS_VITORIA if vitoria else MOEDAS_DERROTA) + MOEDAS_POR_NEUTRA * neutras_capturadas
+		detalhe_recompensa.append("%s: +%d" % ["Vitória" if vitoria else "Derrota", MOEDAS_VITORIA if vitoria else MOEDAS_DERROTA])
+		if neutras_capturadas > 0:
+			detalhe_recompensa.append("%d base(s) neutra(s) × %d moedas = +%d" % [neutras_capturadas, MOEDAS_POR_NEUTRA, MOEDAS_POR_NEUTRA * neutras_capturadas])
+		# v19 (equilíbrio): mapa mais avançado e dificuldade maior
+		# pagam mais — antes o Mapa 9 no Difícil pagava igual ao
+		# Mapa 1 no Fácil. Só contra a IA (versus entre humanos não).
+		if vitoria and not versus and modo in ["campanha", "rapida", "cooperativo", "colina", "torneio"]:
+			var bonus_mapa := maxi(0, Dados.ORDEM_MAPAS.find(mapa_id)) * 10
+			if bonus_mapa > 0:
+				moedas_ganhas += bonus_mapa
+				detalhe_recompensa.append("Bônus do mapa %s: +%d" % [mapa, bonus_mapa])
+			match dificuldade_efetiva():
+				"dificil":
+					moedas_ganhas += 40
+					detalhe_recompensa.append("Bônus do Difícil: +%d" % 40)
+				"facil":
+					moedas_ganhas = maxi(25, moedas_ganhas - 20)
+					detalhe_recompensa.append("Desconto do Fácil: -%d" % 20)
 	# Torneio (v9): vencer a 5ª rodada paga +500 moedas e conta o
 	# torneio completo (conquista "Campeão do Torneio").
 	if modo == "torneio" and vitoria and torneio_rodada >= Dados.TORNEIO_RODADAS.size():
 		moedas_ganhas += Dados.TORNEIO_PREMIO
+		detalhe_recompensa.append("Prêmio do Torneio: +%d" % Dados.TORNEIO_PREMIO)
 		torneios_vencidos += 1
 	# Sobrevivência 2P vencida (v11): conta para a conquista
 	# "Guardião" (a vitória do Sobrevivência é fechar a onda 10).
@@ -1769,6 +1845,7 @@ func terminar(resultado: String) -> void:
 		if torneio_versus_placar_p1 >= Dados.TORNEIO_VERSUS_VITORIAS or torneio_versus_placar_p2 >= Dados.TORNEIO_VERSUS_VITORIAS:
 			torneio_versus_campeao = 1 if torneio_versus_placar_p1 >= Dados.TORNEIO_VERSUS_VITORIAS else 2
 			moedas_ganhas += Dados.TORNEIO_VERSUS_PREMIO
+			detalhe_recompensa.append("Prêmio do campeão do Torneio Versus: +%d" % Dados.TORNEIO_VERSUS_PREMIO)
 			torneios_versus_vencidos += 1
 			torneio_versus_ativo = false
 	moedas += moedas_ganhas
@@ -1777,6 +1854,16 @@ func terminar(resultado: String) -> void:
 	# na hora em registrar_chefe_derrotado(). Treino não termina
 	# partida, então nunca soma XP.
 	var xp_partida := (Dados.XP_VITORIA if vitoria else Dados.XP_DERROTA) + Dados.XP_POR_ONDA * ondas_sobrevividas + Dados.XP_POR_NEUTRA * neutras_capturadas
+	# v19: vencer no Difícil contra a IA rende XP extra.
+	var xp_bonus_dificil := 30 if (vitoria and not versus and dificuldade_efetiva() == "dificil") else 0
+	xp_partida += xp_bonus_dificil
+	detalhe_xp = "%s +%d" % ["vitória" if vitoria else "derrota", Dados.XP_VITORIA if vitoria else Dados.XP_DERROTA]
+	if ondas_sobrevividas > 0:
+		detalhe_xp += " • ondas +%d" % (Dados.XP_POR_ONDA * ondas_sobrevividas)
+	if neutras_capturadas > 0:
+		detalhe_xp += " • neutras +%d" % (Dados.XP_POR_NEUTRA * neutras_capturadas)
+	if xp_bonus_dificil > 0:
+		detalhe_xp += " • Difícil +%d" % xp_bonus_dificil
 	ganhar_xp(xp_partida)
 	# Estatísticas locais (v5): contam toda partida terminada.
 	estatisticas["partidas"] = int(estatisticas.get("partidas", 0)) + 1

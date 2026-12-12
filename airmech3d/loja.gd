@@ -30,6 +30,7 @@ var _botoes_vitrine: Dictionary = {}
 var _cartoes: Dictionary = {}
 
 func _ready() -> void:
+	_aba = Jogo.ultima_aba_loja # v19: abre na aba onde parou.
 	var fundo := EstiloVisual.criar_fundo()
 	add_child(fundo)
 	_vitrine_nave_id = Jogo.nave_equipada
@@ -308,6 +309,7 @@ func _atualizar_destaques_vitrine() -> void:
 func _trocar_aba(tipo: String) -> void:
 	Sons.tocar("clique")
 	_aba = tipo
+	Jogo.registrar_aba_loja(tipo)
 	_atualizar(false)
 	if _rolagem != null:
 		_rolagem.scroll_vertical = 0
@@ -471,7 +473,7 @@ func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, ti
 
 ## Selo do cartão (v18): o estado do item num relance. NOVO marca
 ## os itens que chegaram na v17.
-const ITENS_NOVOS := ["atirador_elite", "muralha_movel", "fogo", "gelo", "arco_iris"]
+const ITENS_NOVOS: Array = [] # v19: nada novo — selo NOVO aposentado.
 
 func _selo_do_item(tipo: String, id: String, travado: bool) -> PanelContainer:
 	if travado:
@@ -513,7 +515,7 @@ func _atualizar_botao(tipo: String, id: String, b: Button) -> void:
 		EstiloVisual.aplicar_variante(b, "primario")
 	else:
 		# Clicável de propósito (v4): clicar sem saldo toca o som de erro.
-		b.text = "Sem moedas"
+		b.text = "Faltam %d moedas" % (preco - Jogo.moedas)
 		b.disabled = false
 		EstiloVisual.aplicar_variante(b, "perigo")
 
@@ -666,7 +668,7 @@ func _cartao_melhoria(id: String, largura: int = 280) -> PanelContainer:
 		EstiloVisual.aplicar_variante(b, "primario")
 	else:
 		# Clicável de propósito: clicar sem saldo toca o som de erro.
-		b.text = "Sem moedas"
+		b.text = "Faltam %d moedas" % (preco - Jogo.moedas)
 		b.disabled = false
 		EstiloVisual.aplicar_variante(b, "perigo")
 	return painel

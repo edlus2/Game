@@ -153,11 +153,12 @@ func _ready() -> void:
 		"Tropas invocadas: %d" % Jogo.tropas_invocadas,
 		"Bases no fim: %d x %d" % [Jogo.bases_jogador, Jogo.bases_inimigo],
 	]
-	# Versus (v7): sem moedas por vitória — a recompensa da partida
-	# é a vitória sobre o outro jogador. No torneio versus (v11), o
-	# prêmio do campeão (+200) aparece na linha do torneio abaixo.
-	if not Jogo.versus or Jogo.bandeira_versus:
-		linhas.append("Moedas ganhas: +%d  (saldo: %d)" % [Jogo.moedas_ganhas, Jogo.moedas])
+	# v19: moedas sempre visíveis (antes o versus escondia a linha,
+	# mas as moedas entravam no saldo do mesmo jeito) + a conta
+	# detalhada de onde veio cada parte.
+	linhas.append("Moedas ganhas: +%d  (saldo: %d)" % [Jogo.moedas_ganhas, Jogo.moedas])
+	for detalhe in Jogo.detalhe_recompensa:
+		linhas.append("• " + detalhe)
 	# Torneio versus 2P (v11): campeão, placar final e prêmio.
 	if Jogo.modo == "torneio_versus" and Jogo.torneio_versus_campeao > 0:
 		linhas.append("🏆 CAMPEÃO DO TORNEIO VERSUS: Jogador %d! Placar final: P1 %d × %d P2" % [Jogo.torneio_versus_campeao, Jogo.torneio_versus_placar_p1, Jogo.torneio_versus_placar_p2])
@@ -241,6 +242,8 @@ func _ready() -> void:
 		var dc: Dictionary = Dados.CONQUISTAS[id]
 		linhas.append("🏆 Conquista: %s +%d moedas" % [String(dc["nome"]), int(dc["recompensa"])])
 	# XP e patente (v8): o que a partida rendeu e a patente atual.
+	if Jogo.detalhe_xp != "":
+		linhas.append("XP: " + Jogo.detalhe_xp)
 	if Jogo.xp_ganho_partida > 0:
 		var prog: Dictionary = Jogo.progresso_patente()
 		if int(prog["xp_proximo"]) < 0:
@@ -262,12 +265,12 @@ func _ready() -> void:
 		var l := Label.new()
 		l.text = String(linha)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", 16)
-		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas") or String(linha).begins_with("Capítulo") or String(linha).begins_with("Recompensa") or String(linha).begins_with("Novo capítulo") or String(linha).begins_with("Você completou") or String(linha).begins_with("Missão") or String(linha).begins_with("🏆") or String(linha).begins_with("Destaque") or String(linha).begins_with("XP ganho") or String(linha).begins_with("⭐"):
+		l.add_theme_font_size_override("font_size", 14 if (String(linha).begins_with("•") or String(linha).begins_with("XP:")) else 16)
+		if String(linha).begins_with("Moedas") or String(linha).begins_with("Novo mapa") or String(linha).begins_with("Ondas") or String(linha).begins_with("Capítulo") or String(linha).begins_with("Recompensa") or String(linha).begins_with("Novo capítulo") or String(linha).begins_with("Você completou") or String(linha).begins_with("Missão") or String(linha).begins_with("🏆") or String(linha).begins_with("Destaque") or String(linha).begins_with("XP ganho") or String(linha).begins_with("•") or String(linha).begins_with("XP:") or String(linha).begins_with("⭐"):
 			l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		l.modulate.a = 0.0
 		caixa_stats.add_child(l)
-		_itens_entrada.append({"controle": l, "atraso": 0.25 + float(indice_linha) * 0.16})
+		_itens_entrada.append({"controle": l, "atraso": 0.2 + float(indice_linha) * 0.09})
 		# Barra animada nas estatísticas numéricas (só enfeite: o
 		# número do texto continua sendo o valor oficial).
 		var dados_barra := _dados_barra_stat(String(linha))
@@ -381,6 +384,15 @@ func _process(delta: float) -> void:
 			var t := clampf((_tempo_fim - float(item["atraso"])) / 0.85, 0.0, 1.0)
 			t = 1.0 - pow(1.0 - t, 3.0)
 			barra.definir(float(item["valor"]) * t, float(item["maximo"]))
+
+## v19 (qualidade de vida): ENTER joga de novo, ESC volta ao menu.
+func _unhandled_input(evento: InputEvent) -> void:
+	if evento is InputEventKey and (evento as InputEventKey).pressed and not (evento as InputEventKey).echo:
+		match (evento as InputEventKey).keycode:
+			KEY_ENTER, KEY_KP_ENTER:
+				_ao_jogar_novamente()
+			KEY_ESCAPE:
+				_ao_menu()
 
 func _ao_jogar_novamente() -> void:
 	Sons.tocar("clique")
