@@ -28,6 +28,12 @@ var _vitrine_detalhe: Label = null
 var _vitrine_status: Label = null
 var _botoes_vitrine: Dictionary = {}
 var _cartoes: Dictionary = {}
+# Comparação, ordenação e filtro (v21).
+var _comparacao: Array[String] = [] # Até 2 chaves "tipo:id".
+var _painel_comparacao: PanelContainer = null
+var _ordenacao: String = "padrao"
+var _filtro: String = "todos"
+var _rotulo_comparacao: Label = null
 
 func _ready() -> void:
 	_aba = Jogo.ultima_aba_loja # v19: abre na aba onde parou.
@@ -85,6 +91,40 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: _trocar_aba(tipo))
 		abas.add_child(b)
 		_botoes_aba[tipo] = b
+	# Ferramentas da v21: ordenar, filtrar e comparar dois itens.
+	var ferramentas := HBoxContainer.new()
+	ferramentas.alignment = BoxContainer.ALIGNMENT_CENTER
+	ferramentas.add_theme_constant_override("separation", 10)
+	v.add_child(ferramentas)
+	var rot_ord := Label.new()
+	rot_ord.text = "Ordenar:"
+	ferramentas.add_child(rot_ord)
+	var op_ord := OptionButton.new()
+	op_ord.name = "OrdenacaoLojaV21"
+	op_ord.custom_minimum_size = Vector2(150, 34)
+	op_ord.add_item("Padrão", 0)
+	op_ord.add_item("Preço: menor", 1)
+	op_ord.add_item("Preço: maior", 2)
+	op_ord.add_item("Força", 3)
+	op_ord.item_selected.connect(_ao_ordenacao)
+	ferramentas.add_child(op_ord)
+	var rot_filtro := Label.new()
+	rot_filtro.text = "Mostrar:"
+	ferramentas.add_child(rot_filtro)
+	var op_filtro := OptionButton.new()
+	op_filtro.name = "FiltroLojaV21"
+	op_filtro.custom_minimum_size = Vector2(160, 34)
+	op_filtro.add_item("Todos", 0)
+	op_filtro.add_item("Possuídos", 1)
+	op_filtro.add_item("Não possuídos", 2)
+	op_filtro.item_selected.connect(_ao_filtro)
+	ferramentas.add_child(op_filtro)
+	_rotulo_comparacao = Label.new()
+	_rotulo_comparacao.name = "RotuloComparacaoV21"
+	_rotulo_comparacao.text = "⇄ no cartão compara 2 itens"
+	_rotulo_comparacao.add_theme_font_size_override("font_size", 13)
+	_rotulo_comparacao.add_theme_color_override("font_color", EstiloVisual.COR_TEXTO_SEC)
+	ferramentas.add_child(_rotulo_comparacao)
 	_rolagem = ScrollContainer.new()
 	_rolagem.name = "RolagemLoja"
 	_rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -340,18 +380,16 @@ func _atualizar(restaurar_rolagem: bool = true) -> void:
 	var colunas := mini(qtd, 3)
 	_linha.columns = colunas
 	var largura := clampi(int((762 - (colunas - 1) * 14) / colunas), 150, 280)
-	match _aba:
-		"nave":
-			for id in Dados.ORDEM_NAVES:
+	# v21: ordem e filtro escolhidos nas ferramentas.
+	for id in _ids_ordenados():
+		match _aba:
+			"nave":
 				_linha.add_child(_cartao_nave(id, largura))
-		"tropa":
-			for id in Dados.ORDEM_TROPAS_LOJA:
+			"tropa":
 				_linha.add_child(_cartao_tropa(id, largura))
-		"skin":
-			for id in Dados.ORDEM_SKINS:
+			"skin":
 				_linha.add_child(_cartao_skin(id, largura))
-		"melhoria":
-			for id in Dados.ORDEM_MELHORIAS:
+			"melhoria":
 				_linha.add_child(_cartao_melhoria(id, largura))
 	_atualizar_destaques_vitrine()
 	if restaurar_rolagem and _rolagem != null and rolagem_antes > 0:
@@ -400,10 +438,26 @@ func _cartao_base(nome: String, descricao: String, linhas: Array, preco: int, ti
 	# nome: EQUIPADO/POSSUÍDO/NOVO/CONQUISTA. Sem selo, espaçador da
 	# mesma altura para os cartões alinharem.
 	var linha_selo := HBoxContainer.new()
-	linha_selo.alignment = BoxContainer.ALIGNMENT_END
 	linha_selo.custom_minimum_size = Vector2(0, 24)
-	linha_selo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(linha_selo)
+	# Comparar (v21): ⇄ marca o item; com 2 marcados abre o painel
+	# lado a lado. Só naves e tropas têm números para comparar.
+	if tipo in ["nave", "tropa"]:
+		var b_comp := Button.new()
+		b_comp.name = "BotaoComparar_%s_%s" % [tipo, id]
+		b_comp.text = "⇄ COMPARAR ✓" if _comparacao.has("%s:%s" % [tipo, id]) else "⇄"
+		b_comp.tooltip_text = "Comparar com outro item (marque 2)"
+		b_comp.custom_minimum_size = Vector2(96, 24)
+		b_comp.add_theme_font_size_override("font_size", 12)
+		EstiloVisual.aplicar_variante(b_comp, "dourado" if _comparacao.has("%s:%s" % [tipo, id]) else "secundario")
+		var tipo_c := tipo
+		var id_c := id
+		b_comp.pressed.connect(func() -> void: _ao_comparar(tipo_c, id_c))
+		linha_selo.add_child(b_comp)
+	var espaco_selo := Control.new()
+	espaco_selo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	espaco_selo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha_selo.add_child(espaco_selo)
 	var selo := _selo_do_item(tipo, id, travado)
 	if selo != null:
 		linha_selo.add_child(selo)
@@ -548,7 +602,21 @@ func _acao_item(tipo: String, id: String) -> void:
 
 func _cartao_nave(id: String, largura: int = 280) -> PanelContainer:
 	var d: Dictionary = Dados.NAVES[id]
-	return _cartao_base(String(d["nome"]), String(d["descricao"]), _linhas_nave(id), int(d["preco"]), "nave", id, largura)
+	var linhas := _linhas_nave(id)
+	linhas.append(_linha_vs_equipada(id))
+	return _cartao_base(String(d["nome"]), String(d["descricao"]), linhas, int(d["preco"]), "nave", id, largura)
+
+## Diferença de força vs a nave equipada (v21), em % por atributo.
+func _linha_vs_equipada(id: String) -> String:
+	if id == Jogo.nave_equipada:
+		return "É a equipada atual ✓"
+	var a: Dictionary = Dados.NAVES[id]
+	var b: Dictionary = Dados.NAVES[Jogo.nave_equipada]
+	var partes: Array[String] = []
+	for par in [["Vida", "hp_mult"], ["Dano", "dano_mult"], ["Vel.", "vel_mult"]]:
+		var diff := int(round((float(a[par[1]]) / maxf(0.01, float(b[par[1]])) - 1.0) * 100.0))
+		partes.append("%s %s%d%%" % [String(par[0]), "+" if diff > 0 else "", diff])
+	return "vs equipada: " + " • ".join(PackedStringArray(partes))
 
 func _cartao_tropa(id: String, largura: int = 280) -> PanelContainer:
 	var d: Dictionary = Dados.TROPAS[id]
@@ -564,6 +632,8 @@ func _cartao_tropa(id: String, largura: int = 280) -> PanelContainer:
 		linhas.append("Dano em área: %.0f m" % float(d["area"]))
 	if float(d.get("cura", 0.0)) > 0.0:
 		linhas.append("Cura aliados: %.0f HP/s" % float(d["cura"]))
+	# Força estimada (v21) comparada à média do deck atual.
+	linhas.append("Força: %d (deck atual: %d)" % [int(round(_forca_tropa(id))), int(round(_forca_media_deck()))])
 	return _cartao_base(String(d["nome"]), String(d["descricao"]), linhas, int(d["preco_moedas"]), "tropa", id, largura)
 
 func _cartao_skin(id: String, largura: int = 280) -> PanelContainer:
@@ -678,3 +748,136 @@ func _cartao_melhoria(id: String, largura: int = 280) -> PanelContainer:
 func _ao_voltar() -> void:
 	Sons.tocar("clique")
 	get_tree().change_scene_to_file("res://menu.tscn")
+
+
+## --- Comparação, ordenação e filtro (v21) ---
+
+## Força estimada da nave: produto dos multiplicadores (ataque
+## mais rápido conta a favor). Só para ordenar/comparar.
+func _forca_nave(id: String) -> float:
+	var d: Dictionary = Dados.NAVES[id]
+	return float(d["hp_mult"]) * float(d["dano_mult"]) * float(d["vel_mult"]) / maxf(0.1, float(d["int_mult"])) * 100.0
+
+## Força estimada da tropa: vida + dano + alcance + cura/área,
+## descontando o custo de energia. Só para ordenar/comparar.
+func _forca_tropa(id: String) -> float:
+	var d: Dictionary = Dados.TROPAS[id]
+	return float(d["hp"]) + float(d["dano"]) * 6.0 + float(d["alcance"]) * 3.0 + float(d.get("cura", 0.0)) * 10.0 + float(d.get("area", 0.0)) * 8.0 - float(d["custo"])
+
+func _forca_media_deck() -> float:
+	if Jogo.deck.is_empty():
+		return 0.0
+	var soma := 0.0
+	for id in Jogo.deck:
+		soma += _forca_tropa(id)
+	return soma / float(Jogo.deck.size())
+
+func _ao_ordenacao(idx: int) -> void:
+	_ordenacao = ["padrao", "preco_menor", "preco_maior", "forca"][clampi(idx, 0, 3)]
+	Sons.tocar("clique")
+	_atualizar(false)
+
+func _ao_filtro(idx: int) -> void:
+	_filtro = ["todos", "possuidos", "nao_possuidos"][clampi(idx, 0, 2)]
+	Sons.tocar("clique")
+	_atualizar(false)
+
+## Ids da aba atual já filtrados e ordenados (v21).
+func _ids_ordenados() -> Array:
+	var ids: Array = []
+	match _aba:
+		"nave":
+			ids = Dados.ORDEM_NAVES.duplicate()
+		"tropa":
+			ids = Dados.ORDEM_TROPAS_LOJA.duplicate()
+		"skin":
+			ids = Dados.ORDEM_SKINS.duplicate()
+		"melhoria":
+			ids = Dados.ORDEM_MELHORIAS.duplicate()
+	if _filtro != "todos" and _aba != "melhoria":
+		var filtrados: Array = []
+		for id in ids:
+			var tem := Jogo.possui(_aba, id)
+			if (_filtro == "possuidos" and tem) or (_filtro == "nao_possuidos" and not tem):
+				filtrados.append(id)
+		ids = filtrados
+	match _ordenacao:
+		"preco_menor", "preco_maior":
+			var tipo_preco := _aba
+			ids.sort_custom(func(a: String, b: String) -> bool:
+				var pa := Jogo.preco_de(tipo_preco, a) if tipo_preco != "melhoria" else Jogo.preco_melhoria(a)
+				var pb := Jogo.preco_de(tipo_preco, b) if tipo_preco != "melhoria" else Jogo.preco_melhoria(b)
+				return pa < pb if _ordenacao == "preco_menor" else pa > pb)
+		"forca":
+			if _aba == "nave":
+				ids.sort_custom(func(a: String, b: String) -> bool: return _forca_nave(a) > _forca_nave(b))
+			elif _aba == "tropa":
+				ids.sort_custom(func(a: String, b: String) -> bool: return _forca_tropa(a) > _forca_tropa(b))
+	return ids
+
+## Marca/desmarca um item para comparar; com 2 do mesmo tipo,
+## abre o painel lado a lado na hora.
+func _ao_comparar(tipo: String, id: String) -> void:
+	var chave := "%s:%s" % [tipo, id]
+	if _comparacao.has(chave):
+		_comparacao.erase(chave)
+	else:
+		# Trocar de tipo recomeça a comparação.
+		if not _comparacao.is_empty() and not _comparacao[0].begins_with(tipo + ":"):
+			_comparacao.clear()
+		_comparacao.append(chave)
+		if _comparacao.size() > 2:
+			_comparacao.pop_front()
+	Sons.tocar("clique")
+	if _rotulo_comparacao != null:
+		_rotulo_comparacao.text = "⇄ no cartão compara 2 itens" if _comparacao.is_empty() else "Comparando: %d/2 marcados" % _comparacao.size()
+	_atualizar()
+	if _comparacao.size() == 2:
+		_abrir_comparacao()
+
+func _abrir_comparacao() -> void:
+	if _comparacao.size() != 2:
+		return
+	var pa := _comparacao[0].split(":")
+	var pb := _comparacao[1].split(":")
+	var tipo := pa[0]
+	var linhas: Array = []
+	var nome_a := ""
+	var nome_b := ""
+	if tipo == "nave":
+		nome_a = String(Dados.NAVES[pa[1]]["nome"])
+		nome_b = String(Dados.NAVES[pb[1]]["nome"])
+		for par in [["Velocidade", "vel_mult", false], ["Vida", "hp_mult", false], ["Dano", "dano_mult", false], ["Ataque (ritmo)", "int_mult", true]]:
+			var va := float(Dados.NAVES[pa[1]][par[1]])
+			var vb := float(Dados.NAVES[pb[1]][par[1]])
+			var ta := _pct(1.0 / va) if bool(par[2]) else _pct(va)
+			var tb := _pct(1.0 / vb) if bool(par[2]) else _pct(vb)
+			linhas.append([String(par[0]), ta, tb, _melhor(va, vb, bool(par[2]))])
+		linhas.append(["Força estimada", str(int(round(_forca_nave(pa[1])))), str(int(round(_forca_nave(pb[1])))), _melhor(_forca_nave(pa[1]), _forca_nave(pb[1]), false)])
+		linhas.append(["Preço", "%d moedas" % Jogo.preco_de("nave", pa[1]), "%d moedas" % Jogo.preco_de("nave", pb[1]), _melhor(float(Jogo.preco_de("nave", pa[1])), float(Jogo.preco_de("nave", pb[1])), true)])
+	else:
+		nome_a = String(Dados.TROPAS[pa[1]]["nome"])
+		nome_b = String(Dados.TROPAS[pb[1]]["nome"])
+		for par in [["Vida", "hp", false], ["Dano", "dano", false], ["Velocidade", "velocidade", false], ["Alcance", "alcance", false], ["Recarga (s)", "cooldown", true], ["Custo de energia", "custo", true]]:
+			var va := float(Dados.TROPAS[pa[1]][par[1]])
+			var vb := float(Dados.TROPAS[pb[1]][par[1]])
+			linhas.append([String(par[0]), _num(va), _num(vb), _melhor(va, vb, bool(par[2]))])
+		linhas.append(["Força estimada", str(int(round(_forca_tropa(pa[1])))), str(int(round(_forca_tropa(pb[1])))), _melhor(_forca_tropa(pa[1]), _forca_tropa(pb[1]), false)])
+		linhas.append(["Preço", "%d moedas" % Jogo.preco_de("tropa", pa[1]), "%d moedas" % Jogo.preco_de("tropa", pb[1]), _melhor(float(Jogo.preco_de("tropa", pa[1])), float(Jogo.preco_de("tropa", pb[1])), true)])
+	if _painel_comparacao != null and is_instance_valid(_painel_comparacao):
+		remove_child(_painel_comparacao)
+		_painel_comparacao.queue_free()
+	_painel_comparacao = EstiloVisual.construir_painel_comparacao("COMPARAR", nome_a, nome_b, linhas)
+	add_child(_painel_comparacao)
+	_painel_comparacao.move_to_front()
+
+## -1 se A é melhor, 1 se B é melhor, 0 empate. menor_melhor
+## inverte (recarga, custo e preço: menos é melhor).
+func _melhor(va: float, vb: float, menor_melhor: bool) -> int:
+	if is_equal_approx(va, vb):
+		return 0
+	var a_vence := va < vb if menor_melhor else va > vb
+	return -1 if a_vence else 1
+
+func _num(v: float) -> String:
+	return str(int(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v

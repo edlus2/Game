@@ -30,6 +30,21 @@ static func criar_barra_hp(pai: Node3D, y: float, largura: float) -> Dictionary:
 	pai.add_child(s)
 	return {"sprite": s, "img": img, "tex": tex, "ultimo_px": -1}
 
+## Acessibilidade (v21), lida do autoload como a qualidade.
+static func _jogo() -> Node:
+	var loop := Engine.get_main_loop() as SceneTree
+	if loop != null and loop.root != null:
+		return loop.root.get_node_or_null("Jogo")
+	return null
+
+static func fator_clarao() -> float:
+	var jogo := _jogo()
+	return float(jogo.call("fator_clarao")) if jogo != null and jogo.has_method("fator_clarao") else 1.0
+
+static func alto_contraste() -> bool:
+	var jogo := _jogo()
+	return bool(jogo.get("acess_alto_contraste")) if jogo != null else false
+
 static func atualizar_barra_hp(barra: Dictionary, fracao: float) -> void:
 	if barra.is_empty():
 		return
@@ -37,14 +52,23 @@ static func atualizar_barra_hp(barra: Dictionary, fracao: float) -> void:
 	# v19 (desempenho): só redesenha/reenvia a textura quando a
 	# largura em pixels muda. Antes era a cada frame, para cada
 	# unidade — dezenas de uploads de textura por frame à toa.
-	var px := maxi(0, int(62.0 * f))
+	# v21: o alto contraste entra na chave, para redesenhar ao ligar.
+	var contraste := alto_contraste()
+	var px := maxi(0, int(62.0 * f)) + (1000 if contraste else 0)
 	if int(barra.get("ultimo_px", -1)) == px:
 		return
 	barra["ultimo_px"] = px
 	var img: Image = barra["img"]
-	img.fill(Color(0, 0, 0, 0.85))
+	img.fill(Color(0, 0, 0, 0.95 if contraste else 0.85))
 	var cor := Color(0.9, 0.2, 0.15).lerp(Color(0.2, 0.9, 0.2), f)
-	img.fill_rect(Rect2i(1, 1, px, 6), cor)
+	if contraste:
+		# Cores puras por faixa + moldura branca: lê de longe.
+		cor = Color(0.1, 1.0, 0.25) if f > 0.5 else (Color(1.0, 0.85, 0.1) if f > 0.25 else Color(1.0, 0.15, 0.1))
+		img.fill_rect(Rect2i(0, 0, 64, 1), Color.WHITE)
+		img.fill_rect(Rect2i(0, 7, 64, 1), Color.WHITE)
+		img.fill_rect(Rect2i(0, 0, 1, 8), Color.WHITE)
+		img.fill_rect(Rect2i(63, 0, 1, 8), Color.WHITE)
+	img.fill_rect(Rect2i(1, 1, px % 1000, 6), cor)
 	(barra["tex"] as ImageTexture).update(img)
 
 ## Qualidade gráfica atual (0 baixa, 1 média, 2 alta), lida do
@@ -392,7 +416,7 @@ static func criar_relampago(pai: Node, pos: Vector3) -> Node3D:
 	clarao.name = "ClaraoRelampagoV15"
 	clarao.position = Vector3(0, 20, 6)
 	clarao.light_color = Color(0.78, 0.88, 1.0)
-	clarao.light_energy = 5.0
+	clarao.light_energy = 5.0 * fator_clarao() # v21: clarão reduzível.
 	clarao.omni_range = 95.0
 	clarao.shadow_enabled = false
 	raiz.add_child(clarao)
@@ -775,7 +799,7 @@ static func explosao(pai: Node, pos: Vector3, cor: Color, escala: float = 1.0) -
 		var clarao := OmniLight3D.new()
 		clarao.name = "ClaraoExplosao"
 		clarao.light_color = Color(1.0, 0.58, 0.22)
-		clarao.light_energy = 2.6 * escala
+		clarao.light_energy = 2.6 * escala * fator_clarao() # v21.
 		clarao.omni_range = 11.0 * escala
 		clarao.shadow_enabled = false
 		raiz.add_child(clarao)
@@ -856,7 +880,7 @@ static func impacto(pai: Node, pos: Vector3, cor: Color) -> Node3D:
 		esf.radial_segments = 10
 		esf.rings = 5
 		clarao.mesh = esf
-		clarao.material_override = _material_particula(cor.lightened(0.45), 2.6, 0.9)
+		clarao.material_override = _material_particula(cor.lightened(0.45), 2.6 * fator_clarao(), 0.9 * fator_clarao()) # v21.
 		clarao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		raiz.add_child(clarao)
 		var tw_clarao := clarao.create_tween()

@@ -9,6 +9,14 @@ extends RefCounted
 ## Os textos, tamanhos e ligações dos botões continuam exatamente os
 ## mesmos — aqui só muda a aparência (hover com brilho, foco, painel).
 
+# Acessibilidade (v21): escala do texto da interface. 1.0 é o
+# padrão de sempre; a opção "texto maior" usa 1.18. Vale para o
+# tema global e para títulos/subtítulos/cabeçalhos daqui.
+static var escala_texto: float = 1.0
+
+static func tamanho_texto(base: int) -> int:
+	return maxi(10, int(round(float(base) * escala_texto)))
+
 # --- Paleta oficial (v18) -------------------------------------------
 const COR_TEXTO := Color(0.95, 0.97, 1.0)
 const COR_TEXTO_SEC := Color(0.64, 0.72, 0.86)
@@ -336,7 +344,7 @@ static func estilizar_botao(botao: Button, destaque: bool = false) -> void:
 ## separadores com a mesma cara em todas as telas.
 static func criar_tema_global() -> Theme:
 	var tema := Theme.new()
-	tema.default_font_size = 16
+	tema.default_font_size = tamanho_texto(16)
 	# Botões (variante secundária é o padrão do jogo).
 	for estado in ["normal", "hover", "pressed", "disabled"]:
 		tema.set_stylebox(estado, "Button", _estilo_botao("secundario", estado))
@@ -439,12 +447,12 @@ static func criar_tema_global() -> Theme:
 	tema.set_stylebox("hover", "PopupMenu", item_hover)
 	tema.set_color("font_color", "PopupMenu", COR_TEXTO)
 	tema.set_color("font_hover_color", "PopupMenu", Color.WHITE)
-	tema.set_font_size("font_size", "PopupMenu", 16)
+	tema.set_font_size("font_size", "PopupMenu", tamanho_texto(16))
 	tema.set_constant("v_separation", "PopupMenu", 4)
 	# Dicas (tooltip) e caixas de seleção, por completude.
 	tema.set_stylebox("panel", "TooltipPanel", moldura_dourada())
 	tema.set_color("font_color", "TooltipLabel", COR_TEXTO)
-	tema.set_font_size("font_size", "TooltipLabel", 14)
+	tema.set_font_size("font_size", "TooltipLabel", tamanho_texto(14))
 	tema.set_color("font_color", "CheckBox", COR_TEXTO)
 	tema.set_color("font_hover_color", "CheckBox", Color(1.0, 0.95, 0.78))
 	return tema
@@ -487,7 +495,7 @@ static func titulo_tela(texto: String, tamanho: int = 34) -> Label:
 	l.text = texto
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_override("font", fonte_espacada(2))
-	l.add_theme_font_size_override("font_size", tamanho)
+	l.add_theme_font_size_override("font_size", tamanho_texto(tamanho))
 	l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.32))
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
 	l.add_theme_constant_override("shadow_offset_x", 2)
@@ -500,7 +508,7 @@ static func subtitulo_tela(texto: String, tamanho: int = 15) -> Label:
 	var l := Label.new()
 	l.text = texto
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", tamanho)
+	l.add_theme_font_size_override("font_size", tamanho_texto(tamanho))
 	l.add_theme_color_override("font_color", COR_TEXTO_SEC)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
@@ -519,7 +527,7 @@ static func cabecalho_secao(texto: String, tamanho: int = 15) -> HBoxContainer:
 	l.text = texto
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_override("font", fonte_espacada(1))
-	l.add_theme_font_size_override("font_size", tamanho)
+	l.add_theme_font_size_override("font_size", tamanho_texto(tamanho))
 	l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.32))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(l)
@@ -577,7 +585,7 @@ static func criar_selo(texto: String, cor_fundo: Color, cor_texto: Color = Color
 	l.text = texto
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_override("font", fonte_espacada(1))
-	l.add_theme_font_size_override("font_size", 11)
+	l.add_theme_font_size_override("font_size", tamanho_texto(11))
 	l.add_theme_color_override("font_color", cor_texto)
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1329,3 +1337,76 @@ static func _retangulo_img(img: Image, x: float, y: float, w: float, h: float, c
 	var x1 := clampi(int(round((x + w) * largura)), x0 + 1, largura)
 	var y1 := clampi(int(round((y + h) * altura)), y0 + 1, altura)
 	img.fill_rect(Rect2i(x0, y0, x1 - x0, y1 - y0), cor)
+
+
+## Painel de comparação lado a lado (v21, loja e hangar): duas
+## colunas de números frente a frente, verde no que é melhor e
+## vermelho no que é pior. linhas: [rótulo, texto A, texto B,
+## melhor] com melhor = -1 (A), 0 (empate) ou 1 (B).
+static func construir_painel_comparacao(titulo: String, nome_a: String, nome_b: String, linhas: Array) -> PanelContainer:
+	var painel := PanelContainer.new()
+	painel.name = "PainelComparacaoV21"
+	painel.set_anchors_preset(Control.PRESET_CENTER)
+	painel.custom_minimum_size = Vector2(560, 0)
+	painel.offset_left = -280
+	painel.offset_right = 280
+	painel.offset_top = -230
+	painel.offset_bottom = 230
+	aplicar_moldura(painel)
+	var margem := MarginContainer.new()
+	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margem.add_theme_constant_override(lado, 16)
+	painel.add_child(margem)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 7)
+	margem.add_child(v)
+	v.add_child(titulo_tela(titulo, 24))
+	var cab := HBoxContainer.new()
+	cab.add_theme_constant_override("separation", 10)
+	v.add_child(cab)
+	var espaco_cab := Control.new()
+	espaco_cab.custom_minimum_size = Vector2(170, 0)
+	cab.add_child(espaco_cab)
+	for nome in [nome_a, nome_b]:
+		var l_nome := Label.new()
+		l_nome.text = nome.to_upper()
+		l_nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l_nome.custom_minimum_size = Vector2(160, 0)
+		l_nome.clip_text = true
+		l_nome.add_theme_font_size_override("font_size", tamanho_texto(17))
+		l_nome.add_theme_color_override("font_color", COR_OURO)
+		cab.add_child(l_nome)
+	var verde := Color(0.35, 0.95, 0.45)
+	var vermelho := Color(1.0, 0.45, 0.38)
+	for i in range(linhas.size()):
+		var linha: Array = linhas[i]
+		var h := HBoxContainer.new()
+		h.name = "CompLinha_%d" % i
+		h.add_theme_constant_override("separation", 10)
+		v.add_child(h)
+		var l_rot := Label.new()
+		l_rot.text = String(linha[0])
+		l_rot.custom_minimum_size = Vector2(170, 0)
+		l_rot.add_theme_font_size_override("font_size", tamanho_texto(16))
+		l_rot.add_theme_color_override("font_color", COR_TEXTO_SEC)
+		h.add_child(l_rot)
+		var melhor := int(linha[3])
+		for lado in range(2):
+			var l_val := Label.new()
+			var venceu := (lado == 0 and melhor < 0) or (lado == 1 and melhor > 0)
+			var perdeu := (lado == 0 and melhor > 0) or (lado == 1 and melhor < 0)
+			l_val.text = String(linha[1 + lado]) + ("  ▲" if venceu else ("  ▼" if perdeu else ""))
+			l_val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l_val.custom_minimum_size = Vector2(160, 0)
+			l_val.add_theme_font_size_override("font_size", tamanho_texto(16))
+			l_val.add_theme_color_override("font_color", verde if venceu else (vermelho if perdeu else COR_TEXTO))
+			h.add_child(l_val)
+	var b_fechar := Button.new()
+	b_fechar.name = "BotaoFecharComparacao"
+	b_fechar.text = "FECHAR"
+	b_fechar.custom_minimum_size = Vector2(0, 44)
+	b_fechar.add_theme_font_size_override("font_size", tamanho_texto(17))
+	aplicar_variante(b_fechar, "primario")
+	b_fechar.pressed.connect(func() -> void: painel.queue_free())
+	v.add_child(b_fechar)
+	return painel

@@ -1,9 +1,60 @@
-# AirMech 3D — v20 (Godot 4.6, GDScript, 3D)
+# AirMech 3D — v21 (Godot 4.6, GDScript, 3D)
 
 RTS / Tower Offense 3D em tempo real, versão Godot do jogo do Edlu
 (inspirado em AirMech / Clash Royale / domínio de bases). Tudo desenhado
 por código: **nenhum arquivo binário** — o push é só texto e o jogo roda
 completo sem copiar nada.
+
+## Novidades da v21 (local — ainda não enviado)
+
+Terceira passada de **melhoria do que já existe** (Edlu: "Faça
+tudo"), sem conteúdo novo e sem versão web: mesmos 9 mapas, 13
+naves, 19 tropas, 17 skins, 7 chefes e modos. Progresso salvo
+preservado e compatível.
+
+### 1. Alertas e leitura da batalha
+- **Base sob ataque**: aviso vermelho pulsante no topo, som
+  discreto de alerta, anel pulsante com "!" no mini-mapa e
+  **seta na borda da tela** apontando a base ameaçada fora da
+  vista (com distância). Setas também para o **chefe** vivo e
+  para a **bandeira** inimiga.
+- **Barra do chefe maior**, com HP em números e porcentagem.
+- Placar de bases com **▲/▼ e cor** mostrando quem está vencendo.
+
+### 2. Loja e hangar mais claros
+- Botão **⇄** em cada cartão de nave/tropa: marque 2 itens e
+  compare **lado a lado**, verde no que é melhor, vermelho no
+  que é pior (vale na loja e no hangar).
+- Cartão da nave mostra a **diferença vs a equipada** (vida,
+  dano, velocidade em %); tropa mostra **força estimada** vs a
+  média do deck atual.
+- **Ordenação** (padrão, preço menor/maior, força) e **filtro**
+  (todos, possuídos, não possuídos) na loja.
+
+### 3. Progresso e recordes
+- Nova tela **PROGRESSO E RECORDES** no menu: patente e XP com
+  barra, totais, recordes de cada modo (Sobrevivência, Defesa
+  1P/2P, Boss Rush, torneios) e as **5 conquistas mais perto
+  de completar**, com progresso. Estatísticas e Conquistas
+  continuam existindo.
+
+### 4. Acessibilidade e conforto (OPÇÕES)
+- **Reduzir tremida** da câmera e **reduzir clarões** (explosão,
+  impacto, relâmpago).
+- **Texto maior** na interface (tema global + títulos).
+- **Alto contraste**: energia em cores puras, barras de HP com
+  moldura branca e cores por faixa, placar/alerta mais fortes.
+- Padrões desligados: quem não mexer não percebe mudança.
+
+### 5. Salvamento seguro
+- **Backups datados rotativos** em `user://backups/` (mantém os
+  5 mais novos), além da cópia `.bak` da v19.
+- **Exportar save** para `airmech3d_save.txt` (texto com soma de
+  verificação) e **importar** com validação e confirmação em
+  dois cliques — arquivo inválido é recusado sem tocar no
+  progresso, e importar guarda backup do atual antes.
+- **Recuperação automática**: se o save principal corromper,
+  tenta o `.bak` e depois o backup datado mais novo.
 
 ## Novidades da v20 (local — ainda não enviado)
 

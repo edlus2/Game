@@ -69,6 +69,17 @@ var ultimo_modo_chave: String = ""
 # v20 (tutorial): dicas contextuais nas primeiras batalhas,
 # ligadas por padrão e desligáveis em OPÇÕES (persistido).
 var dicas_batalha: bool = true
+# Acessibilidade e conforto (v21): padrões = comportamento atual.
+var acess_reduzir_tremida: bool = false
+var acess_reduzir_claroes: bool = false
+var acess_texto_grande: bool = false
+var acess_alto_contraste: bool = false
+# Salvamento seguro (v21): backups datados rotativos + exportar.
+const PASTA_BACKUPS := "user://backups"
+const MAX_BACKUPS := 5
+const CAMINHO_EXPORTAR := "user://airmech3d_save.txt"
+var ultimo_recuperado_de: String = "" # De onde o save foi recuperado.
+var _ultimo_backup_msec: int = 0
 var desbloqueou_mapa: String = ""
 # Dificuldade da IA (v3): "facil" | "normal" | "dificil" (persistida).
 var dificuldade: String = "normal"
@@ -441,11 +452,25 @@ func _adicionar_acao(nome: String, teclas: Array) -> void:
 
 func _carregar_config() -> void:
 	var cfg := ConfigFile.new()
-	# v19: se o save principal estiver corrompido/ilegível, tenta o
-	# backup automático da gravação anterior antes de desistir.
-	var carregou := cfg.load(CONFIG_PATH) == OK
+	# v19/v21: recuperação automática em cadeia — save principal,
+	# cópia .bak da gravação anterior e, por fim, o backup datado
+	# rotativo mais novo que ainda abrir. Só desiste (progresso
+	# zerado) se nenhum dos três estiver legível.
+	ultimo_recuperado_de = ""
+	# Um arquivo corrompido pode "carregar" vazio (lixo sem "=" o
+	# ConfigFile aceita com zero seções): só vale se tiver a seção
+	# de progresso, que todo save de verdade tem.
+	var carregou := cfg.load(CONFIG_PATH) == OK and cfg.has_section("progresso")
 	if not carregou and FileAccess.file_exists(CONFIG_PATH + ".bak"):
-		carregou = cfg.load(CONFIG_PATH + ".bak") == OK
+		carregou = cfg.load(CONFIG_PATH + ".bak") == OK and cfg.has_section("progresso")
+		if carregou:
+			ultimo_recuperado_de = CONFIG_PATH + ".bak"
+	if not carregou:
+		for caminho_backup in _backups_existentes():
+			if cfg.load(caminho_backup) == OK and cfg.has_section("progresso"):
+				carregou = true
+				ultimo_recuperado_de = caminho_backup
+				break
 	if carregou:
 		volume = float(cfg.get_value("audio", "volume", 0.8))
 		volume_musica = float(cfg.get_value("audio", "volume_musica", 0.8))
@@ -461,6 +486,10 @@ func _carregar_config() -> void:
 			ultima_aba_loja = "nave"
 		ultimo_modo_chave = String(cfg.get_value("interface", "ultimo_modo", ""))
 		dicas_batalha = bool(cfg.get_value("interface", "dicas_batalha", true))
+		acess_reduzir_tremida = bool(cfg.get_value("acessibilidade", "reduzir_tremida", false))
+		acess_reduzir_claroes = bool(cfg.get_value("acessibilidade", "reduzir_claroes", false))
+		acess_texto_grande = bool(cfg.get_value("acessibilidade", "texto_grande", false))
+		acess_alto_contraste = bool(cfg.get_value("acessibilidade", "alto_contraste", false))
 		moedas = int(cfg.get_value("progresso", "moedas", 0))
 		mapas_desbloqueados = Array(cfg.get_value("progresso", "mapas", ["mapa1"]), TYPE_STRING, "", null)
 		naves_possuidas = Array(cfg.get_value("progresso", "naves", ["falcao"]), TYPE_STRING, "", null)
@@ -552,6 +581,7 @@ func _carregar_config() -> void:
 	verificar_conquistas()
 	# Bônus de lançamento da v2: 150 moedas uma única vez, na primeira
 	# abertura após a atualização (não inventa moedas de partidas antigas).
+	aplicar_acessibilidade()
 	if not bonus_v2_recebido:
 		moedas += BONUS_V2
 		bonus_v2_recebido = true
@@ -652,6 +682,10 @@ func salvar_config() -> void:
 	cfg.set_value("interface", "ultima_aba_loja", ultima_aba_loja)
 	cfg.set_value("interface", "ultimo_modo", ultimo_modo_chave)
 	cfg.set_value("interface", "dicas_batalha", dicas_batalha)
+	cfg.set_value("acessibilidade", "reduzir_tremida", acess_reduzir_tremida)
+	cfg.set_value("acessibilidade", "reduzir_claroes", acess_reduzir_claroes)
+	cfg.set_value("acessibilidade", "texto_grande", acess_texto_grande)
+	cfg.set_value("acessibilidade", "alto_contraste", acess_alto_contraste)
 	cfg.set_value("progresso", "moedas", moedas)
 	cfg.set_value("progresso", "mapas", mapas_desbloqueados)
 	cfg.set_value("progresso", "naves", naves_possuidas)
@@ -705,6 +739,10 @@ func salvar_config() -> void:
 			if bak != null:
 				bak.store_buffer(antigo)
 				bak.close()
+	# v21: além do .bak, mantém cópias datadas rotativas (no
+	# máximo 1 por minuto nas gravações comuns, para não encher
+	# a pasta; forçado na exportação/importação).
+	fazer_backup_rotativo()
 	cfg.save(CONFIG_PATH)
 
 ## v19 (qualidade de vida): lembra o último modo escolhido na tela
@@ -1541,6 +1579,11 @@ func redefinir_progresso() -> void:
 	fim_por_colina = false
 	ultima_aba_loja = "nave"
 	ultimo_modo_chave = ""
+	acess_reduzir_tremida = false
+	acess_reduzir_claroes = false
+	acess_texto_grande = false
+	acess_alto_contraste = false
+	aplicar_acessibilidade()
 	detalhe_recompensa = []
 	detalhe_xp = ""
 	_fila_avisos.clear()
@@ -1924,3 +1967,168 @@ func terminar(resultado: String) -> void:
 	moedas_mudaram.emit(moedas)
 	estado = Estado.VITORIA if vitoria else Estado.DERROTA
 	partida_terminou.emit(resultado)
+
+
+## --- Acessibilidade e conforto (v21) ---
+
+## Fator da tremida de câmera: reduzida vira um tremor leve.
+func fator_tremida() -> float:
+	return 0.25 if acess_reduzir_tremida else 1.0
+
+## Fator dos clarões (explosão, impacto, relâmpago): reduzidos
+## ficam suaves, sem apagar o efeito.
+func fator_clarao() -> float:
+	return 0.3 if acess_reduzir_claroes else 1.0
+
+## Aplica a escala de texto da interface (tema global + títulos).
+## Quem não liga a opção não percebe mudança nenhuma.
+func aplicar_acessibilidade() -> void:
+	EstiloVisual.escala_texto = 1.18 if acess_texto_grande else 1.0
+	if is_inside_tree() and get_tree() != null and get_tree().root != null:
+		get_tree().root.theme = EstiloVisual.criar_tema_global()
+
+## --- Progresso e recordes (v21) ---
+
+## Progresso de uma conquista: {atual, meta, fracao, desbloqueada}.
+func progresso_conquista(id: String) -> Dictionary:
+	if not Dados.CONQUISTAS.has(id):
+		return {"atual": 0, "meta": 1, "fracao": 0.0, "desbloqueada": false}
+	var d: Dictionary = Dados.CONQUISTAS[id]
+	var meta := maxi(1, int(d["meta"]))
+	var atual := _valor_conquista(String(d["tipo"]), String(d["chave"]))
+	return {"atual": atual, "meta": meta,
+		"fracao": clampf(float(atual) / float(meta), 0.0, 1.0),
+		"desbloqueada": conquistas_desbloqueadas.has(id)}
+
+## As conquistas trancadas mais perto de completar (maior fração
+## primeiro; empate fica com a de menor meta, que é a mais rápida).
+func conquistas_quase_prontas(quantas: int = 5) -> Array:
+	var lista: Array = []
+	for id in Dados.ORDEM_CONQUISTAS:
+		if conquistas_desbloqueadas.has(id):
+			continue
+		var p := progresso_conquista(id)
+		lista.append({"id": id, "atual": int(p["atual"]), "meta": int(p["meta"]), "fracao": float(p["fracao"])})
+	lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if not is_equal_approx(float(a["fracao"]), float(b["fracao"])):
+			return float(a["fracao"]) > float(b["fracao"])
+		return int(a["meta"]) < int(b["meta"]))
+	return lista.slice(0, maxi(0, quantas))
+
+## --- Salvamento seguro (v21) ---
+
+## Caminhos dos backups datados existentes, do mais novo ao mais
+## velho (o nome carrega data/hora, então ordenar basta).
+func _backups_existentes() -> Array[String]:
+	var lista: Array[String] = []
+	var dir := DirAccess.open(PASTA_BACKUPS)
+	if dir == null:
+		return lista
+	for nome in dir.get_files():
+		if nome.begins_with("airmech3d_config_") and nome.ends_with(".cfg"):
+			lista.append(PASTA_BACKUPS + "/" + nome)
+	lista.sort()
+	lista.reverse()
+	return lista
+
+## Cópia datada do save atual em user://backups/, mantendo só as
+## MAX_BACKUPS mais novas. Nas gravações comuns roda no máximo
+## 1x/minuto; com forcar=true grava na hora (exportar/importar).
+func fazer_backup_rotativo(forcar: bool = false) -> String:
+	if not FileAccess.file_exists(CONFIG_PATH):
+		return ""
+	var agora := Time.get_ticks_msec()
+	if not forcar and _ultimo_backup_msec > 0 and agora - _ultimo_backup_msec < 60000:
+		return ""
+	_ultimo_backup_msec = agora
+	DirAccess.make_dir_recursive_absolute(PASTA_BACKUPS)
+	var dt := Time.get_datetime_dict_from_system()
+	var nome := "airmech3d_config_%04d%02d%02d_%02d%02d%02d.cfg" % [int(dt["year"]), int(dt["month"]), int(dt["day"]), int(dt["hour"]), int(dt["minute"]), int(dt["second"])]
+	var destino := PASTA_BACKUPS + "/" + nome
+	var bytes := FileAccess.get_file_as_bytes(CONFIG_PATH)
+	if bytes.is_empty():
+		return ""
+	var arq := FileAccess.open(destino, FileAccess.WRITE)
+	if arq == null:
+		return ""
+	arq.store_buffer(bytes)
+	arq.close()
+	# Rotação: apaga os mais velhos além do limite.
+	var existentes := _backups_existentes()
+	for i in range(MAX_BACKUPS, existentes.size()):
+		DirAccess.remove_absolute(existentes[i])
+	return destino
+
+## Exporta o progresso para um arquivo de texto que dá para
+## guardar ou levar para outro PC: cabeçalho + soma de verificação
+## (MD5) + o conteúdo do save. Devolve o caminho ou "" em erro.
+func exportar_save(caminho: String = CAMINHO_EXPORTAR) -> String:
+	salvar_config()
+	fazer_backup_rotativo(true)
+	if not FileAccess.file_exists(CONFIG_PATH):
+		return ""
+	var conteudo := FileAccess.get_file_as_string(CONFIG_PATH)
+	if conteudo.is_empty():
+		return ""
+	var texto := "AIRMECH3D_SAVE_V1\nchecksum=%s\n\n%s" % [conteudo.md5_text(), conteudo]
+	var arq := FileAccess.open(caminho, FileAccess.WRITE)
+	if arq == null:
+		return ""
+	arq.store_string(texto)
+	arq.close()
+	return caminho
+
+## Valida o texto de um save exportado sem tocar no progresso:
+## cabeçalho certo, soma de verificação batendo e conteúdo que o
+## ConfigFile consegue ler com as seções esperadas.
+func validar_save_texto(texto: String) -> Dictionary:
+	var linhas := texto.split("\n")
+	if linhas.size() < 4 or linhas[0].strip_edges() != "AIRMECH3D_SAVE_V1":
+		return {"ok": false, "erro": "não é um save do AirMech 3D"}
+	var checksum := ""
+	var inicio := -1
+	for i in range(1, mini(linhas.size(), 6)):
+		var linha := linhas[i].strip_edges()
+		if linha.begins_with("checksum="):
+			checksum = linha.trim_prefix("checksum=").strip_edges()
+		elif linha == "":
+			inicio = i + 1
+			break
+	if checksum == "" or inicio < 0:
+		return {"ok": false, "erro": "save incompleto (sem soma de verificação)"}
+	var conteudo := "\n".join(linhas.slice(inicio))
+	if conteudo.md5_text() != checksum:
+		return {"ok": false, "erro": "save corrompido (a soma de verificação não bate)"}
+	var cfg := ConfigFile.new()
+	if cfg.parse(conteudo) != OK or not cfg.has_section("progresso"):
+		return {"ok": false, "erro": "conteúdo do save ilegível"}
+	return {"ok": true, "erro": "", "conteudo": conteudo}
+
+## Importa um save exportado: valida antes, guarda backup do
+## progresso atual e só então sobrescreve e recarrega tudo.
+## Arquivo inválido não muda nada. {ok, erro}
+func importar_save(caminho: String = CAMINHO_EXPORTAR) -> Dictionary:
+	if not FileAccess.file_exists(caminho):
+		return {"ok": false, "erro": "arquivo não encontrado: " + caminho}
+	var validacao := validar_save_texto(FileAccess.get_file_as_string(caminho))
+	if not bool(validacao.get("ok", false)):
+		return {"ok": false, "erro": String(validacao.get("erro", "save inválido"))}
+	# Rede de segurança: o progresso atual vira backup datado e .bak.
+	fazer_backup_rotativo(true)
+	if FileAccess.file_exists(CONFIG_PATH):
+		var atual := FileAccess.get_file_as_bytes(CONFIG_PATH)
+		if not atual.is_empty():
+			var bak := FileAccess.open(CONFIG_PATH + ".bak", FileAccess.WRITE)
+			if bak != null:
+				bak.store_buffer(atual)
+				bak.close()
+	var arq := FileAccess.open(CONFIG_PATH, FileAccess.WRITE)
+	if arq == null:
+		return {"ok": false, "erro": "não foi possível gravar o save"}
+	arq.store_string(String(validacao["conteudo"]))
+	arq.close()
+	_carregar_config()
+	aplicar_controles()
+	aplicar_volume()
+	aplicar_qualidade()
+	return {"ok": true, "erro": ""}

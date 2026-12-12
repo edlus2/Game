@@ -92,6 +92,8 @@ func _ready() -> void:
 	# Elite e clangor metálico da blindagem da Muralha Móvel.
 	_streams["tiro_elite"] = _gerar_tom([1480.0, 920.0, 480.0], 0.22, 0.8, true)
 	_streams["blindagem"] = _gerar_tom([1240.0, 830.0, 1240.0], 0.18, 0.48, true)
+	# Alerta de base sob ataque (v21): dois bipes curtos e discretos.
+	_streams["alerta"] = _gerar_tom([1046.0, 784.0, 1046.0], 0.32, 0.42, false)
 	aplicar_volumes()
 
 ## Volumes separados (v7): música e efeitos com volume próprio

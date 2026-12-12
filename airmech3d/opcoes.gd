@@ -20,6 +20,10 @@ var _botoes_teclas: Dictionary = {}
 var _s_musica: HSlider
 var _s_efeitos: HSlider
 var _b_qualidade: OptionButton
+var _botoes_acess: Dictionary = {}
+var _rotulo_save: Label = null
+var _confirmar_importar := false
+var _botao_importar: Button = null
 
 func _ready() -> void:
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
@@ -154,6 +158,58 @@ func _ready() -> void:
 	b_dicas.text = "LIGADAS" if Jogo.dicas_batalha else "DESLIGADAS"
 	b_dicas.pressed.connect(_ao_dicas.bind(b_dicas))
 	h_dicas.add_child(b_dicas)
+	# Acessibilidade e conforto (v21): tremida, clarões, texto
+	# maior e alto contraste. Padrões = comportamento de sempre.
+	conteudo.add_child(EstiloVisual.cabecalho_secao("ACESSIBILIDADE E CONFORTO", 15))
+	for par_acess in [["reduzir_tremida", "Reduzir tremida da câmera"], ["reduzir_claroes", "Reduzir clarões e efeitos fortes"], ["texto_grande", "Texto maior na interface"], ["alto_contraste", "Cores de alto contraste"]]:
+		var chave_acess := String(par_acess[0])
+		var h_acess := HBoxContainer.new()
+		h_acess.alignment = BoxContainer.ALIGNMENT_CENTER
+		h_acess.add_theme_constant_override("separation", 12)
+		conteudo.add_child(h_acess)
+		var l_acess := Label.new()
+		l_acess.text = String(par_acess[1])
+		l_acess.custom_minimum_size = Vector2(280, 0)
+		l_acess.add_theme_font_size_override("font_size", 17)
+		h_acess.add_child(l_acess)
+		var b_acess := Button.new()
+		b_acess.name = "BotaoAcess_" + chave_acess
+		b_acess.custom_minimum_size = Vector2(150, 30)
+		b_acess.add_theme_font_size_override("font_size", 17)
+		b_acess.text = "LIGADO" if _acess_valor(chave_acess) else "DESLIGADO"
+		b_acess.pressed.connect(_ao_acessibilidade.bind(chave_acess))
+		h_acess.add_child(b_acess)
+		_botoes_acess[chave_acess] = b_acess
+	# Salvamento seguro (v21): exportar/importar o progresso num
+	# arquivo de texto, com confirmação antes de sobrescrever.
+	conteudo.add_child(EstiloVisual.cabecalho_secao("SALVAMENTO SEGURO", 15))
+	var h_save := HBoxContainer.new()
+	h_save.alignment = BoxContainer.ALIGNMENT_CENTER
+	h_save.add_theme_constant_override("separation", 12)
+	conteudo.add_child(h_save)
+	var b_exportar := Button.new()
+	b_exportar.name = "BotaoExportarSave"
+	b_exportar.text = "EXPORTAR SAVE"
+	b_exportar.custom_minimum_size = Vector2(210, 38)
+	b_exportar.add_theme_font_size_override("font_size", 16)
+	b_exportar.pressed.connect(_ao_exportar_save)
+	h_save.add_child(b_exportar)
+	_botao_importar = Button.new()
+	_botao_importar.name = "BotaoImportarSave"
+	_botao_importar.text = "IMPORTAR SAVE"
+	_botao_importar.custom_minimum_size = Vector2(210, 38)
+	_botao_importar.add_theme_font_size_override("font_size", 16)
+	EstiloVisual.aplicar_variante(_botao_importar, "perigo")
+	_botao_importar.pressed.connect(_ao_importar_save)
+	h_save.add_child(_botao_importar)
+	_rotulo_save = Label.new()
+	_rotulo_save.name = "RotuloSaveV21"
+	_rotulo_save.text = "Exporta para airmech3d_save.txt (pasta do jogo). Importar guarda backup do atual."
+	_rotulo_save.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_save.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rotulo_save.add_theme_font_size_override("font_size", 13)
+	_rotulo_save.add_theme_color_override("font_color", EstiloVisual.COR_TEXTO_SEC)
+	conteudo.add_child(_rotulo_save)
 	var nota := Label.new()
 	nota.text = "Baixa: sem partículas do clima, sem sombras e menos decorações."
 	nota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -251,3 +307,66 @@ func _ao_restaurar() -> void:
 func _ao_voltar() -> void:
 	Sons.tocar("clique")
 	get_tree().change_scene_to_file("res://menu.tscn")
+
+
+## --- Acessibilidade e salvamento seguro (v21) ---
+
+func _acess_valor(chave: String) -> bool:
+	match chave:
+		"reduzir_tremida":
+			return Jogo.acess_reduzir_tremida
+		"reduzir_claroes":
+			return Jogo.acess_reduzir_claroes
+		"texto_grande":
+			return Jogo.acess_texto_grande
+		"alto_contraste":
+			return Jogo.acess_alto_contraste
+	return false
+
+func _ao_acessibilidade(chave: String) -> void:
+	match chave:
+		"reduzir_tremida":
+			Jogo.acess_reduzir_tremida = not Jogo.acess_reduzir_tremida
+		"reduzir_claroes":
+			Jogo.acess_reduzir_claroes = not Jogo.acess_reduzir_claroes
+		"texto_grande":
+			Jogo.acess_texto_grande = not Jogo.acess_texto_grande
+		"alto_contraste":
+			Jogo.acess_alto_contraste = not Jogo.acess_alto_contraste
+	Jogo.aplicar_acessibilidade()
+	Jogo.salvar_config()
+	var b := _botoes_acess.get(chave) as Button
+	if b != null:
+		b.text = "LIGADO" if _acess_valor(chave) else "DESLIGADO"
+	Sons.tocar("clique")
+
+func _ao_exportar_save() -> void:
+	var caminho := Jogo.exportar_save()
+	if caminho != "":
+		_rotulo_save.text = "✓ Save exportado: %s — guarde esse arquivo onde quiser." % caminho
+		Sons.tocar("comprar")
+	else:
+		_rotulo_save.text = "✗ Não foi possível exportar o save."
+		Sons.tocar("erro")
+
+## Importar pede confirmação em dois cliques (sobrescreve o
+## progresso atual — mas antes guarda backup datado dele).
+func _ao_importar_save() -> void:
+	if not _confirmar_importar:
+		_confirmar_importar = true
+		_botao_importar.text = "CONFIRMAR IMPORTAÇÃO?"
+		_rotulo_save.text = "Isso substitui o progresso atual pelo do arquivo airmech3d_save.txt (backup do atual é guardado). Clique de novo para confirmar."
+		Sons.tocar("clique")
+		return
+	_confirmar_importar = false
+	_botao_importar.text = "IMPORTAR SAVE"
+	var resultado := Jogo.importar_save()
+	if bool(resultado.get("ok", false)):
+		_rotulo_save.text = "✓ Save importado! Progresso restaurado (backup do anterior guardado)."
+		Sons.tocar("comprar")
+		# Reflete os valores importados nos botões de acessibilidade.
+		for chave in _botoes_acess.keys():
+			(_botoes_acess[chave] as Button).text = "LIGADO" if _acess_valor(chave) else "DESLIGADO"
+	else:
+		_rotulo_save.text = "✗ Importação recusada: %s. Nada foi alterado." % String(resultado.get("erro", "erro"))
+		Sons.tocar("erro")

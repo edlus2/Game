@@ -77,7 +77,7 @@ func _construir_ui() -> void:
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(centro)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 9)
+	v.add_theme_constant_override("separation", 7)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	centro.add_child(v)
 	# Título com presença (v18): maior, espaçado e com linha decorativa.
@@ -110,6 +110,7 @@ func _construir_ui() -> void:
 		["HANGAR / TROPAS", _ao_hangar, "hangar", "secundario"],
 		["LOJA", _ao_loja, "loja", "secundario"],
 		["COMO JOGAR", _ao_tutorial, "tutorial", "secundario"],
+		["PROGRESSO E RECORDES", _ao_progresso, "conquistas", "secundario"],
 		["ESTATÍSTICAS", _ao_estatisticas, "estatisticas", "secundario"],
 		["CONQUISTAS", _ao_conquistas, "conquistas", "secundario"],
 		["OPÇÕES", _ao_opcoes, "opcoes", "secundario"],
@@ -120,7 +121,7 @@ func _construir_ui() -> void:
 		var b := Button.new()
 		var principal := String(par[0]) == "JOGAR"
 		b.text = String(par[0])
-		b.custom_minimum_size = Vector2(392, 56) if principal else Vector2(360, 44)
+		b.custom_minimum_size = Vector2(392, 54) if principal else Vector2(360, 40)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.add_theme_font_override("font", EstiloVisual.fonte_espacada(1))
 		b.add_theme_font_size_override("font_size", 24 if principal else 19)
@@ -138,7 +139,7 @@ func _construir_ui() -> void:
 	_construir_perfil(ui)
 	# Rodapé discreto no centro inferior, entre os painéis dos cantos.
 	var rodape := Label.new()
-	rodape.text = "v20  •  Godot 4.6  •  RTS / Tower Offense 3D"
+	rodape.text = "v21  •  Godot 4.6  •  RTS / Tower Offense 3D"
 	rodape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rodape.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	rodape.offset_left = -220
@@ -312,6 +313,10 @@ func _ao_loja() -> void:
 func _ao_tutorial() -> void:
 	Sons.tocar("clique")
 	get_tree().change_scene_to_file("res://tutorial.tscn")
+
+func _ao_progresso() -> void:
+	Sons.tocar("clique")
+	get_tree().change_scene_to_file("res://progresso.tscn")
 
 func _ao_estatisticas() -> void:
 	Sons.tocar("clique")

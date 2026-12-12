@@ -33,6 +33,20 @@ class Minimapa extends Control:
 			draw_arc(centro_base, 8.0, 0.0, TAU, 24, Dados.CORES_DONO[b.dono], 2.0, true)
 			draw_circle(centro_base, 5.5, Dados.CORES_DONO[b.dono])
 			draw_circle(centro_base, 2.0, Color.WHITE)
+		# Alertas (v21): anel vermelho pulsante + "!" na base do
+		# jogador sob ataque e losango roxo no chefe vivo.
+		var pulso := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
+		for b in batalha.bases_jogador_ameacadas:
+			if b == null or not is_instance_valid(b):
+				continue
+			var centro_alerta := _para_mapa(b.global_position)
+			draw_arc(centro_alerta, 11.0 + 3.0 * pulso, 0.0, TAU, 28, Color(1.0, 0.16, 0.10, 0.55 + 0.45 * pulso), 3.0, true)
+			draw_string(ThemeDB.fallback_font, centro_alerta + Vector2(-2, -12), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1.0, 0.25, 0.15))
+		var chefe_mapa: Nave = batalha.chefe
+		if chefe_mapa != null and is_instance_valid(chefe_mapa) and not chefe_mapa.esta_morto():
+			var pos_chefe := _para_mapa(chefe_mapa.global_position)
+			draw_colored_polygon(PackedVector2Array([pos_chefe + Vector2(0, -8), pos_chefe + Vector2(6, 0), pos_chefe + Vector2(0, 8), pos_chefe + Vector2(-6, 0)]), Color(0.85, 0.25, 1.0))
+			draw_arc(pos_chefe, 10.0, 0.0, TAU, 24, Color(0.85, 0.25, 1.0, 0.7), 2.0, true)
 		for u in batalha.todas_unidades():
 			if u == null or not is_instance_valid(u):
 				continue
@@ -89,6 +103,12 @@ var _minimapa: Minimapa
 var _tempo_hud := 1.0
 var _tempo_minimapa := 1.0
 var _confirmar_sair := false
+# Alertas e leitura da batalha (v21).
+var _rotulo_alerta: Label = null
+var _alerta_ativo := false
+var _alerta_som_tempo := 0.0
+var _setas_objetivo: Array[Label] = []
+var _rotulo_chefe_hp: Label = null
 var _botao_sair_pausa: Button = null
 
 func setup(ref: Batalha) -> void:
@@ -104,6 +124,7 @@ func setup(ref: Batalha) -> void:
 	_construir_minimapa()
 	_construir_rotulo_captura()
 	_construir_rotulo_onda()
+	_construir_alerta()
 	_construir_pausa()
 	_aplicar_tema_v13(self)
 
@@ -152,9 +173,15 @@ func _construir_topo() -> void:
 	_barra_energia = EstiloVisual.BarraGradiente.new()
 	_barra_energia.name = "BarraEnergiaGradienteV14"
 	_barra_energia.custom_minimum_size = Vector2(240, 26)
-	_barra_energia.cor_inicio = Color(1.0, 0.45, 0.08)
-	_barra_energia.cor_meio = Color(1.0, 0.80, 0.15)
-	_barra_energia.cor_fim = Color(0.45, 1.0, 0.35)
+	if Jogo.acess_alto_contraste:
+		# v21: energia em cores puras, para ler de longe.
+		_barra_energia.cor_inicio = Color(1.0, 0.25, 0.0)
+		_barra_energia.cor_meio = Color(1.0, 0.90, 0.0)
+		_barra_energia.cor_fim = Color(0.0, 1.0, 0.30)
+	else:
+		_barra_energia.cor_inicio = Color(1.0, 0.45, 0.08)
+		_barra_energia.cor_meio = Color(1.0, 0.80, 0.15)
+		_barra_energia.cor_fim = Color(0.45, 1.0, 0.35)
 	_barra_energia.pulsar_cheia = true
 	_barra_energia.set_meta("degrade", true)
 	_barra_energia.set_meta("pulsa_cheia", true)
@@ -162,7 +189,7 @@ func _construir_topo() -> void:
 	h.add_child(_barra_energia)
 	_rotulo_energia = Label.new()
 	_rotulo_energia.text = str(int(Jogo.energia))
-	_rotulo_energia.add_theme_font_size_override("font_size", 18)
+	_rotulo_energia.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(18))
 	h.add_child(_rotulo_energia)
 	# Versus (v7): a energia do P2 aparece ao lado da do P1.
 	if Jogo.versus:
@@ -174,7 +201,7 @@ func _construir_topo() -> void:
 		h.add_child(_rotulo_energia_p2)
 	_rotulo_bases = Label.new()
 	_rotulo_bases.text = "BASES  1 x 1"
-	_rotulo_bases.add_theme_font_size_override("font_size", 18)
+	_rotulo_bases.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(18))
 	h.add_child(_rotulo_bases)
 	_rotulo_dificuldade = Label.new()
 	_rotulo_dificuldade.text = Jogo.nome_dificuldade().to_upper()
@@ -279,10 +306,11 @@ func _construir_poderes() -> void:
 func _construir_barra_chefe() -> void:
 	_painel_chefe = PanelContainer.new()
 	_painel_chefe.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_painel_chefe.offset_left = -240
-	_painel_chefe.offset_right = 240
-	_painel_chefe.offset_top = 56
-	_painel_chefe.offset_bottom = 104
+	# v21: barra do chefe maior e mais clara, com HP em números.
+	_painel_chefe.offset_left = -310
+	_painel_chefe.offset_right = 310
+	_painel_chefe.offset_top = 54
+	_painel_chefe.offset_bottom = 154
 	_painel_chefe.visible = false
 	add_child(_painel_chefe)
 	var v := VBoxContainer.new()
@@ -303,26 +331,32 @@ func _construir_barra_chefe() -> void:
 	rot.name = "RotuloChefe"
 	rot.text = "☠  DESTRUIDOR"
 	rot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rot.add_theme_font_size_override("font_size", 16)
+	rot.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(18))
 	rot.add_theme_color_override("font_color", Color(1.0, 0.45, 0.3))
 	linha_chefe.add_child(rot)
 	_rotulo_chefe = rot
 	_barra_chefe = EstiloVisual.BarraGradiente.new()
 	_barra_chefe.name = "BarraChefeGradienteV14"
-	_barra_chefe.custom_minimum_size = Vector2(440, 16)
+	_barra_chefe.custom_minimum_size = Vector2(580, 22)
 	_barra_chefe.cor_inicio = Color(0.55, 0.05, 0.18)
 	_barra_chefe.cor_meio = Color(0.92, 0.16, 0.24)
 	_barra_chefe.cor_fim = Color(1.0, 0.52, 0.18)
 	_barra_chefe.set_meta("degrade", true)
 	_barra_chefe.definir(100.0, 100.0)
 	v.add_child(_barra_chefe)
+	_rotulo_chefe_hp = Label.new()
+	_rotulo_chefe_hp.name = "RotuloChefeHpV21"
+	_rotulo_chefe_hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_chefe_hp.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(14))
+	_rotulo_chefe_hp.add_theme_color_override("font_color", Color(1.0, 0.80, 0.65))
+	v.add_child(_rotulo_chefe_hp)
 
 ## Dicas da primeira batalha (v5): texto pequeno no topo, que some sozinho.
 func _construir_dica() -> void:
 	_rotulo_dica = Label.new()
 	_rotulo_dica.name = "RotuloDica"
 	_rotulo_dica.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_rotulo_dica.offset_top = 118
+	_rotulo_dica.offset_top = 232
 	_rotulo_dica.offset_left = -400
 	_rotulo_dica.offset_right = 400
 	_rotulo_dica.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -480,7 +514,7 @@ func _construir_rotulo_captura() -> void:
 func _construir_rotulo_onda() -> void:
 	_rotulo_onda = Label.new()
 	_rotulo_onda.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_rotulo_onda.offset_top = 106
+	_rotulo_onda.offset_top = 160
 	_rotulo_onda.offset_left = -260
 	_rotulo_onda.offset_right = 260
 	_rotulo_onda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -558,7 +592,18 @@ func atualizar() -> void:
 	if _tempo_hud < 0.1:
 		return
 	_tempo_hud = 0.0
-	_rotulo_bases.text = "BASES  %d x %d" % [Jogo.bases_jogador, Jogo.bases_inimigo]
+	# Leitura rápida de quem está vencendo (v21): seta e cor no
+	# placar de bases, sem acrescentar elemento novo ao HUD.
+	if Jogo.bases_jogador > Jogo.bases_inimigo:
+		_rotulo_bases.text = "BASES  %d x %d  ▲" % [Jogo.bases_jogador, Jogo.bases_inimigo]
+		_rotulo_bases.add_theme_color_override("font_color", Color(0.25, 1.0, 0.40) if Jogo.acess_alto_contraste else Color(0.55, 0.95, 0.60))
+	elif Jogo.bases_jogador < Jogo.bases_inimigo:
+		_rotulo_bases.text = "BASES  %d x %d  ▼" % [Jogo.bases_jogador, Jogo.bases_inimigo]
+		_rotulo_bases.add_theme_color_override("font_color", Color(1.0, 0.20, 0.12) if Jogo.acess_alto_contraste else Color(1.0, 0.55, 0.45))
+	else:
+		_rotulo_bases.text = "BASES  %d x %d" % [Jogo.bases_jogador, Jogo.bases_inimigo]
+		_rotulo_bases.add_theme_color_override("font_color", Color.WHITE)
+	_atualizar_alerta()
 	for i in range(_cartoes.size()):
 		if i >= Jogo.deck.size():
 			continue
@@ -651,6 +696,8 @@ func atualizar() -> void:
 			if _rotulo_chefe != null:
 				_rotulo_chefe.text = "☠  " + String(c.chefe_nome).to_upper()
 			_barra_chefe.definir(c.hp, c.hp_max)
+			if _rotulo_chefe_hp != null:
+				_rotulo_chefe_hp.text = "HP %d / %d  (%d%%)" % [maxi(0, int(ceil(c.hp))), int(c.hp_max), int(round(100.0 * clampf(c.hp / maxf(1.0, c.hp_max), 0.0, 1.0)))]
 		else:
 			_painel_chefe.visible = false
 	# Rei da Colina (v8): tempo acumulado de cada lado.
@@ -721,6 +768,97 @@ func atualizar() -> void:
 			_rotulo_onda.visible = false
 			if _rotulo_bandeira != null:
 				_rotulo_bandeira.visible = false
+
+## Alerta de base sob ataque + setas de objetivo (v21): aviso
+## vermelho pulsante no topo (com som discreto), e setas nas
+## bordas apontando o que está fora da vista — base ameaçada,
+## chefe vivo e bandeira inimiga.
+func _construir_alerta() -> void:
+	_rotulo_alerta = Label.new()
+	_rotulo_alerta.name = "RotuloAlertaBaseV21"
+	_rotulo_alerta.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_rotulo_alerta.offset_top = 196
+	_rotulo_alerta.offset_left = -300
+	_rotulo_alerta.offset_right = 300
+	_rotulo_alerta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_alerta.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(21))
+	_rotulo_alerta.add_theme_color_override("font_color", Color(1.0, 0.30, 0.20) if not Jogo.acess_alto_contraste else Color(1.0, 0.15, 0.05))
+	_rotulo_alerta.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	_rotulo_alerta.add_theme_constant_override("shadow_offset_x", 2)
+	_rotulo_alerta.add_theme_constant_override("shadow_offset_y", 2)
+	_rotulo_alerta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rotulo_alerta.visible = false
+	EstiloVisual.rotulo_pilula(_rotulo_alerta)
+	add_child(_rotulo_alerta)
+	for i in range(4):
+		var seta := Label.new()
+		seta.name = "SetaObjetivoV21_%d" % i
+		seta.add_theme_font_size_override("font_size", EstiloVisual.tamanho_texto(16))
+		seta.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+		seta.add_theme_constant_override("shadow_offset_x", 2)
+		seta.add_theme_constant_override("shadow_offset_y", 2)
+		seta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		seta.visible = false
+		EstiloVisual.rotulo_pilula(seta)
+		add_child(seta)
+		_setas_objetivo.append(seta)
+
+func _atualizar_alerta() -> void:
+	if batalha == null or _rotulo_alerta == null:
+		return
+	var ameacadas: Array = batalha.bases_jogador_ameacadas
+	var ativo := not ameacadas.is_empty()
+	_rotulo_alerta.visible = ativo
+	if ativo:
+		_rotulo_alerta.text = "⚠ BASE SOB ATAQUE!" if ameacadas.size() == 1 else "⚠ %d BASES SOB ATAQUE!" % ameacadas.size()
+		# Pulso suave (sem clarão): só a transparência oscila.
+		_rotulo_alerta.modulate.a = 0.75 + 0.25 * sin(Time.get_ticks_msec() / 220.0)
+		_alerta_som_tempo -= 0.1
+		if not _alerta_ativo or _alerta_som_tempo <= 0.0:
+			Sons.tocar("alerta")
+			_alerta_som_tempo = 6.0
+	_alerta_ativo = ativo
+	_atualizar_setas(ameacadas)
+
+func _atualizar_setas(ameacadas: Array) -> void:
+	var objetivos: Array = [] # {pos, texto, cor}
+	for b in ameacadas:
+		if b != null and is_instance_valid(b):
+			objetivos.append({"pos": (b as Node3D).global_position, "texto": "⚠ BASE", "cor": Color(1.0, 0.35, 0.25)})
+	var c: Nave = batalha.chefe
+	if c != null and is_instance_valid(c) and not c.esta_morto():
+		objetivos.append({"pos": c.global_position, "texto": "☠ CHEFE", "cor": Color(0.90, 0.45, 1.0)})
+	if Jogo.modo == "bandeira" and batalha.nave_jogador != null and is_instance_valid(batalha.nave_jogador) and not batalha.nave_jogador.carregando_bandeira:
+		objetivos.append({"pos": batalha.posicao_bandeira_inimiga(), "texto": "★ BANDEIRA", "cor": Color(0.45, 0.85, 1.0)})
+	var cam: Camera3D = batalha.camera
+	var tela := get_viewport().get_visible_rect().size
+	var usadas := 0
+	if cam != null:
+		for obj in objetivos:
+			if usadas >= _setas_objetivo.size():
+				break
+			var pos_mundo: Vector3 = obj["pos"]
+			var atras := cam.is_position_behind(pos_mundo)
+			var pos_tela := cam.unproject_position(pos_mundo)
+			if not atras and pos_tela.x >= 30.0 and pos_tela.x <= tela.x - 30.0:
+				continue # Já está na vista: seta só atrapalharia.
+			var jogador: Nave = batalha.nave_jogador
+			var dist := 0
+			if jogador != null and is_instance_valid(jogador):
+				dist = int(round(Vector2(pos_mundo.x - jogador.global_position.x, pos_mundo.z - jogador.global_position.z).length()))
+			var seta := _setas_objetivo[usadas]
+			usadas += 1
+			var esquerda := pos_tela.x < tela.x * 0.5
+			if atras:
+				esquerda = pos_mundo.x < cam.global_position.x
+			seta.text = ("◀ %s %dm" % [String(obj["texto"]), dist]) if esquerda else ("%s %dm ▶" % [String(obj["texto"]), dist])
+			seta.add_theme_color_override("font_color", obj["cor"])
+			seta.visible = true
+			seta.reset_size()
+			var y := clampf(pos_tela.y if not atras else tela.y * 0.5, 120.0, tela.y - 240.0)
+			seta.position = Vector2(10.0 if esquerda else tela.x - seta.size.x - 10.0, y + float(usadas - 1) * 8.0)
+	for i in range(usadas, _setas_objetivo.size()):
+		_setas_objetivo[i].visible = false
 
 func mostrar_pausa(mostrar: bool) -> void:
 	_painel_pausa.visible = mostrar

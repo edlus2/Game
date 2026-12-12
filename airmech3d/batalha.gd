@@ -36,6 +36,9 @@ var _tempo_luzes_noite := 0.0
 # v19 (desempenho): cache de "base sob ataque" (era varrido por
 # cada tropa/nave a cada quadro) e limpeza de listas espaçada.
 var _cache_sob_ataque := {0: false, 1: false}
+# Alertas (v21): bases do jogador com inimigo por perto agora —
+# alimenta o aviso no HUD, a marca no mini-mapa e a seta de borda.
+var bases_jogador_ameacadas: Array[Base] = []
 var _tempo_cache_ataque := 0.0
 var _tempo_limpeza := 0.0
 
@@ -566,7 +569,7 @@ func disparar_relampago_visual() -> bool:
 	var x := (camera.global_position.x if camera != null else 0.0) + randf_range(-16.0, 16.0)
 	Efeitos.criar_relampago(self, Vector3(clampf(x, -72.0, 72.0), 0, -18))
 	if _flash_relampago != null and is_instance_valid(_flash_relampago):
-		_flash_relampago.color.a = 0.45
+		_flash_relampago.color.a = 0.45 * Jogo.fator_clarao() # v21.
 	Sons.tocar("trovao")
 	relampagos_disparados += 1
 	_tempo_relampago = randf_range(6.0, 12.0)
@@ -714,6 +717,7 @@ func _process(delta: float) -> void:
 		_tempo_cache_ataque = 0.25
 		_cache_sob_ataque[0] = _calcular_base_sob_ataque(0)
 		_cache_sob_ataque[1] = _calcular_base_sob_ataque(1)
+		bases_jogador_ameacadas = _calcular_bases_ameacadas()
 	_tempo_limpeza -= delta
 	if _tempo_limpeza <= 0.0:
 		_tempo_limpeza = 0.5
@@ -910,6 +914,7 @@ func focar_camera_mundo(x_mundo: float) -> void:
 ## Tremida de tela (v13): chefe caindo, base destruída ou dano pesado
 ## na base do jogador. Só visual; a câmera volta ao normal sozinha.
 func tremer_camera(forca: float = 0.45, duracao: float = 0.45) -> void:
+	forca *= Jogo.fator_tremida() # v21: tremida reduzível nas opções.
 	_tremida_forca = maxf(_tremida_forca, forca)
 	_tremida_duracao = maxf(_tremida_duracao, duracao)
 	_tremida_tempo = maxf(_tremida_tempo, duracao)
@@ -1827,6 +1832,24 @@ func _calcular_base_sob_ataque(dono: int) -> bool:
 		if (u as Node3D).global_position.distance_to(base.global_position) <= 14.0:
 			return true
 	return false
+
+## Bases do jogador (dono 0) com unidade inimiga a até 14 m —
+## o "sob ataque agora" do alerta da v21 (sem o HP<50% do cache
+## da IA, que ficaria aceso para sempre numa base danificada).
+func _calcular_bases_ameacadas() -> Array[Base]:
+	var ameacadas: Array[Base] = []
+	for b in bases:
+		if b == null or not is_instance_valid(b) or b.dono != 0 or b.esta_morto():
+			continue
+		for u in todas_unidades():
+			if u == null or not is_instance_valid(u) or u is Base:
+				continue
+			if int(u.get("dono")) != 1:
+				continue
+			if (u as Node3D).global_position.distance_to(b.global_position) <= 14.0:
+				ameacadas.append(b)
+				break
+	return ameacadas
 
 func todas_unidades() -> Array:
 	var lista: Array = []

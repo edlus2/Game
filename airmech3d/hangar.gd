@@ -9,6 +9,10 @@ var _cartoes: Dictionary = {}
 var _selos_deck: Dictionary = {}
 var _botoes_naves: Dictionary = {}
 var _rot_equip: Label = null
+# Comparação de tropas (v21): ⇄ em dois cartões abre o painel.
+var _comparacao: Array[String] = []
+var _painel_comparacao: PanelContainer = null
+var _botoes_comparar: Dictionary = {}
 
 func _ready() -> void:
 	var fundo := EstiloVisual.criar_fundo()
@@ -56,7 +60,7 @@ func _ready() -> void:
 			b_nave.pressed.connect(func() -> void: _ao_equipar_nave(nid))
 			grade_naves.add_child(b_nave)
 			_botoes_naves[id_nave] = b_nave
-	v.add_child(EstiloVisual.subtitulo_tela("Escolha até 3 tropas para levar à batalha.", 16))
+	v.add_child(EstiloVisual.subtitulo_tela("Escolha até 3 tropas para levar à batalha. ⇄ compara duas tropas.", 16))
 	# Grade com rolagem: cabe qualquer quantidade de tropas possuídas.
 	var rolagem := ScrollContainer.new()
 	rolagem.custom_minimum_size = Vector2(900, 262)
@@ -93,7 +97,7 @@ func _criar_cartao(id: String) -> PanelContainer:
 	var painel := PanelContainer.new()
 	# Cartão compacto (sem descrição — ela está na loja): 2 fileiras
 	# de até 4 cartões cabem na área de rolagem sem precisar rolar.
-	painel.custom_minimum_size = Vector2(214, 188)
+	painel.custom_minimum_size = Vector2(214, 210)
 	EstiloVisual.aplicar_cartao(painel)
 	var raiz := Control.new()
 	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -104,10 +108,23 @@ func _criar_cartao(id: String) -> PanelContainer:
 	raiz.add_child(v)
 	# Selo NO DECK em fileira própria no topo do cartão (v18).
 	var linha_selo := HBoxContainer.new()
-	linha_selo.alignment = BoxContainer.ALIGNMENT_END
 	linha_selo.custom_minimum_size = Vector2(0, 24)
-	linha_selo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(linha_selo)
+	var b_comp := Button.new()
+	b_comp.name = "BotaoCompararHangar_%s" % id
+	b_comp.text = "⇄ ✓" if _comparacao.has(id) else "⇄"
+	b_comp.tooltip_text = "Comparar com outra tropa (marque 2)"
+	b_comp.custom_minimum_size = Vector2(52, 24)
+	b_comp.add_theme_font_size_override("font_size", 13)
+	EstiloVisual.aplicar_variante(b_comp, "dourado" if _comparacao.has(id) else "secundario")
+	var id_comp: String = id
+	b_comp.pressed.connect(func() -> void: _ao_comparar(id_comp))
+	linha_selo.add_child(b_comp)
+	_botoes_comparar[id] = b_comp
+	var espaco_selo := Control.new()
+	espaco_selo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	espaco_selo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha_selo.add_child(espaco_selo)
 	var selo := EstiloVisual.criar_selo("NO DECK", Color(0.72, 0.48, 0.10))
 	linha_selo.add_child(selo)
 	_selos_deck[id] = selo
@@ -127,6 +144,14 @@ func _criar_cartao(id: String) -> PanelContainer:
 	l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l2.add_theme_font_size_override("font_size", 14)
 	v.add_child(l2)
+	# Força estimada (v21) vs a média do deck atual.
+	var l_forca := Label.new()
+	l_forca.name = "ForcaHangar_%s" % id
+	l_forca.text = "Força: %d (deck: %d)" % [int(round(_forca_tropa(id))), int(round(_forca_media_deck()))]
+	l_forca.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l_forca.add_theme_font_size_override("font_size", 14)
+	l_forca.add_theme_color_override("font_color", EstiloVisual.COR_CIANO)
+	v.add_child(l_forca)
 	if float(d.get("cura", 0.0)) > 0.0:
 		var l3 := Label.new()
 		l3.text = "Cura aliados: %.0f HP/s" % float(d["cura"])
@@ -182,3 +207,58 @@ func _ao_jogar() -> void:
 func _ao_voltar() -> void:
 	Sons.tocar("clique")
 	get_tree().change_scene_to_file("res://menu.tscn")
+
+
+## --- Comparação de tropas (v21), mesma conta da loja ---
+
+func _forca_tropa(id: String) -> float:
+	var d: Dictionary = Dados.TROPAS[id]
+	return float(d["hp"]) + float(d["dano"]) * 6.0 + float(d["alcance"]) * 3.0 + float(d.get("cura", 0.0)) * 10.0 + float(d.get("area", 0.0)) * 8.0 - float(d["custo"])
+
+func _forca_media_deck() -> float:
+	if Jogo.deck.is_empty():
+		return 0.0
+	var soma := 0.0
+	for id in Jogo.deck:
+		soma += _forca_tropa(id)
+	return soma / float(Jogo.deck.size())
+
+func _ao_comparar(id: String) -> void:
+	if _comparacao.has(id):
+		_comparacao.erase(id)
+	else:
+		_comparacao.append(id)
+		if _comparacao.size() > 2:
+			_comparacao.pop_front()
+	Sons.tocar("clique")
+	for id_b in _botoes_comparar.keys():
+		var b := _botoes_comparar[id_b] as Button
+		if b != null and is_instance_valid(b):
+			b.text = "⇄ ✓" if _comparacao.has(id_b) else "⇄"
+			EstiloVisual.aplicar_variante(b, "dourado" if _comparacao.has(id_b) else "secundario")
+	if _comparacao.size() == 2:
+		_abrir_comparacao()
+
+func _abrir_comparacao() -> void:
+	var a: Dictionary = Dados.TROPAS[_comparacao[0]]
+	var b: Dictionary = Dados.TROPAS[_comparacao[1]]
+	var linhas: Array = []
+	for par in [["Vida", "hp", false], ["Dano", "dano", false], ["Velocidade", "velocidade", false], ["Alcance", "alcance", false], ["Recarga (s)", "cooldown", true], ["Custo de energia", "custo", true]]:
+		var va := float(a[par[1]])
+		var vb := float(b[par[1]])
+		var melhor := 0
+		if not is_equal_approx(va, vb):
+			melhor = -1 if (va < vb if bool(par[2]) else va > vb) else 1
+		linhas.append([String(par[0]), _num(va), _num(vb), melhor])
+	var fa := _forca_tropa(_comparacao[0])
+	var fb := _forca_tropa(_comparacao[1])
+	linhas.append(["Força estimada", str(int(round(fa))), str(int(round(fb))), 0 if is_equal_approx(fa, fb) else (-1 if fa > fb else 1)])
+	if _painel_comparacao != null and is_instance_valid(_painel_comparacao):
+		remove_child(_painel_comparacao)
+		_painel_comparacao.queue_free()
+	_painel_comparacao = EstiloVisual.construir_painel_comparacao("COMPARAR TROPAS", String(a["nome"]), String(b["nome"]), linhas)
+	add_child(_painel_comparacao)
+	_painel_comparacao.move_to_front()
+
+func _num(v: float) -> String:
+	return str(int(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v
